@@ -1,0 +1,36 @@
+package com.points.velurebackend.auth.internal.api.configuration
+
+import com.points.velurebackend.auth.internal.data.UserRepository
+import com.points.velurebackend.auth.internal.domain.jwt.configuration.JwtProperties
+import com.points.velurebackend.auth.internal.domain.jwt.configuration.PasswordProperties
+import com.points.velurebackend.auth.internal.domain.jwt.service.JwtService
+import com.points.velurebackend.auth.internal.api.filters.JwtFilter
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.security.config.annotation.web.builders.HttpSecurity
+import org.springframework.security.config.http.SessionCreationPolicy
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
+import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
+
+@Configuration
+@EnableConfigurationProperties(JwtProperties::class, PasswordProperties::class)
+internal class AuthConfiguration {
+
+    @Bean
+    fun passwordEncoder(): PasswordEncoder = BCryptPasswordEncoder()
+
+    @Bean
+    fun securityFilterChain(http: HttpSecurity, jwt: JwtService, users: UserRepository) =
+        http.csrf { it.disable() }
+            .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+            .authorizeHttpRequests {
+                it.requestMatchers("/v1/api/auth/**").permitAll().anyRequest().authenticated()
+            }
+            .addFilterBefore(
+                JwtFilter(jwt, users),
+                UsernamePasswordAuthenticationFilter::class.java
+            )
+            .build()
+}

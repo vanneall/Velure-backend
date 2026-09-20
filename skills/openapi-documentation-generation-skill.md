@@ -111,6 +111,11 @@ this document.
 
 Top-level API versions use `/v1`, `/v2`, `/v3`.
 
+Every externally observable API path MUST include an explicit top-level
+version prefix. New endpoints MUST start with `/v1/` unless the developer
+explicitly requests another supported version. Do not publish unversioned
+paths such as `/api/auth/login`.
+
 The first version of a particular operation MUST NOT contain an
 additional operation version.
 
@@ -129,6 +134,23 @@ POST /v1/movies/v2/rate
 ```
 
 Do NOT create `POST /v1/movies/v1/rate`.
+
+## JSON field naming
+
+All JSON request and response field names MUST use `snake_case` with an
+underscore, for example `first_name`, `access_token`, and
+`password_confirmation`. Do not use camelCase in OpenAPI schemas, examples,
+or generated API models unless the developer explicitly overrides this rule.
+
+## Response format
+
+Every response that contains a response body MUST use JSON with
+`Content-Type: application/json` and a schema from `components.schemas`.
+Plain-text response bodies, raw strings, HTML, and untyped objects are not
+allowed. Error responses must also use the shared JSON error schema.
+
+The only exception is `204 No Content`: it MUST have no response body and
+must not define a `Content-Type` or response schema.
 
 Before introducing a new version, check whether the requested change can
 be implemented without breaking the existing API contract.
@@ -179,6 +201,11 @@ Every operation MUST define: - `operationId`; - `summary`; -
 `description`; - appropriate `tags`; - applicable parameters; - request
 body when applicable; - successful responses; - applicable error
 responses; - examples.
+
+Every operation MUST have at least one explicit tag. Tags MUST be declared
+under the top-level `tags` section with a description and reused consistently
+for related operations. Do not leave operations untagged or use undeclared
+tags.
 
 ## operationId
 
@@ -464,7 +491,10 @@ When no additional details exist:
 "details": []
 ```
 
-Each detail MUST contain required `code` and `description` fields.
+Each detail MUST contain required `code` and `description` fields. A detail
+about an invalid request value MUST additionally contain `field_name` with
+the corresponding JSON field name in `snake_case`; domain-level details may
+omit `field_name`.
 
 Example:
 
@@ -475,6 +505,7 @@ Example:
   "details": [
     {
       "code": "RATING.OUT_OF_RANGE",
+      "field_name": "rating",
       "description": "Field 'rating' must be between 1 and 10"
     },
     {

@@ -1,0 +1,189 @@
+openapi: 3.1.2
+info:
+  title: Velure API
+  version: 0.1.0
+  description: API авторизации и управления учётной записью пользователя.
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: Authorization
+    description: Регистрация, вход и управление сессией пользователя.
+paths:
+  /v1/api/auth/register:
+    post:
+      operationId: postApiAuthRegister
+      summary: Зарегистрировать пользователя
+      description: Создаёт учётную запись пользователя с bcrypt-хешем пароля.
+      tags: [Authorization]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            examples:
+              default:
+                value:
+                  first_name: Иван
+                  last_name: Иванов
+                  email: ivan@example.com
+                  password: StrongPass1
+                  password_confirmation: StrongPass1
+      responses:
+        '201':
+          description: Пользователь зарегистрирован.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+              example:
+                access_token: eyJhbGciOiJIUzI1NiJ9...
+                refresh_token: eyJhbGciOiJIUzI1NiJ9...
+        '400':
+          description: Некорректные регистрационные данные.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                code: AUTH.EMAIL_ALREADY_EXISTS
+                description: Email is already registered
+                details: []
+                timestamp: '2026-09-20T14:25:31Z'
+  /v1/api/auth/login:
+    post:
+      operationId: postApiAuthLogin
+      summary: Выполнить вход
+      description: Проверяет email и пароль и выдаёт access и refresh JWT-токены.
+      tags: [Authorization]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            examples:
+              default:
+                value: { email: ivan@example.com, password: StrongPass1 }
+      responses:
+        '200':
+          description: Токены выданы.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/api/auth/refresh:
+    post:
+      operationId: postApiAuthRefresh
+      summary: Обновить токены
+      description: Обменивает действительный refresh-токен на новую пару JWT-токенов.
+      tags: [Authorization]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+            examples:
+              default: { value: { refresh_token: eyJhbGciOiJIUzI1NiJ9... } }
+      responses:
+        '200':
+          description: Новая пара токенов выдана.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/api/auth/logout:
+    post:
+      operationId: postApiAuthLogout
+      summary: Завершить текущую сессию
+      description: Инвалидирует ранее выданные токены текущего пользователя.
+      tags: [Authorization]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Сессия завершена. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/api/auth/account:
+    delete:
+      operationId: deleteApiAuthAccount
+      summary: Удалить аккаунт
+      description: Удаляет аккаунт после повторного подтверждения паролем.
+      tags: [Authorization]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeleteAccountRequest' }
+            examples:
+              default: { value: { password: StrongPass1 } }
+      responses:
+        '204': { description: Аккаунт удалён. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: apiKey
+      in: header
+      name: X-User-Authorization
+      description: JWT access token in the format `Bearer <token>`.
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [first_name, last_name, email, password, password_confirmation]
+      properties:
+        first_name: { type: string, minLength: 1, pattern: '.*\S.*', description: Имя пользователя без пробельного значения., example: Иван }
+        last_name: { type: string, minLength: 1, pattern: '.*\S.*', description: Фамилия пользователя без пробельного значения., example: Иванов }
+        email: { type: string, format: email, description: Уникальный email., example: ivan@example.com }
+        password: { type: string, format: password, minLength: 8, description: Пароль минимум из 8 символов с заглавной буквой и цифрой., example: StrongPass1 }
+        password_confirmation: { type: string, format: password, minLength: 1, description: Повтор пароля., example: StrongPass1 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, description: Email пользователя., example: ivan@example.com }
+        password: { type: string, format: password, minLength: 1, description: Пароль пользователя., example: StrongPass1 }
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string, minLength: 1, description: JWT refresh-токен., example: eyJhbGciOiJIUzI1NiJ9... }
+    DeleteAccountRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, format: password, minLength: 1, description: Текущий пароль для подтверждения удаления., example: StrongPass1 }
+    TokenResponse:
+      type: object
+      required: [access_token, refresh_token]
+      properties:
+        access_token: { type: string, description: JWT access-токен со сроком действия 15 минут. }
+        refresh_token: { type: string, description: JWT refresh-токен со сроком действия 30 дней. }
+    ErrorResponse:
+      type: object
+      required: [code, description, details, timestamp]
+      properties:
+        code: { type: string, pattern: '^[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)+$', description: Stable machine-readable error code., example: AUTH.INVALID_CREDENTIALS }
+        description: { type: string, description: Short human-readable error description in English., example: Email or password is invalid }
+        details:
+          type: array
+          description: Detailed validation or domain errors.
+          items: { $ref: '#/components/schemas/ErrorDetail' }
+        timestamp: { type: string, format: date-time, description: Time when the error occurred in UTC., example: '2026-09-20T14:25:31Z' }
+    ErrorDetail:
+      type: object
+      required: [code, description]
+      properties:
+        code: { type: string, pattern: '^[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)+$', description: Stable machine-readable detail code., example: VALIDATION.FAILED }
+        field_name: { type: string, description: JSON field with the invalid value, example: email }
+        description: { type: string, description: Field-level error description in English., example: Field email must be a valid email address }
+  responses:
+    BadRequest:
+      description: Некорректные входные данные.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: Требуется действительная аутентификация или токен недействителен.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
