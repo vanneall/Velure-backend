@@ -587,6 +587,99 @@ input:focus-visible {
   object-fit: contain;
 }
 
+.seek-controls {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(180px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 70px;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.seek-button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--paper);
+  cursor: pointer;
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+  transition: 160ms ease;
+}
+
+.seek-button:hover {
+  border-color: rgba(200, 255, 53, 0.55);
+  background: rgba(200, 255, 53, 0.08);
+  color: var(--acid);
+}
+
+.seek-button span {
+  color: var(--acid);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.play-pause-button {
+  min-width: 112px;
+  border-color: var(--acid);
+  background: var(--acid);
+  color: var(--ink);
+}
+
+.play-pause-button:hover {
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.play-pause-button span,
+.play-pause-button:hover span {
+  color: currentColor;
+  font-size: 12px;
+}
+
+.seek-timeline {
+  display: flex;
+  align-items: center;
+}
+
+.seek-timeline input {
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  outline: none;
+  accent-color: var(--acid);
+  cursor: pointer;
+}
+
+.seek-timeline input:disabled {
+  cursor: wait;
+  opacity: 0.35;
+}
+
+.seek-time {
+  min-width: 104px;
+  color: var(--paper);
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+  text-align: right;
+}
+
+.seek-time span {
+  color: var(--muted);
+}
+
 .player-empty {
   max-width: 520px;
   padding: 30px;
@@ -723,6 +816,21 @@ input:focus-visible {
     grid-template-columns: 1fr 1fr;
   }
 
+  .seek-controls {
+    grid-template-columns: repeat(3, auto);
+  }
+
+  .seek-timeline {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+
+  .seek-time {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+  }
+
   .metadata-strip > div:nth-child(2) {
     border-right: 0;
   }
@@ -786,6 +894,28 @@ input:focus-visible {
 
   .player-shell {
     aspect-ratio: 1 / 1;
+  }
+
+  .seek-controls {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .seek-button {
+    width: 100%;
+  }
+
+  .seek-timeline {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .seek-time {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: center;
+    text-align: center;
   }
 
   .metadata-strip {

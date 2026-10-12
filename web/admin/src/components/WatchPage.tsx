@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { getPlaybackUrl, getVideo } from "../lib/api";
 import type { VideoMetadata } from "../lib/types";
 
@@ -13,6 +13,72 @@ export function WatchPage({ token, initialVideoId }: WatchPageProps) {
   const [playbackUrl, setPlaybackUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.matches("input, textarea, button, [contenteditable='true']") ||
+        !videoRef.current
+      ) {
+        return;
+      }
+
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        seekBy(-10);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        seekBy(10);
+      } else if (event.code === "Space") {
+        event.preventDefault();
+        void togglePlayback();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  async function togglePlayback() {
+    const player = videoRef.current;
+    if (!player) {
+      return;
+    }
+
+    if (player.paused || player.ended) {
+      await player.play();
+    } else {
+      player.pause();
+    }
+  }
+
+  function seekBy(seconds: number) {
+    const player = videoRef.current;
+    if (!player) {
+      return;
+    }
+
+    const videoDuration = Number.isFinite(player.duration) ? player.duration : 0;
+    const nextTime = Math.min(videoDuration, Math.max(0, player.currentTime + seconds));
+    player.currentTime = nextTime;
+    setCurrentTime(nextTime);
+  }
+
+  function seekTo(event: ChangeEvent<HTMLInputElement>) {
+    const player = videoRef.current;
+    if (!player) {
+      return;
+    }
+
+    const nextTime = Number(event.target.value);
+    player.currentTime = nextTime;
+    setCurrentTime(nextTime);
+  }
 
   async function loadVideo(event: FormEvent) {
     event.preventDefault();
@@ -31,6 +97,9 @@ export function WatchPage({ token, initialVideoId }: WatchPageProps) {
     setError("");
     setVideo(null);
     setPlaybackUrl("");
+    setCurrentTime(0);
+    setDuration(0);
+    setIsPlaying(false);
 
     try {
       const metadata = await getVideo(videoId.trim(), token);
@@ -80,7 +149,18 @@ export function WatchPage({ token, initialVideoId }: WatchPageProps) {
 
       <section className={`player-shell ${playbackUrl ? "loaded" : ""}`}>
         {playbackUrl ? (
-          <video key={playbackUrl} controls preload="metadata">
+          <video
+            key={playbackUrl}
+            ref={videoRef}
+            preload="metadata"
+            onClick={() => void togglePlayback()}
+            onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
+            onDurationChange={(event) => setDuration(event.currentTarget.duration)}
+            onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            onEnded={() => setIsPlaying(false)}
+          >
             <source src={playbackUrl} type={video?.content_type ?? "video/mp4"} />
             Ваш браузер не поддерживает воспроизведение видео.
           </video>
@@ -96,6 +176,56 @@ export function WatchPage({ token, initialVideoId }: WatchPageProps) {
           </div>
         )}
       </section>
+
+      {playbackUrl && (
+        <section className="seek-controls" aria-label="Перемотка видео">
+          <button
+            type="button"
+            className="seek-button"
+            onClick={() => seekBy(-10)}
+            aria-label="Перемотать на 10 секунд назад"
+            title="Назад на 10 секунд (←)"
+          >
+            <span aria-hidden="true">↶</span>
+            10 сек
+          </button>
+          <button
+            type="button"
+            className="seek-button play-pause-button"
+            onClick={() => void togglePlayback()}
+            aria-label={isPlaying ? "Поставить видео на паузу" : "Воспроизвести видео"}
+            title={isPlaying ? "Пауза (пробел)" : "Воспроизвести (пробел)"}
+          >
+            <span aria-hidden="true">{isPlaying ? "❚❚" : "▶"}</span>
+            {isPlaying ? "Пауза" : "Смотреть"}
+          </button>
+          <button
+            type="button"
+            className="seek-button"
+            onClick={() => seekBy(10)}
+            aria-label="Перемотать на 10 секунд вперёд"
+            title="Вперёд на 10 секунд (→)"
+          >
+            10 сек
+            <span aria-hidden="true">↷</span>
+          </button>
+          <label className="seek-timeline">
+            <span className="sr-only">Позиция воспроизведения</span>
+            <input
+              type="range"
+              min="0"
+              max={duration || 0}
+              step="0.1"
+              value={Math.min(currentTime, duration || 0)}
+              onChange={seekTo}
+              disabled={!duration}
+            />
+          </label>
+          <output className="seek-time" aria-live="off">
+            {formatTime(currentTime)} <span>/</span> {formatTime(duration)}
+          </output>
+        </section>
+      )}
 
       <section className="metadata-strip">
         <div>
@@ -154,4 +284,23 @@ function formatDate(value: string): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
+}
+
+function formatTime(value: number): string {
+  if (!Number.isFinite(value) || value < 0) {
+    return "00:00";
+  }
+
+  const totalSeconds = Math.floor(value);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (hours > 0) {
+    return [hours, minutes, seconds]
+      .map((part, index) => index === 0 ? String(part) : String(part).padStart(2, "0"))
+      .join(":");
+  }
+
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
