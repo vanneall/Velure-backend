@@ -32,7 +32,7 @@ video:
     endpoint: ${VIDEO_STORAGE_ENDPOINT:http://localhost:9000}
     region: ${VIDEO_STORAGE_REGION:us-east-1}
     bucket: ${VIDEO_BUCKET:videos}
-    access-key: ${VIDEO_STORAGE_ACCESS_KEY:}
-    secret-key: ${VIDEO_STORAGE_SECRET_KEY:}
+    access-key: ${VIDEO_STORAGE_ACCESS_KEY:minioadmin}
+    secret-key: ${VIDEO_STORAGE_SECRET_KEY:minioadmin}
     upload-url-ttl: ${VIDEO_UPLOAD_URL_TTL:15m}
     playback-url-ttl: ${VIDEO_PLAYBACK_URL_TTL:15m}

@@ -38,3 +38,8 @@ out/
 
 ### Kotlin ###
 .kotlin
+
+### Web admin ###
+**/node_modules/
+web/admin/dist/
+*.tsbuildinfo

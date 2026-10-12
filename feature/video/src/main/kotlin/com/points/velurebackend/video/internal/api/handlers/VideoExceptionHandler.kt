@@ -5,6 +5,8 @@ import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
 import com.points.velurebackend.video.internal.domain.errors.VideoErrorHost
 import com.points.velurebackend.video.internal.domain.errors.VideoException
 import org.slf4j.LoggerFactory
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -13,6 +15,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 @RestControllerAdvice(basePackages = ["com.points.velurebackend.video"])
+@Order(Ordered.HIGHEST_PRECEDENCE)
 internal class VideoExceptionHandler {
 
     @ExceptionHandler(VideoException::class)
