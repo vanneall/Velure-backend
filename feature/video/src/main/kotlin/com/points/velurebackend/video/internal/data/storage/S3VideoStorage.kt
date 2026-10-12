@@ -19,6 +19,7 @@ import software.amazon.awssdk.services.s3.model.Delete
 import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
 import software.amazon.awssdk.services.s3.model.ObjectIdentifier
 import software.amazon.awssdk.services.s3.model.S3Exception
@@ -27,6 +28,7 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest
 import software.amazon.awssdk.services.s3.presigner.model.UploadPartPresignRequest
 import java.time.Instant
+import java.nio.file.Path
 
 @Component
 internal class S3VideoStorage(
@@ -135,6 +137,27 @@ internal class S3VideoStorage(
             )
         }
 
+    override fun putObject(objectKey: String, contentType: String, content: Path): Unit =
+        storageCall {
+            client.putObject(
+                PutObjectRequest.builder()
+                    .bucket(properties.bucket)
+                    .key(objectKey)
+                    .contentType(contentType)
+                    .build(),
+                RequestBody.fromFile(content)
+            )
+        }
+
+    override fun getObject(objectKey: String): ByteArray = storageCall {
+        client.getObjectAsBytes(
+            GetObjectRequest.builder()
+                .bucket(properties.bucket)
+                .key(objectKey)
+                .build()
+        ).asByteArray()
+    }
+
     override fun deleteObjects(objectKeys: List<String>): Unit = storageCall {
         if (objectKeys.isEmpty()) {
             return@storageCall
@@ -149,6 +172,17 @@ internal class S3VideoStorage(
                 .delete(Delete.builder().objects(objects).quiet(true).build())
                 .build()
         )
+    }
+
+    override fun deleteObjectsByPrefix(prefix: String): Unit = storageCall {
+        val objectKeys = client.listObjectsV2Paginator(
+            ListObjectsV2Request.builder()
+                .bucket(properties.bucket)
+                .prefix(prefix)
+                .build()
+        ).contents().map { it.key() }.toList()
+
+        objectKeys.chunked(MAX_DELETE_OBJECTS).forEach(::deleteObjects)
     }
 
     override fun createPlaybackUrl(objectKey: String): PresignedUrl = storageCall {
@@ -199,5 +233,6 @@ internal class S3VideoStorage(
     private companion object {
         const val NO_SUCH_UPLOAD_ERROR_CODE = "NoSuchUpload"
         const val NOT_FOUND_STATUS_CODE = 404
+        const val MAX_DELETE_OBJECTS = 1_000
     }
 }

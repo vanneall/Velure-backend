@@ -5,6 +5,7 @@ import com.points.velurebackend.video.internal.api.generated.model.CompleteVideo
 import com.points.velurebackend.video.internal.api.generated.model.CreateVideoUploadRequest
 import com.points.velurebackend.video.internal.api.generated.model.CreateVideoUploadResponse
 import com.points.velurebackend.video.internal.api.generated.model.PlaybackUrlResponse
+import com.points.velurebackend.video.internal.api.generated.model.PlaybackType
 import com.points.velurebackend.video.internal.api.generated.model.UploadPartUrlResponse
 import com.points.velurebackend.video.internal.api.generated.model.UpdateVideoMetadataRequest
 import com.points.velurebackend.video.internal.api.generated.model.VideoListItemResponse
@@ -12,8 +13,8 @@ import com.points.velurebackend.video.internal.api.generated.model.VideoListResp
 import com.points.velurebackend.video.internal.api.generated.model.VideoResponse
 import com.points.velurebackend.video.internal.api.generated.model.VideoStatus
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
-import com.points.velurebackend.video.internal.domain.models.PresignedUrl
 import com.points.velurebackend.video.internal.domain.models.Video
+import com.points.velurebackend.video.internal.domain.models.VideoPlayback
 import com.points.velurebackend.video.internal.domain.services.VideoService
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -123,7 +124,7 @@ internal class VideoController(
     override fun getApiV1VideosByVideoIdPlayback(
         videoId: UUID
     ): ResponseEntity<PlaybackUrlResponse> = ResponseEntity.ok(
-        videoService.createPlaybackUrl(videoId).toPlaybackResponse()
+        videoService.createPlayback(videoId).toPlaybackResponse()
     )
 
     private fun Video.toResponse() = VideoResponse(
@@ -158,8 +159,10 @@ internal class VideoController(
     private fun com.points.velurebackend.video.internal.domain.models.VideoStatus.toApiStatus() =
         VideoStatus.valueOf(name)
 
-    private fun PresignedUrl.toPlaybackResponse() = PlaybackUrlResponse(
+    private fun VideoPlayback.toPlaybackResponse() = PlaybackUrlResponse(
+        playbackType = PlaybackType.valueOf(type.name),
         playbackUrl = url,
+        playlist = playlist,
         expiresAt = expiresAt.atOffset(ZoneOffset.UTC)
     )
 }

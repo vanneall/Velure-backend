@@ -2,18 +2,21 @@ package com.points.velurebackend.video.internal.domain.services
 
 import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
 import com.points.velurebackend.video.internal.domain.errors.VideoException
+import com.points.velurebackend.video.internal.domain.events.VideoProcessingRequested
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.PresignedUrl
 import com.points.velurebackend.video.internal.domain.models.Video
+import com.points.velurebackend.video.internal.domain.models.VideoPlayback
+import com.points.velurebackend.video.internal.domain.models.VideoPlaybackType
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.models.VideoPreviewStatus
 import com.points.velurebackend.video.internal.domain.models.VideoUpload
-import com.points.velurebackend.video.internal.domain.preview.VideoPreviewGenerator
-import com.points.velurebackend.video.internal.domain.probe.VideoMetadataProbe
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
 import org.springframework.stereotype.Service
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.transaction.annotation.Transactional
+import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.Year
 import java.util.Locale
@@ -24,9 +27,8 @@ import kotlin.math.max
 internal class VideoService(
     private val repository: VideoRepository,
     private val storage: VideoStorage,
-    private val metadataProbe: VideoMetadataProbe,
-    private val previewGenerator: VideoPreviewGenerator,
-    private val genreService: GenreService
+    private val genreService: GenreService,
+    private val eventPublisher: ApplicationEventPublisher
 ) {
 
     @Transactional
@@ -62,6 +64,7 @@ internal class VideoService(
             durationSeconds = null,
             previewObjectKey = null,
             previewStatus = VideoPreviewStatus.PENDING,
+            hlsManifestObjectKey = null,
             status = VideoStatus.FAILED,
             createdAt = now,
             updatedAt = now
@@ -109,6 +112,7 @@ internal class VideoService(
         )
     }
 
+    @Transactional
     fun completeUpload(videoId: UUID, parts: List<CompletedUploadPart>): Video {
         val video = uploadingVideo(videoId)
         validateCompletedParts(video, parts)
@@ -119,47 +123,14 @@ internal class VideoService(
             parts = parts
         )
 
-        val completedVideo = video.copy(
+        val processingVideo = repository.save(video.copy(
             s3UploadId = null,
             sizeBytes = actualSize,
+            status = VideoStatus.PROCESSING,
             updatedAt = Instant.now()
-        )
-
-        val (source, durationSeconds) = try {
-            val source = storage.createPlaybackUrl(video.objectKey).url
-            source to metadataProbe.getDurationSeconds(source)
-        } catch (exception: VideoException) {
-            repository.save(completedVideo.copy(status = VideoStatus.FAILED))
-            throw exception
-        } catch (exception: RuntimeException) {
-            repository.save(completedVideo.copy(status = VideoStatus.FAILED))
-            throw VideoException(
-                VideoErrorCode.PROCESSING_FAILED,
-                "Video metadata probing failed",
-                exception
-            )
-        }
-
-        val previewObjectKey = "previews/$videoId/poster.jpg"
-        val previewStatus = try {
-            val preview = previewGenerator.generate(
-                source = source,
-                timestampSeconds = previewTimestamp(durationSeconds)
-            )
-            storage.putObject(previewObjectKey, PREVIEW_CONTENT_TYPE, preview)
-            VideoPreviewStatus.READY
-        } catch (_: Exception) {
-            VideoPreviewStatus.FAILED
-        }
-
-        return repository.save(
-            completedVideo.copy(
-                durationSeconds = durationSeconds,
-                previewObjectKey = previewObjectKey.takeIf { previewStatus == VideoPreviewStatus.READY },
-                previewStatus = previewStatus,
-                status = VideoStatus.READY
-            )
-        )
+        ))
+        eventPublisher.publishEvent(VideoProcessingRequested(videoId))
+        return processingVideo
     }
 
     @Transactional
@@ -180,10 +151,18 @@ internal class VideoService(
     fun deleteVideo(videoId: UUID) {
         val video = getVideo(videoId)
 
+        if (video.status == VideoStatus.PROCESSING) {
+            throw VideoException(
+                VideoErrorCode.INVALID_STATE,
+                "Video cannot be deleted while HLS processing is running"
+            )
+        }
+
         if (video.status == VideoStatus.UPLOADING && video.s3UploadId != null) {
             storage.abortUpload(video.objectKey, video.s3UploadId)
         } else {
             storage.deleteObjects(listOfNotNull(video.objectKey, video.previewObjectKey))
+            storage.deleteObjectsByPrefix("hls/$videoId/")
         }
 
         repository.delete(video)
@@ -245,7 +224,7 @@ internal class VideoService(
     }
 
     @Transactional(readOnly = true)
-    fun createPlaybackUrl(videoId: UUID): PresignedUrl {
+    fun createPlayback(videoId: UUID): VideoPlayback {
         val video = getVideo(videoId)
 
         if (video.status != VideoStatus.READY) {
@@ -255,7 +234,18 @@ internal class VideoService(
             )
         }
 
-        return storage.createPlaybackUrl(video.objectKey)
+        val manifestObjectKey = video.hlsManifestObjectKey
+        if (manifestObjectKey == null) {
+            val original = storage.createPlaybackUrl(video.objectKey)
+            return VideoPlayback(
+                type = VideoPlaybackType.MP4,
+                url = original.url,
+                playlist = null,
+                expiresAt = original.expiresAt
+            )
+        }
+
+        return createSignedHlsPlayback(manifestObjectKey, video.objectKey)
     }
 
     fun createPreviewUrl(video: Video): PresignedUrl? {
@@ -359,9 +349,34 @@ internal class VideoService(
         return ((sizeBytes + partSize - 1) / partSize).toInt()
     }
 
-    private fun previewTimestamp(durationSeconds: Long): Long = when {
-        durationSeconds <= 1 -> 0
-        else -> (durationSeconds / 10).coerceIn(1, MAX_PREVIEW_TIMESTAMP_SECONDS)
+    private fun createSignedHlsPlayback(
+        manifestObjectKey: String,
+        fallbackObjectKey: String
+    ): VideoPlayback {
+        val manifest = storage.getObject(manifestObjectKey).toString(StandardCharsets.UTF_8)
+        val prefix = manifestObjectKey.substringBeforeLast('/')
+        val signedSegments = mutableListOf<PresignedUrl>()
+        val signedManifest = manifest.lineSequence().joinToString("\n") { line ->
+            val segment = line.trim()
+            if (segment.isEmpty() || segment.startsWith('#')) {
+                line
+            } else {
+                val signed = storage.createPlaybackUrl("$prefix/$segment")
+                signedSegments += signed
+                signed.url.toASCIIString()
+            }
+        }
+        if (signedSegments.isEmpty()) {
+            throw VideoException(VideoErrorCode.PROCESSING_FAILED, "HLS manifest does not contain segments")
+        }
+        val fallback = storage.createPlaybackUrl(fallbackObjectKey)
+
+        return VideoPlayback(
+            type = VideoPlaybackType.HLS,
+            url = fallback.url,
+            playlist = signedManifest,
+            expiresAt = minOf(fallback.expiresAt, signedSegments.minOf(PresignedUrl::expiresAt))
+        )
     }
 
     private fun calculatePartSize(sizeBytes: Long): Long {
@@ -375,8 +390,6 @@ internal class VideoService(
 
     private companion object {
         const val SUPPORTED_CONTENT_TYPE = "video/mp4"
-        const val PREVIEW_CONTENT_TYPE = "image/jpeg"
-        const val MAX_PREVIEW_TIMESTAMP_SECONDS = 10L
         const val MAX_FILE_NAME_LENGTH = 255
         const val MAX_TITLE_LENGTH = 255
         const val MAX_DESCRIPTION_LENGTH = 5_000

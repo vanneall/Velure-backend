@@ -2,17 +2,21 @@ package com.points.velurebackend.video.internal.data.repositories
 
 import com.points.velurebackend.video.internal.data.entities.VideoEntity
 import com.points.velurebackend.video.internal.domain.models.Video
+import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 @Repository
+@Transactional(readOnly = true)
 internal class VideoRepositoryAdapter(
     private val repository: JpaVideoRepository,
     private val genreRepository: JpaGenreRepository
 ) : VideoRepository {
 
+    @Transactional
     override fun save(video: Video): Video = repository.save(video.toEntity()).toDomain()
 
     override fun findById(id: UUID): Video? = repository.findById(id).orElse(null)?.toDomain()
@@ -31,6 +35,10 @@ internal class VideoRepositoryAdapter(
         .map { it.toDomain() }
     }
 
+    override fun findByStatus(status: VideoStatus): List<Video> =
+        repository.findAllByStatus(status).map { it.toDomain() }
+
+    @Transactional
     override fun delete(video: Video) {
         repository.deleteById(video.id)
     }
@@ -55,6 +63,7 @@ internal class VideoRepositoryAdapter(
         durationSeconds = durationSeconds,
         previewObjectKey = previewObjectKey,
         previewStatus = previewStatus,
+        hlsManifestObjectKey = hlsManifestObjectKey,
         status = status,
         createdAt = createdAt,
         updatedAt = updatedAt
@@ -76,6 +85,7 @@ internal class VideoRepositoryAdapter(
         durationSeconds = durationSeconds,
         previewObjectKey = previewObjectKey,
         previewStatus = previewStatus,
+        hlsManifestObjectKey = hlsManifestObjectKey,
         status = status,
         createdAt = createdAt,
         updatedAt = updatedAt

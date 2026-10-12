@@ -26,8 +26,10 @@ interface UploadPartUrlResponse {
   expires_at: string;
 }
 
-interface PlaybackUrlResponse {
-  playback_url: string;
+export interface PlaybackUrlResponse {
+  playback_type: "HLS" | "MP4";
+  playback_url: string | null;
+  playlist: string | null;
   expires_at: string;
 }
 
@@ -167,7 +169,7 @@ export async function uploadVideo(
   );
 
   callbacks.onProgress(100);
-  callbacks.onStage("Видео готово к просмотру");
+  callbacks.onStage("Видео отправлено на HLS-обработку");
   return { video };
 }
 

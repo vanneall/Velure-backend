@@ -2,13 +2,13 @@ package com.points.velurebackend.video.internal.domain.services
 
 import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
 import com.points.velurebackend.video.internal.domain.errors.VideoException
+import com.points.velurebackend.video.internal.domain.events.VideoProcessingRequested
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.PresignedUrl
 import com.points.velurebackend.video.internal.domain.models.Video
+import com.points.velurebackend.video.internal.domain.models.VideoPlaybackType
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.models.VideoPreviewStatus
-import com.points.velurebackend.video.internal.domain.probe.VideoMetadataProbe
-import com.points.velurebackend.video.internal.domain.preview.VideoPreviewGenerator
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
 import org.junit.jupiter.api.Test
@@ -21,6 +21,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.springframework.context.ApplicationEventPublisher
 import java.net.URI
 import java.time.Instant
 import java.util.UUID
@@ -31,10 +32,9 @@ class VideoServiceTest {
 
     private val repository: VideoRepository = mock()
     private val storage: VideoStorage = mock()
-    private val metadataProbe: VideoMetadataProbe = mock()
-    private val previewGenerator: VideoPreviewGenerator = mock()
     private val genreService: GenreService = mock()
-    private val service = VideoService(repository, storage, metadataProbe, previewGenerator, genreService)
+    private val eventPublisher: ApplicationEventPublisher = mock()
+    private val service = VideoService(repository, storage, genreService, eventPublisher)
 
     @Test
     fun `create upload starts multipart upload and saves metadata`() {
@@ -67,7 +67,7 @@ class VideoServiceTest {
     }
 
     @Test
-    fun `complete upload marks video ready and stores actual object size`() {
+    fun `complete upload starts background processing and stores actual object size`() {
         val video = uploadingVideo(sizeBytes = VIDEO_SIZE)
         val parts = listOf(
             CompletedUploadPart(1, "etag-1"),
@@ -75,68 +75,14 @@ class VideoServiceTest {
         )
         whenever(repository.findById(VIDEO_ID)).thenReturn(video)
         whenever(storage.completeUpload(video.objectKey, UPLOAD_ID, parts)).thenReturn(ACTUAL_VIDEO_SIZE)
-        whenever(storage.createPlaybackUrl(video.objectKey)).thenReturn(playbackUrl())
-        whenever(metadataProbe.getDurationSeconds(PLAYBACK_URI)).thenReturn(VIDEO_DURATION_SECONDS)
-        whenever(previewGenerator.generate(PLAYBACK_URI, 10)).thenReturn(PREVIEW_BYTES)
         whenever(repository.save(any())).thenAnswer { invocation -> invocation.getArgument(0) }
 
         val result = service.completeUpload(VIDEO_ID, parts)
 
-        assertEquals(VideoStatus.READY, result.status)
+        assertEquals(VideoStatus.PROCESSING, result.status)
         assertEquals(ACTUAL_VIDEO_SIZE, result.sizeBytes)
-        assertEquals(VIDEO_DURATION_SECONDS, result.durationSeconds)
-        assertEquals(VideoPreviewStatus.READY, result.previewStatus)
-        assertEquals("previews/$VIDEO_ID/poster.jpg", result.previewObjectKey)
         assertNull(result.s3UploadId)
-        verify(storage).putObject(result.previewObjectKey!!, "image/jpeg", PREVIEW_BYTES)
-    }
-
-    @Test
-    fun `complete upload keeps video ready when preview generation fails`() {
-        val video = uploadingVideo(sizeBytes = VIDEO_SIZE)
-        val parts = listOf(
-            CompletedUploadPart(1, "etag-1"),
-            CompletedUploadPart(2, "etag-2")
-        )
-        whenever(repository.findById(VIDEO_ID)).thenReturn(video)
-        whenever(storage.completeUpload(video.objectKey, UPLOAD_ID, parts)).thenReturn(ACTUAL_VIDEO_SIZE)
-        whenever(storage.createPlaybackUrl(video.objectKey)).thenReturn(playbackUrl())
-        whenever(metadataProbe.getDurationSeconds(PLAYBACK_URI)).thenReturn(VIDEO_DURATION_SECONDS)
-        whenever(previewGenerator.generate(PLAYBACK_URI, 10)).thenThrow(IllegalStateException("no frame"))
-        whenever(repository.save(any())).thenAnswer { invocation -> invocation.getArgument(0) }
-
-        val result = service.completeUpload(VIDEO_ID, parts)
-
-        assertEquals(VideoStatus.READY, result.status)
-        assertEquals(VideoPreviewStatus.FAILED, result.previewStatus)
-        assertNull(result.previewObjectKey)
-        verify(storage, never()).putObject(any(), any(), any())
-    }
-
-    @Test
-    fun `complete upload marks video failed when metadata probing fails`() {
-        val video = uploadingVideo(sizeBytes = VIDEO_SIZE)
-        val parts = listOf(
-            CompletedUploadPart(1, "etag-1"),
-            CompletedUploadPart(2, "etag-2")
-        )
-        whenever(repository.findById(VIDEO_ID)).thenReturn(video)
-        whenever(storage.completeUpload(video.objectKey, UPLOAD_ID, parts)).thenReturn(ACTUAL_VIDEO_SIZE)
-        whenever(storage.createPlaybackUrl(video.objectKey)).thenReturn(playbackUrl())
-        whenever(metadataProbe.getDurationSeconds(PLAYBACK_URI)).thenThrow(
-            VideoException(VideoErrorCode.PROCESSING_FAILED, "Video metadata probing failed")
-        )
-        whenever(repository.save(any())).thenAnswer { invocation -> invocation.getArgument(0) }
-
-        val exception = assertThrows<VideoException> {
-            service.completeUpload(VIDEO_ID, parts)
-        }
-
-        assertEquals(VideoErrorCode.PROCESSING_FAILED, exception.errorCode)
-        val savedVideo = argumentCaptor<Video>()
-        verify(repository).save(savedVideo.capture())
-        assertEquals(VideoStatus.FAILED, savedVideo.firstValue.status)
-        assertNull(savedVideo.firstValue.s3UploadId)
+        verify(eventPublisher).publishEvent(VideoProcessingRequested(VIDEO_ID))
     }
 
     @Test
@@ -159,7 +105,7 @@ class VideoServiceTest {
         whenever(repository.findById(VIDEO_ID)).thenReturn(uploadingVideo())
 
         val exception = assertThrows<VideoException> {
-            service.createPlaybackUrl(VIDEO_ID)
+            service.createPlayback(VIDEO_ID)
         }
 
         assertEquals(VideoErrorCode.INVALID_STATE, exception.errorCode)
@@ -179,7 +125,46 @@ class VideoServiceTest {
         whenever(repository.findById(VIDEO_ID)).thenReturn(video)
         whenever(storage.createPlaybackUrl(video.objectKey)).thenReturn(presignedUrl)
 
-        assertEquals(presignedUrl, service.createPlaybackUrl(VIDEO_ID))
+        val playback = service.createPlayback(VIDEO_ID)
+
+        assertEquals(VideoPlaybackType.MP4, playback.type)
+        assertEquals(presignedUrl.url, playback.url)
+        assertEquals(presignedUrl.expiresAt, playback.expiresAt)
+    }
+
+    @Test
+    fun `HLS playback contains signed segment URLs`() {
+        val manifestKey = "hls/$VIDEO_ID/index.m3u8"
+        val video = uploadingVideo().copy(
+            s3UploadId = null,
+            hlsManifestObjectKey = manifestKey,
+            status = VideoStatus.READY
+        )
+        val manifest = """
+            #EXTM3U
+            #EXTINF:6.0,
+            segment-00000.ts
+            #EXT-X-ENDLIST
+        """.trimIndent()
+        val segmentUrl = PresignedUrl(
+            URI("http://localhost:9000/videos/hls/$VIDEO_ID/segment-00000.ts?signature=test"),
+            Instant.now().plusSeconds(900)
+        )
+        val fallbackUrl = PresignedUrl(
+            URI("http://localhost:9000/videos/original.mp4?signature=test"),
+            Instant.now().plusSeconds(1_800)
+        )
+        whenever(repository.findById(VIDEO_ID)).thenReturn(video)
+        whenever(storage.getObject(manifestKey)).thenReturn(manifest.toByteArray())
+        whenever(storage.createPlaybackUrl("hls/$VIDEO_ID/segment-00000.ts")).thenReturn(segmentUrl)
+        whenever(storage.createPlaybackUrl(video.objectKey)).thenReturn(fallbackUrl)
+
+        val playback = service.createPlayback(VIDEO_ID)
+
+        assertEquals(VideoPlaybackType.HLS, playback.type)
+        assertEquals(segmentUrl.expiresAt, playback.expiresAt)
+        assertEquals(true, playback.playlist?.contains(segmentUrl.url.toASCIIString()))
+        assertEquals(fallbackUrl.url, playback.url)
     }
 
     @Test
@@ -210,6 +195,7 @@ class VideoServiceTest {
         service.deleteVideo(VIDEO_ID)
 
         verify(storage).deleteObjects(listOf(video.objectKey, video.previewObjectKey!!))
+        verify(storage).deleteObjectsByPrefix("hls/$VIDEO_ID/")
         verify(repository).delete(video)
     }
 
@@ -311,6 +297,7 @@ class VideoServiceTest {
         durationSeconds = null,
         previewObjectKey = null,
         previewStatus = VideoPreviewStatus.PENDING,
+        hlsManifestObjectKey = null,
         status = VideoStatus.UPLOADING,
         createdAt = Instant.parse("2026-10-12T10:00:00Z"),
         updatedAt = Instant.parse("2026-10-12T10:00:00Z")
@@ -327,8 +314,6 @@ class VideoServiceTest {
         const val DEFAULT_PART_SIZE = 10L * 1024 * 1024
         const val VIDEO_SIZE = 15L * 1024 * 1024
         const val ACTUAL_VIDEO_SIZE = VIDEO_SIZE - 1024
-        const val VIDEO_DURATION_SECONDS = 542L
-        val PREVIEW_BYTES = byteArrayOf(1, 2, 3)
         val PLAYBACK_URI: URI = URI("http://localhost:9000/videos/video.mp4")
     }
 }

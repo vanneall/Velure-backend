@@ -1,4 +1,4 @@
-export type VideoStatus = "UPLOADING" | "READY" | "FAILED";
+export type VideoStatus = "UPLOADING" | "PROCESSING" | "READY" | "FAILED";
 
 export interface VideoMetadata {
   id: string;

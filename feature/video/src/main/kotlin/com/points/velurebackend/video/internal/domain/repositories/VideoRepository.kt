@@ -1,6 +1,7 @@
 package com.points.velurebackend.video.internal.domain.repositories
 
 import com.points.velurebackend.video.internal.domain.models.Video
+import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import java.util.UUID
 
 internal interface VideoRepository {
@@ -10,6 +11,8 @@ internal interface VideoRepository {
     fun findById(id: UUID): Video?
 
     fun findPage(page: Int, size: Int, query: String?, genre: String?): List<Video>
+
+    fun findByStatus(status: VideoStatus): List<Video>
 
     fun delete(video: Video)
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { deleteVideo, getPlaybackUrl, getVideo, updateVideoMetadata } from "../lib/api";
+import Hls from "hls.js";
+import { deleteVideo, getPlaybackUrl, getVideo, updateVideoMetadata, type PlaybackUrlResponse } from "../lib/api";
 import type { VideoMetadata, VideoMetadataInput } from "../lib/types";
 import { metadataFromVideo } from "../lib/videoMetadata";
 import { VideoMetadataForm } from "./VideoMetadataForm";
@@ -11,7 +12,7 @@ interface WatchPageProps {
 
 export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
   const [video, setVideo] = useState<VideoMetadata | null>(null);
-  const [playbackUrl, setPlaybackUrl] = useState("");
+  const [playback, setPlayback] = useState<PlaybackUrlResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
@@ -26,6 +27,124 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
   useEffect(() => {
     void loadVideo(initialVideoId);
   }, [initialVideoId]);
+
+  useEffect(() => {
+    if (video?.status !== "PROCESSING") return;
+
+    const poll = window.setInterval(async () => {
+      try {
+        const refreshed = await getVideo(video.id);
+        setVideo(refreshed);
+        setMetadataDraft(metadataFromVideo(refreshed));
+        if (refreshed.status === "READY") {
+          setPlayback(await getPlaybackUrl(refreshed.id));
+        }
+      } catch (pollError) {
+        setError(pollError instanceof Error ? pollError.message : "Не удалось обновить статус");
+      }
+    }, 3000);
+
+    return () => window.clearInterval(poll);
+  }, [video?.id, video?.status]);
+
+  useEffect(() => {
+    const player = videoRef.current;
+    if (!player || !playback) return;
+
+    let hls: Hls | null = null;
+    let manifestUrl: string | null = null;
+    let fallbackActivated = false;
+    let disposed = false;
+    let readinessTimer: number | null = null;
+
+    const clearReadinessTimer = () => {
+      if (readinessTimer !== null) {
+        window.clearTimeout(readinessTimer);
+        readinessTimer = null;
+      }
+    };
+    const markReady = () => {
+      clearReadinessTimer();
+    };
+    const armReadinessTimer = () => {
+      clearReadinessTimer();
+      readinessTimer = window.setTimeout(() => {
+        activateFallback("HLS-поток не начал воспроизводиться вовремя.");
+      }, 12_000);
+    };
+    const activateFallback = (reason: string) => {
+      if (disposed || fallbackActivated) return;
+      if (!playback.playback_url) {
+        setError(`${reason} MP4 fallback недоступен.`);
+        return;
+      }
+
+      fallbackActivated = true;
+      clearReadinessTimer();
+      hls?.destroy();
+      hls = null;
+      if (manifestUrl) {
+        URL.revokeObjectURL(manifestUrl);
+        manifestUrl = null;
+      }
+      player.src = playback.playback_url;
+      player.load();
+      readinessTimer = window.setTimeout(() => {
+        if (!disposed && player.readyState < HTMLMediaElement.HAVE_METADATA) {
+          setError(`${reason} Не удалось загрузить и исходный MP4-файл.`);
+        }
+      }, 12_000);
+    };
+    const handleMediaError = () => {
+      const reason = player.error?.message || "Браузер не смог декодировать HLS-поток.";
+      activateFallback(reason);
+    };
+
+    player.addEventListener("loadedmetadata", markReady);
+    player.addEventListener("canplay", markReady);
+    player.addEventListener("error", handleMediaError);
+    armReadinessTimer();
+
+    if (playback.playback_type === "HLS" && playback.playlist) {
+      manifestUrl = URL.createObjectURL(
+        new Blob([playback.playlist], { type: "application/vnd.apple.mpegurl" }),
+      );
+      if (player.canPlayType("application/vnd.apple.mpegurl")) {
+        player.src = manifestUrl;
+      } else if (Hls.isSupported()) {
+        hls = new Hls({
+          manifestLoadingTimeOut: 10_000,
+          fragLoadingTimeOut: 15_000,
+        });
+        hls.loadSource(manifestUrl);
+        hls.attachMedia(player);
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.fatal) {
+            activateFallback(`Ошибка HLS: ${data.details}.`);
+          }
+        });
+      } else {
+        activateFallback("Этот браузер не поддерживает HLS.");
+      }
+    } else if (playback.playback_url) {
+      player.src = playback.playback_url;
+    } else {
+      setError("Backend не вернул источник видео.");
+    }
+
+    return () => {
+      disposed = true;
+      clearReadinessTimer();
+      player.removeEventListener("loadedmetadata", markReady);
+      player.removeEventListener("canplay", markReady);
+      player.removeEventListener("error", handleMediaError);
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+      hls?.destroy();
+      if (manifestUrl) URL.revokeObjectURL(manifestUrl);
+    };
+  }, [playback]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -118,7 +237,7 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
     setLoading(true);
     setError("");
     setVideo(null);
-    setPlaybackUrl("");
+    setPlayback(null);
     setCurrentTime(0);
     setDuration(0);
     setIsPlaying(false);
@@ -130,7 +249,7 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
 
       if (metadata.status === "READY") {
         const playback = await getPlaybackUrl(metadata.id);
-        setPlaybackUrl(playback.playback_url);
+        setPlayback(playback);
       }
     } catch (loadError) {
       setError(
@@ -209,7 +328,8 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
               type="button"
               className="button watch-delete-button"
               onClick={() => void removeVideo()}
-              disabled={deleting}
+              disabled={deleting || video.status === "PROCESSING"}
+              title={video.status === "PROCESSING" ? "Дождитесь завершения HLS-обработки" : undefined}
             >
               {deleting ? "Удаляем…" : "Удалить видео"}
             </button>
@@ -219,10 +339,9 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
 
       {error && <div className="alert error wide-alert">{error}</div>}
 
-      <section className={`player-shell ${playbackUrl ? "loaded" : ""}`}>
-        {playbackUrl ? (
+      <section className={`player-shell ${playback ? "loaded" : ""}`}>
+        {playback ? (
           <video
-            key={playbackUrl}
             ref={videoRef}
             preload="metadata"
             onClick={() => void togglePlayback()}
@@ -232,10 +351,7 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
             onEnded={() => setIsPlaying(false)}
-          >
-            <source src={playbackUrl} type={video?.content_type ?? "video/mp4"} />
-            Ваш браузер не поддерживает воспроизведение видео.
-          </video>
+          />
         ) : (
           <div className="player-empty">
             <span className="play-symbol" aria-hidden="true">▶</span>
@@ -251,7 +367,7 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
         )}
       </section>
 
-      {playbackUrl && (
+      {playback && (
         <section className="seek-controls" aria-label="Перемотка видео">
           <button
             type="button"
@@ -355,6 +471,10 @@ function isUuid(value: string): boolean {
 function statusMessage(status: VideoMetadata["status"]): string {
   if (status === "UPLOADING") {
     return "Видео ещё загружается";
+  }
+
+  if (status === "PROCESSING") {
+    return "Готовим HLS-поток…";
   }
 
   return "Видео недоступно";

@@ -72,6 +72,9 @@ internal class VideoEntity(
     @Column(name = "preview_status", nullable = false, length = 32)
     var previewStatus: VideoPreviewStatus,
 
+    @Column(name = "hls_manifest_object_key", length = 512)
+    var hlsManifestObjectKey: String?,
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     var status: VideoStatus,

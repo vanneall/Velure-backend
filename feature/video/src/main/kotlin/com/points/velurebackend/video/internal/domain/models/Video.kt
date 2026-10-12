@@ -19,6 +19,7 @@ internal data class Video(
     val durationSeconds: Long?,
     val previewObjectKey: String?,
     val previewStatus: VideoPreviewStatus,
+    val hlsManifestObjectKey: String?,
     val status: VideoStatus,
     val createdAt: Instant,
     val updatedAt: Instant

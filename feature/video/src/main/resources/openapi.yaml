@@ -115,7 +115,7 @@ paths:
     post:
       operationId: postApiV1VideosByVideoIdUploadsComplete
       summary: Завершить multipart-загрузку
-      description: Собирает загруженные части в S3-объект и переводит видео в статус READY.
+      description: Собирает загруженные части в S3-объект и запускает фоновую подготовку HLS.
       tags: [Video]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -135,7 +135,7 @@ paths:
                       etag: '"0c78aef83f66abc1fa1e8477f296d394"'
       responses:
         '200':
-          description: Загрузка успешно завершена.
+          description: Загрузка завершена, видео переведено в статус PROCESSING.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VideoResponse' }
@@ -204,7 +204,7 @@ paths:
     get:
       operationId: getApiV1VideosByVideoIdPlayback
       summary: Получить ссылку для просмотра видео
-      description: Возвращает короткоживущую presigned GET-ссылку на готовое видео в S3.
+      description: Возвращает временный HLS-плейлист с подписанными сегментами и MP4 fallback на случай ошибки воспроизведения.
       tags: [Video]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -216,7 +216,9 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PlaybackUrlResponse' }
               example:
-                playback_url: http://localhost:9000/videos/originals/2d418f1d-5d37-4140-afe8-f810c1c80b82/source.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256
+                playback_type: HLS
+                playback_url: 'http://localhost:9000/videos/originals/video-id/source.mp4?X-Amz-Signature=...'
+                playlist: '#EXTM3U\n#EXT-X-VERSION:3\n...'
                 expires_at: '2026-10-12T14:15:00Z'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
@@ -562,20 +564,30 @@ components:
           items: { type: string, maxLength: 50 }
     PlaybackUrlResponse:
       type: object
-      required: [playback_url, expires_at]
+      required: [playback_type, expires_at]
       properties:
+        playback_type:
+          $ref: '#/components/schemas/PlaybackType'
         playback_url:
           type: string
           format: uri
-          description: Presigned GET URL для прямого получения видео из S3.
+          nullable: true
+          description: Presigned GET URL для MP4 fallback.
+        playlist:
+          type: string
+          nullable: true
+          description: HLS media playlist, содержащий presigned URL сегментов.
         expires_at:
           type: string
           format: date-time
-          description: Момент окончания действия ссылки.
+          description: Момент окончания действия ссылок воспроизведения.
+    PlaybackType:
+      type: string
+      enum: [HLS, MP4]
     VideoStatus:
       type: string
-      enum: [UPLOADING, READY, FAILED]
-      description: Текущий статус загрузки видео.
+      enum: [UPLOADING, PROCESSING, READY, FAILED]
+      description: Текущий статус загрузки и обработки видео.
     ErrorResponse:
       type: object
       required: [code, description, details, timestamp]

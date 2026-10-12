@@ -197,8 +197,10 @@ export function UploadPage({ onWatchVideo }: UploadPageProps) {
 
           {video && (
             <div className="result-card">
-              <span className="status-pill ready">READY</span>
-              <p>Видео сохранено. Используйте ID для просмотра.</p>
+              <span className={`status-pill ${video.status === "READY" ? "ready" : "processing"}`}>
+                {video.status}
+              </span>
+              <p>Видео сохранено. HLS-обработка продолжится в фоне.</p>
               <button className="video-id" type="button" onClick={copyVideoId}>
                 <code>{video.id}</code>
                 <span>Копировать</span>
