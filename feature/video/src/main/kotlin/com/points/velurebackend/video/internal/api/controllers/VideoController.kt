@@ -6,6 +6,7 @@ import com.points.velurebackend.video.internal.api.generated.model.CreateVideoUp
 import com.points.velurebackend.video.internal.api.generated.model.CreateVideoUploadResponse
 import com.points.velurebackend.video.internal.api.generated.model.PlaybackUrlResponse
 import com.points.velurebackend.video.internal.api.generated.model.UploadPartUrlResponse
+import com.points.velurebackend.video.internal.api.generated.model.UpdateVideoMetadataRequest
 import com.points.velurebackend.video.internal.api.generated.model.VideoListItemResponse
 import com.points.velurebackend.video.internal.api.generated.model.VideoListResponse
 import com.points.velurebackend.video.internal.api.generated.model.VideoResponse
@@ -25,10 +26,15 @@ internal class VideoController(
     private val videoService: VideoService
 ) : VideoApi {
 
-    override fun getApiV1Videos(page: Int, size: Int, query: String?): ResponseEntity<VideoListResponse> =
+    override fun getApiV1Videos(
+        page: Int,
+        size: Int,
+        query: String?,
+        genre: String?
+    ): ResponseEntity<VideoListResponse> =
         ResponseEntity.ok(
             VideoListResponse(
-                items = videoService.getVideos(page, size, query).map { it.toListItemResponse() }
+                items = videoService.getVideos(page, size, query, genre).map { it.toListItemResponse() }
             )
         )
 
@@ -38,7 +44,14 @@ internal class VideoController(
         val upload = videoService.createUpload(
             originalName = createVideoUploadRequest.originalName,
             contentType = createVideoUploadRequest.contentType.value,
-            sizeBytes = createVideoUploadRequest.sizeBytes
+            sizeBytes = createVideoUploadRequest.sizeBytes,
+            title = createVideoUploadRequest.title
+                ?: createVideoUploadRequest.originalName.substringBeforeLast('.'),
+            description = createVideoUploadRequest.description.orEmpty(),
+            releaseYear = createVideoUploadRequest.releaseYear ?: java.time.Year.now().value,
+            ageRating = createVideoUploadRequest.ageRating ?: 0,
+            genres = createVideoUploadRequest.genres.orEmpty(),
+            tags = createVideoUploadRequest.tags.orEmpty()
         )
 
         return ResponseEntity.status(HttpStatus.CREATED).body(
@@ -92,6 +105,21 @@ internal class VideoController(
         return ResponseEntity.noContent().build()
     }
 
+    override fun putApiV1VideosByVideoIdMetadata(
+        videoId: UUID,
+        updateVideoMetadataRequest: UpdateVideoMetadataRequest
+    ): ResponseEntity<VideoResponse> = ResponseEntity.ok(
+        videoService.updateMetadata(
+            videoId = videoId,
+            title = updateVideoMetadataRequest.title,
+            description = updateVideoMetadataRequest.description,
+            releaseYear = updateVideoMetadataRequest.releaseYear,
+            ageRating = updateVideoMetadataRequest.ageRating,
+            genres = updateVideoMetadataRequest.genres,
+            tags = updateVideoMetadataRequest.tags
+        ).toResponse()
+    )
+
     override fun getApiV1VideosByVideoIdPlayback(
         videoId: UUID
     ): ResponseEntity<PlaybackUrlResponse> = ResponseEntity.ok(
@@ -101,6 +129,12 @@ internal class VideoController(
     private fun Video.toResponse() = VideoResponse(
         id = id,
         originalName = originalName,
+        title = title,
+        description = description,
+        releaseYear = releaseYear,
+        ageRating = ageRating,
+        genres = genres,
+        tags = tags,
         contentType = contentType,
         sizeBytes = sizeBytes,
         status = status.toApiStatus(),
@@ -110,7 +144,12 @@ internal class VideoController(
 
     private fun Video.toListItemResponse() = VideoListItemResponse(
         id = id,
-        name = originalName,
+        name = title,
+        description = description,
+        releaseYear = releaseYear,
+        ageRating = ageRating,
+        genres = genres,
+        tags = tags,
         durationSeconds = durationSeconds,
         previewUrl = videoService.createPreviewUrl(this)?.url,
         sizeBytes = sizeBytes

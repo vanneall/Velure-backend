@@ -16,17 +16,56 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
         value = """
             SELECT *
             FROM videos
-            WHERE lower(original_name) LIKE concat('%', :query, '%')
-               OR word_similarity(:query, lower(original_name)) >= 0.3
+            WHERE lower(title) LIKE concat('%', :query, '%')
+               OR word_similarity(:query, lower(title)) >= 0.3
             ORDER BY
-                CASE WHEN lower(original_name) LIKE concat('%', :query, '%') THEN 0 ELSE 1 END,
-                word_similarity(:query, lower(original_name)) DESC,
+                CASE WHEN lower(title) LIKE concat('%', :query, '%') THEN 0 ELSE 1 END,
+                word_similarity(:query, lower(title)) DESC,
                 created_at DESC
         """,
         nativeQuery = true
     )
     fun searchByOriginalName(
         @Param("query") query: String,
+        pageable: Pageable
+    ): Slice<VideoEntity>
+
+    @Query(
+        value = """
+            SELECT video.* FROM videos video
+            WHERE EXISTS (
+                SELECT 1 FROM video_genres video_genre
+                JOIN genres genre ON genre.id = video_genre.genre_id
+                WHERE video_genre.video_id = video.id AND lower(genre.name) = :genre
+            )
+            ORDER BY video.created_at DESC
+        """,
+        nativeQuery = true
+    )
+    fun findByGenre(@Param("genre") genre: String, pageable: Pageable): Slice<VideoEntity>
+
+    @Query(
+        value = """
+            SELECT video.* FROM videos video
+            WHERE (
+                lower(video.title) LIKE concat('%', :query, '%')
+                OR word_similarity(:query, lower(video.title)) >= 0.3
+            )
+            AND EXISTS (
+                SELECT 1 FROM video_genres video_genre
+                JOIN genres genre ON genre.id = video_genre.genre_id
+                WHERE video_genre.video_id = video.id AND lower(genre.name) = :genre
+            )
+            ORDER BY
+                CASE WHEN lower(video.title) LIKE concat('%', :query, '%') THEN 0 ELSE 1 END,
+                word_similarity(:query, lower(video.title)) DESC,
+                video.created_at DESC
+        """,
+        nativeQuery = true
+    )
+    fun searchByOriginalNameAndGenre(
+        @Param("query") query: String,
+        @Param("genre") genre: String,
         pageable: Pageable
     ): Slice<VideoEntity>
 }

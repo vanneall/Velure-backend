@@ -15,6 +15,7 @@ import com.points.velurebackend.video.internal.domain.storage.VideoStorage
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
+import java.time.Year
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.max
@@ -24,12 +25,24 @@ internal class VideoService(
     private val repository: VideoRepository,
     private val storage: VideoStorage,
     private val metadataProbe: VideoMetadataProbe,
-    private val previewGenerator: VideoPreviewGenerator
+    private val previewGenerator: VideoPreviewGenerator,
+    private val genreService: GenreService
 ) {
 
     @Transactional
-    fun createUpload(originalName: String, contentType: String, sizeBytes: Long): VideoUpload {
+    fun createUpload(
+        originalName: String,
+        contentType: String,
+        sizeBytes: Long,
+        title: String = originalName.substringBeforeLast('.'),
+        description: String = "",
+        releaseYear: Int = Year.now().value,
+        ageRating: Int = 0,
+        genres: List<String> = emptyList(),
+        tags: List<String> = emptyList()
+    ): VideoUpload {
         validateUpload(originalName, contentType, sizeBytes)
+        val metadata = normalizeMetadata(title, description, releaseYear, ageRating, genres, tags)
 
         val videoId = UUID.randomUUID()
         val now = Instant.now()
@@ -38,6 +51,12 @@ internal class VideoService(
             objectKey = "originals/$videoId/source.mp4",
             s3UploadId = null,
             originalName = originalName.trim(),
+            title = metadata.title,
+            description = metadata.description,
+            releaseYear = metadata.releaseYear,
+            ageRating = metadata.ageRating,
+            genres = metadata.genres,
+            tags = metadata.tags,
             contentType = contentType,
             sizeBytes = sizeBytes,
             durationSeconds = null,
@@ -170,12 +189,38 @@ internal class VideoService(
         repository.delete(video)
     }
 
+    @Transactional
+    fun updateMetadata(
+        videoId: UUID,
+        title: String,
+        description: String,
+        releaseYear: Int,
+        ageRating: Int,
+        genres: List<String>,
+        tags: List<String>
+    ): Video {
+        val video = getVideo(videoId)
+        val metadata = normalizeMetadata(title, description, releaseYear, ageRating, genres, tags)
+
+        return repository.save(
+            video.copy(
+                title = metadata.title,
+                description = metadata.description,
+                releaseYear = metadata.releaseYear,
+                ageRating = metadata.ageRating,
+                genres = metadata.genres,
+                tags = metadata.tags,
+                updatedAt = Instant.now()
+            )
+        )
+    }
+
     @Transactional(readOnly = true)
     fun getVideo(videoId: UUID): Video = repository.findById(videoId)
         ?: throw VideoException(VideoErrorCode.NOT_FOUND, "Video was not found")
 
     @Transactional(readOnly = true)
-    fun getVideos(page: Int, size: Int, query: String? = null): List<Video> {
+    fun getVideos(page: Int, size: Int, query: String? = null, genre: String? = null): List<Video> {
         if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
             throw VideoException(
                 VideoErrorCode.INVALID_REQUEST,
@@ -187,12 +232,16 @@ internal class VideoService(
             ?.trim()
             ?.lowercase(Locale.ROOT)
             ?.takeIf { it.isNotEmpty() }
+        val normalizedGenre = genre
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+            ?.takeIf { it.isNotEmpty() }
 
         if (normalizedQuery != null && normalizedQuery.length > MAX_FILE_NAME_LENGTH) {
             throw VideoException(VideoErrorCode.INVALID_REQUEST, "Search query is too long")
         }
 
-        return repository.findPage(page, size, normalizedQuery)
+        return repository.findPage(page, size, normalizedQuery, normalizedGenre)
     }
 
     @Transactional(readOnly = true)
@@ -244,6 +293,55 @@ internal class VideoService(
         }
     }
 
+    private fun normalizeMetadata(
+        title: String,
+        description: String,
+        releaseYear: Int,
+        ageRating: Int,
+        genres: List<String>,
+        tags: List<String>
+    ): NormalizedMetadata {
+        val normalizedTitle = title.trim()
+        val normalizedDescription = description.trim()
+        val genreNames = normalizeLabels(genres, "genres")
+        val normalizedGenres = if (genreNames.isEmpty()) {
+            emptyList()
+        } else {
+            genreService.requireExistingNames(genreNames)
+        }
+        val normalizedTags = normalizeLabels(tags, "tags")
+
+        if (normalizedTitle.isEmpty() || normalizedTitle.length > MAX_TITLE_LENGTH) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video title is invalid")
+        }
+        if (normalizedDescription.length > MAX_DESCRIPTION_LENGTH) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video description is too long")
+        }
+        if (releaseYear !in MIN_RELEASE_YEAR..MAX_RELEASE_YEAR) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video release year is invalid")
+        }
+        if (ageRating < 0) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Age rating must be non-negative")
+        }
+
+        return NormalizedMetadata(
+            title = normalizedTitle,
+            description = normalizedDescription,
+            releaseYear = releaseYear,
+            ageRating = ageRating,
+            genres = normalizedGenres,
+            tags = normalizedTags
+        )
+    }
+
+    private fun normalizeLabels(values: List<String>, field: String): List<String> {
+        val normalized = values.map(String::trim).filter(String::isNotEmpty).distinct()
+        if (normalized.size > MAX_LABEL_COUNT || normalized.any { it.length > MAX_LABEL_LENGTH }) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video $field are invalid")
+        }
+        return normalized
+    }
+
     private fun validateCompletedParts(video: Video, parts: List<CompletedUploadPart>) {
         val expectedPartNumbers = (1..expectedPartCount(video.sizeBytes)).toList()
         val actualPartNumbers = parts.map(CompletedUploadPart::partNumber)
@@ -280,10 +378,25 @@ internal class VideoService(
         const val PREVIEW_CONTENT_TYPE = "image/jpeg"
         const val MAX_PREVIEW_TIMESTAMP_SECONDS = 10L
         const val MAX_FILE_NAME_LENGTH = 255
+        const val MAX_TITLE_LENGTH = 255
+        const val MAX_DESCRIPTION_LENGTH = 5_000
+        const val MIN_RELEASE_YEAR = 1888
+        const val MAX_RELEASE_YEAR = 2100
+        const val MAX_LABEL_COUNT = 20
+        const val MAX_LABEL_LENGTH = 50
         const val MAX_MULTIPART_PARTS = 10_000L
         const val MAX_PAGE_SIZE = 100
         const val MEBIBYTE_BYTES = 1_048_576L
         const val DEFAULT_PART_SIZE_BYTES = 10L * MEBIBYTE_BYTES
         const val MAX_OBJECT_SIZE_BYTES = 5L * 1024 * 1024 * 1024 * 1024
     }
+
+    private data class NormalizedMetadata(
+        val title: String,
+        val description: String,
+        val releaseYear: Int,
+        val ageRating: Int,
+        val genres: List<String>,
+        val tags: List<String>
+    )
 }

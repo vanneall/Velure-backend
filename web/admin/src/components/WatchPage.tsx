@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { deleteVideo, getPlaybackUrl, getVideo } from "../lib/api";
-import type { VideoMetadata } from "../lib/types";
+import { deleteVideo, getPlaybackUrl, getVideo, updateVideoMetadata } from "../lib/api";
+import type { VideoMetadata, VideoMetadataInput } from "../lib/types";
+import { metadataFromVideo } from "../lib/videoMetadata";
+import { VideoMetadataForm } from "./VideoMetadataForm";
 
 interface WatchPageProps {
   initialVideoId: string;
@@ -17,6 +19,8 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [idCopied, setIdCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [metadataDraft, setMetadataDraft] = useState<VideoMetadataInput | null>(null);
+  const [savingMetadata, setSavingMetadata] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -122,6 +126,7 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
     try {
       const metadata = await getVideo(normalizedVideoId);
       setVideo(metadata);
+      setMetadataDraft(metadataFromVideo(metadata));
 
       if (metadata.status === "READY") {
         const playback = await getPlaybackUrl(metadata.id);
@@ -155,6 +160,26 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Не удалось удалить видео");
       setDeleting(false);
+    }
+  }
+
+  async function saveMetadata() {
+    if (!video || !metadataDraft) return;
+    if (!metadataDraft.title.trim()) {
+      setError("Укажите название видео.");
+      return;
+    }
+
+    setSavingMetadata(true);
+    setError("");
+    try {
+      const updatedVideo = await updateVideoMetadata(video.id, metadataDraft);
+      setVideo(updatedVideo);
+      setMetadataDraft(metadataFromVideo(updatedVideo));
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Не удалось сохранить метаданные");
+    } finally {
+      setSavingMetadata(false);
     }
   }
 
@@ -273,6 +298,27 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
           <output className="seek-time" aria-live="off">
             {formatTime(currentTime)} <span>/</span> {formatTime(duration)}
           </output>
+        </section>
+      )}
+
+      {video && metadataDraft && (
+        <section className="watch-metadata-editor">
+          <VideoMetadataForm
+            value={metadataDraft}
+            onChange={setMetadataDraft}
+            disabled={savingMetadata || deleting}
+          />
+          <div className="metadata-editor-actions">
+            <span>{video.release_year} · рейтинг {video.age_rating}</span>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => void saveMetadata()}
+              disabled={savingMetadata || deleting}
+            >
+              {savingMetadata ? "Сохраняем…" : "Сохранить метаданные"}
+            </button>
+          </div>
         </section>
       )}
 

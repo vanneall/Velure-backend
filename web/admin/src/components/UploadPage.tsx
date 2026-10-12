@@ -5,7 +5,9 @@ import {
   type DragEvent,
 } from "react";
 import { uploadVideo } from "../lib/api";
-import type { VideoMetadata } from "../lib/types";
+import type { VideoMetadata, VideoMetadataInput } from "../lib/types";
+import { emptyVideoMetadata } from "../lib/videoMetadata";
+import { VideoMetadataForm } from "./VideoMetadataForm";
 
 interface UploadPageProps {
   onWatchVideo: (videoId: string) => void;
@@ -22,6 +24,7 @@ export function UploadPage({ onWatchVideo }: UploadPageProps) {
   const [stage, setStage] = useState("Ожидает загрузки");
   const [error, setError] = useState("");
   const [video, setVideo] = useState<VideoMetadata | null>(null);
+  const [metadata, setMetadata] = useState<VideoMetadataInput>(() => emptyVideoMetadata());
 
   function chooseFile(selectedFile?: File) {
     if (!selectedFile) {
@@ -40,6 +43,10 @@ export function UploadPage({ onWatchVideo }: UploadPageProps) {
     }
 
     setFile(selectedFile);
+    setMetadata((current) => ({
+      ...current,
+      title: selectedFile.name.replace(/\.[^.]+$/, ""),
+    }));
     setUploadState("idle");
     setStage("Файл готов к отправке");
   }
@@ -58,13 +65,17 @@ export function UploadPage({ onWatchVideo }: UploadPageProps) {
     if (!file) {
       return;
     }
+    if (!metadata.title.trim()) {
+      setError("Укажите название видео.");
+      return;
+    }
 
     setUploadState("uploading");
     setError("");
     setProgress(0);
 
     try {
-      const result = await uploadVideo(file, {
+      const result = await uploadVideo(file, metadata, {
         onProgress: setProgress,
         onStage: setStage,
       });
@@ -88,6 +99,7 @@ export function UploadPage({ onWatchVideo }: UploadPageProps) {
     setProgress(0);
     setStage("Ожидает загрузки");
     setUploadState("idle");
+    setMetadata(emptyVideoMetadata());
     if (fileInput.current) {
       fileInput.current.value = "";
     }
@@ -111,6 +123,12 @@ export function UploadPage({ onWatchVideo }: UploadPageProps) {
           покинуть зону выбора — загрузка продолжится в этой вкладке.
         </p>
       </section>
+
+      <VideoMetadataForm
+        value={metadata}
+        onChange={setMetadata}
+        disabled={uploadState === "uploading" || uploadState === "complete"}
+      />
 
       <section className="upload-layout">
         <div

@@ -9,18 +9,27 @@ import java.util.UUID
 
 @Repository
 internal class VideoRepositoryAdapter(
-    private val repository: JpaVideoRepository
+    private val repository: JpaVideoRepository,
+    private val genreRepository: JpaGenreRepository
 ) : VideoRepository {
 
     override fun save(video: Video): Video = repository.save(video.toEntity()).toDomain()
 
     override fun findById(id: UUID): Video? = repository.findById(id).orElse(null)?.toDomain()
 
-    override fun findPage(page: Int, size: Int, query: String?): List<Video> = (query
-        ?.let { repository.searchByOriginalName(it, PageRequest.of(page, size)) }
-        ?: repository.findAllByOrderByCreatedAtDesc(PageRequest.of(page, size)))
+    override fun findPage(page: Int, size: Int, query: String?, genre: String?): List<Video> {
+        val pageable = PageRequest.of(page, size)
+        val result = when {
+            query != null && genre != null -> repository.searchByOriginalNameAndGenre(query, genre, pageable)
+            query != null -> repository.searchByOriginalName(query, pageable)
+            genre != null -> repository.findByGenre(genre, pageable)
+            else -> repository.findAllByOrderByCreatedAtDesc(pageable)
+        }
+
+        return result
         .content
         .map { it.toDomain() }
+    }
 
     override fun delete(video: Video) {
         repository.deleteById(video.id)
@@ -31,6 +40,16 @@ internal class VideoRepositoryAdapter(
         objectKey = objectKey,
         s3UploadId = s3UploadId,
         originalName = originalName,
+        title = title,
+        description = description,
+        releaseYear = releaseYear,
+        ageRating = ageRating,
+        genres = genres.map { genreName ->
+            requireNotNull(genreRepository.findByNameIgnoreCase(genreName)) {
+                "Genre '$genreName' does not exist"
+            }
+        }.toMutableSet(),
+        tags = tags,
         contentType = contentType,
         sizeBytes = sizeBytes,
         durationSeconds = durationSeconds,
@@ -46,6 +65,12 @@ internal class VideoRepositoryAdapter(
         objectKey = objectKey,
         s3UploadId = s3UploadId,
         originalName = originalName,
+        title = title,
+        description = description,
+        releaseYear = releaseYear,
+        ageRating = ageRating,
+        genres = genres.map { it.name }.sorted(),
+        tags = tags,
         contentType = contentType,
         sizeBytes = sizeBytes,
         durationSeconds = durationSeconds,

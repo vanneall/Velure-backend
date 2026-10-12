@@ -7,7 +7,12 @@ import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
 import jakarta.persistence.Id
+import jakarta.persistence.JoinColumn
+import jakarta.persistence.JoinTable
+import jakarta.persistence.ManyToMany
 import jakarta.persistence.Table
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
 import java.time.Instant
 import java.util.UUID
 
@@ -26,6 +31,30 @@ internal class VideoEntity(
 
     @Column(name = "original_name", nullable = false)
     var originalName: String,
+
+    @Column(name = "title", nullable = false)
+    var title: String,
+
+    @Column(name = "description", nullable = false, columnDefinition = "TEXT")
+    var description: String,
+
+    @Column(name = "release_year", nullable = false)
+    var releaseYear: Int,
+
+    @Column(name = "age_rating", nullable = false)
+    var ageRating: Int,
+
+    @ManyToMany
+    @JoinTable(
+        name = "video_genres",
+        joinColumns = [JoinColumn(name = "video_id")],
+        inverseJoinColumns = [JoinColumn(name = "genre_id")]
+    )
+    var genres: MutableSet<GenreEntity>,
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "tags", nullable = false, columnDefinition = "jsonb")
+    var tags: List<String>,
 
     @Column(name = "content_type", nullable = false, length = 100)
     var contentType: String,

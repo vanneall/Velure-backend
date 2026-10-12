@@ -3,6 +3,12 @@ export type VideoStatus = "UPLOADING" | "READY" | "FAILED";
 export interface VideoMetadata {
   id: string;
   original_name: string;
+  title: string;
+  description: string;
+  release_year: number;
+  age_rating: number;
+  genres: string[];
+  tags: string[];
   content_type: string;
   size_bytes: number;
   status: VideoStatus;
@@ -13,6 +19,11 @@ export interface VideoMetadata {
 export interface VideoListItem {
   id: string;
   name: string;
+  description: string;
+  release_year: number;
+  age_rating: number;
+  genres: string[];
+  tags: string[];
   duration_seconds: number | null;
   preview_url: string | null;
   size_bytes: number;
@@ -20,6 +31,15 @@ export interface VideoListItem {
 
 export interface VideoListResponse {
   items: VideoListItem[];
+}
+
+export interface Genre {
+  id: string;
+  name: string;
+}
+
+export interface GenreListResponse {
+  items: Genre[];
 }
 
 export interface TokenResponse {
@@ -46,4 +66,13 @@ export interface UploadResult {
 export interface UploadCallbacks {
   onProgress: (progress: number) => void;
   onStage: (stage: string) => void;
+}
+
+export interface VideoMetadataInput {
+  title: string;
+  description: string;
+  releaseYear: number;
+  ageRating: number;
+  genres: string[];
+  tags: string[];
 }

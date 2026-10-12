@@ -9,7 +9,7 @@ internal interface VideoRepository {
 
     fun findById(id: UUID): Video?
 
-    fun findPage(page: Int, size: Int, query: String?): List<Video>
+    fun findPage(page: Int, size: Int, query: String?, genre: String?): List<Video>
 
     fun delete(video: Video)
 }

@@ -33,7 +33,8 @@ class VideoServiceTest {
     private val storage: VideoStorage = mock()
     private val metadataProbe: VideoMetadataProbe = mock()
     private val previewGenerator: VideoPreviewGenerator = mock()
-    private val service = VideoService(repository, storage, metadataProbe, previewGenerator)
+    private val genreService: GenreService = mock()
+    private val service = VideoService(repository, storage, metadataProbe, previewGenerator, genreService)
 
     @Test
     fun `create upload starts multipart upload and saves metadata`() {
@@ -227,7 +228,7 @@ class VideoServiceTest {
     @Test
     fun `get videos returns requested page`() {
         val expected = listOf(uploadingVideo())
-        whenever(repository.findPage(1, 10, null)).thenReturn(expected)
+        whenever(repository.findPage(1, 10, null, null)).thenReturn(expected)
 
         assertEquals(expected, service.getVideos(1, 10))
     }
@@ -235,9 +236,17 @@ class VideoServiceTest {
     @Test
     fun `get videos normalizes search query`() {
         val expected = listOf(uploadingVideo())
-        whenever(repository.findPage(0, 10, "my movie")).thenReturn(expected)
+        whenever(repository.findPage(0, 10, "my movie", null)).thenReturn(expected)
 
         assertEquals(expected, service.getVideos(0, 10, "  MY MOVIE  "))
+    }
+
+    @Test
+    fun `get videos normalizes genre filter`() {
+        val expected = listOf(uploadingVideo())
+        whenever(repository.findPage(0, 10, null, "драма")).thenReturn(expected)
+
+        assertEquals(expected, service.getVideos(0, 10, genre = "  ДРАМА  "))
     }
 
     @Test
@@ -247,7 +256,43 @@ class VideoServiceTest {
         }
 
         assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
-        verify(repository, never()).findPage(any(), any(), anyOrNull())
+        verify(repository, never()).findPage(any(), any(), anyOrNull(), anyOrNull())
+    }
+
+    @Test
+    fun `update metadata normalizes and saves values`() {
+        val video = uploadingVideo()
+        whenever(repository.findById(VIDEO_ID)).thenReturn(video)
+        whenever(repository.save(any())).thenAnswer { invocation -> invocation.getArgument(0) }
+        whenever(genreService.requireExistingNames(listOf("Документальный", "Путешествия")))
+            .thenReturn(listOf("Документальный", "Путешествия"))
+
+        val result = service.updateMetadata(
+            videoId = VIDEO_ID,
+            title = "  Северный свет  ",
+            description = "  История экспедиции.  ",
+            releaseYear = 2025,
+            ageRating = 12,
+            genres = listOf(" Документальный ", "Документальный", "Путешествия"),
+            tags = listOf("север", "экспедиция")
+        )
+
+        assertEquals("Северный свет", result.title)
+        assertEquals("История экспедиции.", result.description)
+        assertEquals(listOf("Документальный", "Путешествия"), result.genres)
+        assertEquals(12, result.ageRating)
+    }
+
+    @Test
+    fun `update metadata rejects negative age rating`() {
+        whenever(repository.findById(VIDEO_ID)).thenReturn(uploadingVideo())
+
+        val exception = assertThrows<VideoException> {
+            service.updateMetadata(VIDEO_ID, "Фильм", "", 2026, -1, emptyList(), emptyList())
+        }
+
+        assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
+        verify(repository, never()).save(any())
     }
 
     private fun uploadingVideo(sizeBytes: Long = DEFAULT_PART_SIZE) = Video(
@@ -255,6 +300,12 @@ class VideoServiceTest {
         objectKey = "originals/$VIDEO_ID/source.mp4",
         s3UploadId = UPLOAD_ID,
         originalName = "movie.mp4",
+        title = "Movie",
+        description = "",
+        releaseYear = 2026,
+        ageRating = 0,
+        genres = emptyList(),
+        tags = emptyList(),
         contentType = "video/mp4",
         sizeBytes = sizeBytes,
         durationSeconds = null,

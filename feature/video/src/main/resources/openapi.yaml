@@ -8,6 +8,8 @@ servers:
 tags:
   - name: Video
     description: Загрузка, метаданные и просмотр видео.
+  - name: Genre
+    description: Справочник жанров.
 paths:
   /api/v1/videos:
     get:
@@ -40,6 +42,13 @@ paths:
           schema:
             type: string
             maxLength: 255
+        - name: genre
+          in: query
+          required: false
+          description: Точное название жанра без учёта регистра.
+          schema:
+            type: string
+            maxLength: 100
       responses:
         '200':
           description: Страница видео.
@@ -213,6 +222,90 @@ paths:
         '404': { $ref: '#/components/responses/VideoNotFound' }
         '409': { $ref: '#/components/responses/InvalidVideoState' }
         '502': { $ref: '#/components/responses/StorageUnavailable' }
+  /api/v1/videos/{videoId}/metadata:
+    put:
+      operationId: putApiV1VideosByVideoIdMetadata
+      summary: Обновить метаданные видео
+      tags: [Video]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateVideoMetadataRequest' }
+      responses:
+        '200':
+          description: Метаданные обновлены.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VideoResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
+  /api/v1/genres:
+    get:
+      operationId: getApiV1Genres
+      summary: Получить список жанров
+      tags: [Genre]
+      responses:
+        '200':
+          description: Список жанров по алфавиту.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenreListResponse' }
+    post:
+      operationId: postApiV1Genres
+      summary: Создать жанр
+      tags: [Genre]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GenreRequest' }
+      responses:
+        '201':
+          description: Жанр создан.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenreResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/genres/{genreId}:
+    put:
+      operationId: putApiV1GenresByGenreId
+      summary: Переименовать жанр
+      tags: [Genre]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/GenreId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GenreRequest' }
+      responses:
+        '200':
+          description: Жанр обновлён.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenreResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
+    delete:
+      operationId: deleteApiV1GenresByGenreId
+      summary: Удалить жанр
+      tags: [Genre]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/GenreId'
+      responses:
+        '204': { description: Жанр удалён из справочника и всех видео. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
 components:
   securitySchemes:
     bearerAuth:
@@ -235,7 +328,34 @@ components:
       description: Номер части S3 Multipart Upload, начиная с 1.
       schema: { type: integer, minimum: 1, maximum: 10000 }
       example: 1
+    GenreId:
+      name: genreId
+      in: path
+      required: true
+      description: UUID жанра.
+      schema: { type: string, format: uuid }
   schemas:
+    GenreRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+    GenreResponse:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    GenreListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/GenreResponse' }
     CreateVideoUploadRequest:
       type: object
       required: [original_name, content_type, size_bytes]
@@ -258,6 +378,28 @@ components:
           minimum: 1
           description: Полный размер исходного файла в байтах.
           example: 104857600
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 5000
+        release_year:
+          type: integer
+          minimum: 1888
+          maximum: 2100
+        age_rating:
+          type: integer
+          minimum: 0
+        genres:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 50 }
+        tags:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 50 }
     CreateVideoUploadResponse:
       type: object
       required: [video_id, status, part_size_bytes]
@@ -312,7 +454,7 @@ components:
           example: '"b54357faf0632cce46e942fa68356b38"'
     VideoResponse:
       type: object
-      required: [id, original_name, content_type, size_bytes, status, created_at, updated_at]
+      required: [id, original_name, title, description, release_year, age_rating, genres, tags, content_type, size_bytes, status, created_at, updated_at]
       properties:
         id:
           type: string
@@ -321,6 +463,16 @@ components:
         original_name:
           type: string
           description: Исходное имя загруженного файла.
+        title: { type: string }
+        description: { type: string }
+        release_year: { type: integer }
+        age_rating: { type: integer, minimum: 0 }
+        genres:
+          type: array
+          items: { type: string }
+        tags:
+          type: array
+          items: { type: string }
         content_type:
           type: string
           description: MIME-тип исходного видео.
@@ -348,7 +500,7 @@ components:
           items: { $ref: '#/components/schemas/VideoListItemResponse' }
     VideoListItemResponse:
       type: object
-      required: [id, name, size_bytes]
+      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes]
       properties:
         id:
           type: string
@@ -356,7 +508,16 @@ components:
           description: Идентификатор видео.
         name:
           type: string
-          description: Исходное имя загруженного видео.
+          description: Название видео.
+        description: { type: string }
+        release_year: { type: integer }
+        age_rating: { type: integer, minimum: 0 }
+        genres:
+          type: array
+          items: { type: string }
+        tags:
+          type: array
+          items: { type: string }
         duration_seconds:
           type: integer
           format: int64
@@ -373,6 +534,32 @@ components:
           format: int64
           minimum: 1
           description: Размер видео в байтах.
+    UpdateVideoMetadataRequest:
+      type: object
+      required: [title, description, release_year, age_rating, genres, tags]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 5000
+        release_year:
+          type: integer
+          minimum: 1888
+          maximum: 2100
+        age_rating:
+          type: integer
+          minimum: 0
+        genres:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 50 }
+        tags:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 50 }
     PlaybackUrlResponse:
       type: object
       required: [playback_url, expires_at]

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AuthPage } from "./components/AuthPage";
 import { Header, type AppPage } from "./components/Header";
+import { GenresPage } from "./components/GenresPage";
 import { ProfilePage } from "./components/ProfilePage";
 import { UploadPage } from "./components/UploadPage";
 import { VideoListPage } from "./components/VideoListPage";
@@ -23,7 +24,7 @@ function routeFromHash(): Route {
   const [path, search = ""] = window.location.hash.slice(1).split("?");
   const parameters = new URLSearchParams(search);
   const requestedPage = path.replace(/^\//, "") as RoutePage;
-  const knownPages: RoutePage[] = ["login", "register", "videos", "upload", "watch", "profile"];
+  const knownPages: RoutePage[] = ["login", "register", "videos", "upload", "genres", "watch", "profile"];
 
   return {
     page: knownPages.includes(requestedPage) ? requestedPage : "videos",
@@ -102,6 +103,7 @@ export default function App() {
       />
       {activePage === "videos" && <VideoListPage onWatchVideo={watchVideo} />}
       {activePage === "upload" && <UploadPage onWatchVideo={watchVideo} />}
+      {activePage === "genres" && <GenresPage />}
       {activePage === "watch" && (
         <WatchPage
           key={route.videoId}

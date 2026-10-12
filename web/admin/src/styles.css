@@ -235,6 +235,270 @@ input:focus-visible {
   line-height: 1.75;
 }
 
+.video-metadata-form {
+  margin-bottom: 32px;
+  padding: clamp(22px, 3vw, 36px);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.metadata-form-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+
+.metadata-form-heading h2 {
+  margin: 7px 0 0;
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.metadata-generate {
+  width: auto;
+  min-width: 210px;
+}
+
+.metadata-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(130px, 0.5fr) minmax(150px, 0.5fr);
+  gap: 18px;
+}
+
+.metadata-form-grid label > span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.metadata-form-grid input,
+.metadata-form-grid textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  outline: 0;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--paper);
+}
+
+.metadata-form-grid input {
+  min-height: 46px;
+  padding: 0 13px;
+}
+
+.metadata-form-grid textarea {
+  min-height: 112px;
+  padding: 12px 13px;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.5;
+}
+
+.metadata-form-grid input:focus,
+.metadata-form-grid textarea:focus {
+  border-color: rgba(200, 255, 53, 0.6);
+}
+
+.metadata-description-field {
+  grid-column: 1 / -1;
+}
+
+.metadata-genres-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.metadata-genres-field legend,
+.genre-create-form label > span,
+.genres-list-heading > span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.genre-picker {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.genre-picker label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+  transition: 160ms ease;
+}
+
+.genre-picker label:hover,
+.genre-picker label.selected {
+  border-color: rgba(200, 255, 53, 0.5);
+  background: rgba(200, 255, 53, 0.08);
+  color: var(--paper);
+}
+
+.metadata-form-grid .genre-picker label > span {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.genre-picker input {
+  width: 13px;
+  min-height: auto;
+  margin: 0;
+  accent-color: var(--acid);
+}
+
+.genre-picker-empty {
+  min-height: 46px;
+  margin: 0;
+  padding: 13px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.compact-heading h1 {
+  font-size: clamp(52px, 7vw, 92px);
+}
+
+.genres-manager {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.genre-create-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+  padding: clamp(22px, 3vw, 36px);
+  border-bottom: 1px solid var(--line);
+}
+
+.genre-create-form input,
+.genre-row input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  outline: 0;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--paper);
+}
+
+.genre-create-form input:focus,
+.genre-row input:focus {
+  border-color: rgba(200, 255, 53, 0.6);
+}
+
+.genres-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px clamp(22px, 3vw, 36px);
+  border-bottom: 1px solid var(--line);
+}
+
+.genres-list-heading > span {
+  margin: 0;
+}
+
+.genres-list-heading strong {
+  color: var(--acid);
+  font-family: "DM Mono", monospace;
+  font-size: 14px;
+}
+
+.genre-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  min-height: 82px;
+  padding: 16px clamp(22px, 3vw, 36px);
+  border-bottom: 1px solid var(--line);
+}
+
+.genre-row:last-child {
+  border-bottom: 0;
+}
+
+.genre-row > strong {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.genre-row-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.genre-row-actions .button {
+  min-height: 38px;
+  padding: 0 14px;
+}
+
+.genre-delete-button {
+  border-color: rgba(255, 114, 94, 0.35);
+  background: rgba(255, 114, 94, 0.06);
+  color: #ff9b8e;
+}
+
+.genres-empty {
+  margin: 0;
+  padding: 48px clamp(22px, 3vw, 36px);
+  color: var(--muted);
+  text-align: center;
+}
+
+.watch-metadata-editor {
+  margin-top: 30px;
+}
+
+.watch-metadata-editor .video-metadata-form {
+  margin-bottom: 0;
+}
+
+.metadata-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 0 0;
+}
+
+.metadata-editor-actions > span {
+  color: var(--muted);
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+}
+
 .upload-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.7fr);
@@ -999,7 +1263,7 @@ input:focus-visible {
 }
 
 .auth-form label > span,
-.catalog-tools label {
+.catalog-tools label > span {
   display: block;
   margin-bottom: 8px;
   color: var(--muted);
@@ -1010,7 +1274,8 @@ input:focus-visible {
 }
 
 .auth-form input,
-.catalog-tools input {
+.catalog-tools input,
+.catalog-tools select {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
@@ -1022,7 +1287,8 @@ input:focus-visible {
 }
 
 .auth-form input:focus,
-.catalog-tools input:focus {
+.catalog-tools input:focus,
+.catalog-tools select:focus {
   border-color: rgba(200, 255, 53, 0.6);
 }
 
@@ -1057,8 +1323,24 @@ input:focus-visible {
 }
 
 .catalog-tools {
-  width: min(430px, 100%);
+  display: grid;
+  width: min(560px, 100%);
+  grid-template-columns: minmax(0, 1.5fr) minmax(150px, 0.7fr);
+  gap: 12px;
   justify-self: end;
+}
+
+.catalog-tools select {
+  appearance: none;
+  padding: 0 34px 0 14px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--acid) 50%),
+    linear-gradient(135deg, var(--acid) 50%, transparent 50%);
+  background-position:
+    calc(100% - 16px) 20px,
+    calc(100% - 11px) 20px;
+  background-repeat: no-repeat;
+  background-size: 5px 5px, 5px 5px;
 }
 
 .catalog-summary {
@@ -1176,6 +1458,33 @@ input:focus-visible {
   letter-spacing: -0.025em;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.video-card-description {
+  display: -webkit-box;
+  min-height: 38px;
+  margin: 10px 0 12px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.video-card-labels {
+  display: flex;
+  min-height: 24px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.video-card-labels span {
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  color: var(--acid);
+  font-family: "DM Mono", monospace;
+  font-size: 8px;
 }
 
 .video-card-body dl {
@@ -1450,6 +1759,16 @@ input:focus-visible {
     justify-self: start;
   }
 
+  .metadata-form-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(130px, 0.4fr);
+  }
+
+  .metadata-title-field,
+  .metadata-description-field,
+  .metadata-genres-field {
+    grid-column: 1 / -1;
+  }
+
   .drop-zone {
     min-height: 460px;
     border-right: 0;
@@ -1557,6 +1876,8 @@ input:focus-visible {
 
   .main-nav a {
     min-width: 0;
+    padding-right: 9px;
+    padding-left: 9px;
     flex: 1;
   }
 
@@ -1573,11 +1894,45 @@ input:focus-visible {
     font-size: 54px;
   }
 
+  .metadata-form-heading,
+  .metadata-editor-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .metadata-generate {
+    width: 100%;
+  }
+
+  .metadata-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .metadata-title-field,
+  .metadata-description-field,
+  .metadata-genres-field {
+    grid-column: auto;
+  }
+
+  .genre-create-form,
+  .genre-row {
+    grid-template-columns: 1fr;
+  }
+
+  .genre-row-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
   .catalog-tools {
     justify-self: stretch;
   }
 
   .video-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .catalog-tools {
     grid-template-columns: 1fr;
   }
 

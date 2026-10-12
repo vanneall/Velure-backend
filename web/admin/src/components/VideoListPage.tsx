@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { deleteVideo, getVideos } from "../lib/api";
-import type { VideoListItem } from "../lib/types";
+import { deleteVideo, getGenres, getVideos } from "../lib/api";
+import type { Genre, VideoListItem } from "../lib/types";
 
 interface VideoListPageProps {
   onWatchVideo: (videoId: string) => void;
@@ -14,11 +14,19 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
   const [hasNextPage, setHasNextPage] = useState(false);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [selectedGenre, setSelectedGenre] = useState("");
+  const [genres, setGenres] = useState<Genre[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [refreshRevision, setRefreshRevision] = useState(0);
   const [error, setError] = useState("");
   const pageCache = useRef(new Map<string, VideoListItem[]>());
+
+  useEffect(() => {
+    getGenres()
+      .then((response) => setGenres(response.items))
+      .catch(() => setGenres([]));
+  }, []);
 
   useEffect(() => {
     const timeout = window.setTimeout(
@@ -34,11 +42,11 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
     setError("");
 
     async function loadPage(pageNumber: number): Promise<VideoListItem[]> {
-      const cacheKey = `${debouncedQuery}:${pageNumber}`;
+      const cacheKey = `${debouncedQuery}:${selectedGenre}:${pageNumber}`;
       const cachedPage = pageCache.current.get(cacheKey);
       if (cachedPage) return cachedPage;
 
-      const response = await getVideos(pageNumber, PAGE_SIZE, debouncedQuery);
+      const response = await getVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre);
       pageCache.current.set(cacheKey, response.items);
       return response.items;
     }
@@ -67,7 +75,7 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
     return () => {
       active = false;
     };
-  }, [page, debouncedQuery, refreshRevision]);
+  }, [page, debouncedQuery, selectedGenre, refreshRevision]);
 
   async function removeVideo(video: VideoListItem) {
     const confirmed = window.confirm(
@@ -101,17 +109,34 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
           <h1>Видео</h1>
         </div>
         <div className="catalog-tools">
-          <label htmlFor="video-search">Поиск по названию</label>
-          <input
-            id="video-search"
-            type="search"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(0);
-            }}
-            placeholder="Название видео"
-          />
+          <label>
+            <span>Поиск по названию</span>
+            <input
+              id="video-search"
+              type="search"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(0);
+              }}
+              placeholder="Название видео"
+            />
+          </label>
+          <label>
+            <span>Жанр</span>
+            <select
+              value={selectedGenre}
+              onChange={(event) => {
+                setSelectedGenre(event.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="">Все жанры</option>
+              {genres.map((genre) => (
+                <option value={genre.name} key={genre.id}>{genre.name}</option>
+              ))}
+            </select>
+          </label>
         </div>
       </section>
 
@@ -144,9 +169,15 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
                 </button>
                 <div className="video-card-body">
                   <h2 title={video.name}>{video.name}</h2>
+                  <p className="video-card-description">{video.description || "Описание не добавлено"}</p>
+                  <div className="video-card-labels">
+                    {video.genres.map((genre) => <span key={genre}>{genre}</span>)}
+                  </div>
                   <dl>
                     <div><dt>Размер</dt><dd>{formatBytes(video.size_bytes)}</dd></div>
                     <div><dt>Duration</dt><dd>{formatDuration(video.duration_seconds)}</dd></div>
+                    <div><dt>Год</dt><dd>{video.release_year}</dd></div>
+                    <div><dt>Возрастной рейтинг</dt><dd>{video.age_rating}</dd></div>
                   </dl>
                   <code title={video.id}>{video.id}</code>
                   <div className="card-actions">

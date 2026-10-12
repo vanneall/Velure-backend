@@ -1,0 +1,57 @@
+package com.points.velurebackend.video.internal.domain.services
+
+import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
+import com.points.velurebackend.video.internal.domain.errors.VideoException
+import com.points.velurebackend.video.internal.domain.models.Genre
+import com.points.velurebackend.video.internal.domain.repositories.GenreRepository
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.assertEquals
+
+class GenreServiceTest {
+
+    private val repository: GenreRepository = mock()
+    private val service = GenreService(repository)
+
+    @Test
+    fun `create trims and saves genre`() {
+        whenever(repository.findByName("Драма")).thenReturn(null)
+        whenever(repository.save(any())).thenAnswer { it.getArgument(0) }
+
+        val result = service.create("  Драма  ")
+
+        assertEquals("Драма", result.name)
+    }
+
+    @Test
+    fun `create rejects duplicate ignoring case`() {
+        whenever(repository.findByName("драма")).thenReturn(genre("Драма"))
+
+        val exception = assertThrows<VideoException> { service.create("драма") }
+
+        assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
+    }
+
+    @Test
+    fun `delete removes genre`() {
+        val genre = genre("Комедия")
+        whenever(repository.findById(genre.id)).thenReturn(genre)
+
+        service.delete(genre.id)
+
+        verify(repository).delete(genre)
+    }
+
+    private fun genre(name: String) = Genre(
+        id = UUID.fromString("6fd408f0-6795-4d37-a360-e3c8472729b2"),
+        name = name,
+        createdAt = Instant.parse("2026-10-12T10:00:00Z"),
+        updatedAt = Instant.parse("2026-10-12T10:00:00Z")
+    )
+}

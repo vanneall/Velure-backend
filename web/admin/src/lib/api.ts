@@ -5,11 +5,14 @@ import {
 } from "./auth";
 import type {
   AuthSession,
+  Genre,
+  GenreListResponse,
   TokenResponse,
   UploadCallbacks,
   UploadResult,
   VideoListResponse,
   VideoMetadata,
+  VideoMetadataInput,
 } from "./types";
 
 interface CreateUploadResponse {
@@ -87,6 +90,7 @@ export async function logout(): Promise<void> {
 
 export async function uploadVideo(
   file: File,
+  metadata: VideoMetadataInput,
   callbacks: UploadCallbacks,
 ): Promise<UploadResult> {
   callbacks.onStage("Создаём multipart-загрузку");
@@ -99,6 +103,12 @@ export async function uploadVideo(
         original_name: file.name,
         content_type: file.type,
         size_bytes: file.size,
+        title: metadata.title,
+        description: metadata.description,
+        release_year: metadata.releaseYear,
+        age_rating: metadata.ageRating,
+        genres: metadata.genres.filter(Boolean),
+        tags: metadata.tags.filter(Boolean),
       }),
     },
   );
@@ -161,18 +171,46 @@ export async function uploadVideo(
   return { video };
 }
 
-export function getVideos(page: number, size: number, query = ""): Promise<VideoListResponse> {
+export function getVideos(
+  page: number,
+  size: number,
+  query = "",
+  genre = "",
+): Promise<VideoListResponse> {
   const parameters = new URLSearchParams({
     page: String(page),
     size: String(size),
   });
   if (query) parameters.set("query", query.toLowerCase());
+  if (genre) parameters.set("genre", genre.toLowerCase());
 
   return apiRequest<VideoListResponse>(
     `/api/v1/videos?${parameters.toString()}`,
     {},
     false,
   );
+}
+
+export function getGenres(): Promise<GenreListResponse> {
+  return apiRequest<GenreListResponse>("/api/v1/genres", {}, false);
+}
+
+export function createGenre(name: string): Promise<Genre> {
+  return apiRequest<Genre>("/api/v1/genres", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function updateGenre(id: string, name: string): Promise<Genre> {
+  return apiRequest<Genre>(`/api/v1/genres/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function deleteGenre(id: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/genres/${id}`, { method: "DELETE" });
 }
 
 export function getVideo(videoId: string): Promise<VideoMetadata> {
@@ -185,6 +223,23 @@ export function getPlaybackUrl(videoId: string): Promise<PlaybackUrlResponse> {
 
 export function deleteVideo(videoId: string): Promise<void> {
   return apiRequest<void>(`/api/v1/videos/${videoId}`, { method: "DELETE" });
+}
+
+export function updateVideoMetadata(
+  videoId: string,
+  metadata: VideoMetadataInput,
+): Promise<VideoMetadata> {
+  return apiRequest<VideoMetadata>(`/api/v1/videos/${videoId}/metadata`, {
+    method: "PUT",
+    body: JSON.stringify({
+      title: metadata.title,
+      description: metadata.description,
+      release_year: metadata.releaseYear,
+      age_rating: metadata.ageRating,
+      genres: metadata.genres.filter(Boolean),
+      tags: metadata.tags.filter(Boolean),
+    }),
+  });
 }
 
 async function apiRequest<T>(
