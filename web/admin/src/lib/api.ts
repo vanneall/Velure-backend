@@ -1,6 +1,14 @@
+import {
+  clearAuthSession,
+  getAuthSession,
+  saveAuthSession,
+} from "./auth";
 import type {
+  AuthSession,
+  TokenResponse,
   UploadCallbacks,
   UploadResult,
+  VideoListResponse,
   VideoMetadata,
 } from "./types";
 
@@ -29,19 +37,62 @@ interface UploadedPart {
   etag: string;
 }
 
+export interface RegisterInput {
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+  passwordConfirmation: string;
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 const MAX_PARALLEL_UPLOADS = 3;
+let refreshPromise: Promise<AuthSession> | null = null;
+
+export function login(email: string, password: string): Promise<TokenResponse> {
+  return apiRequest<TokenResponse>(
+    "/v1/api/auth/login",
+    {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    },
+    false,
+  );
+}
+
+export function register(input: RegisterInput): Promise<TokenResponse> {
+  return apiRequest<TokenResponse>(
+    "/v1/api/auth/register",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        first_name: input.firstName,
+        last_name: input.lastName,
+        email: input.email,
+        password: input.password,
+        password_confirmation: input.passwordConfirmation,
+      }),
+    },
+    false,
+  );
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await apiRequest<void>("/v1/api/auth/logout", { method: "POST" });
+  } finally {
+    clearAuthSession();
+  }
+}
 
 export async function uploadVideo(
   file: File,
-  token: string,
   callbacks: UploadCallbacks,
 ): Promise<UploadResult> {
   callbacks.onStage("Создаём multipart-загрузку");
 
   const upload = await apiRequest<CreateUploadResponse>(
     "/api/v1/videos/uploads",
-    token,
     {
       method: "POST",
       body: JSON.stringify({
@@ -69,7 +120,6 @@ export async function uploadVideo(
       const part = file.slice(start, end);
       const presigned = await apiRequest<UploadPartUrlResponse>(
         `/api/v1/videos/${upload.video_id}/uploads/parts/${partNumber}`,
-        token,
         { method: "POST" },
       );
       const etag = await uploadPart(presigned.upload_url, part, (loaded) => {
@@ -92,11 +142,10 @@ export async function uploadVideo(
     ),
   );
 
-  callbacks.onStage("Собираем загруженные части");
+  callbacks.onStage("Определяем метаданные видео");
 
   const video = await apiRequest<VideoMetadata>(
     `/api/v1/videos/${upload.video_id}/uploads/complete`,
-    token,
     {
       method: "POST",
       body: JSON.stringify({
@@ -112,47 +161,113 @@ export async function uploadVideo(
   return { video };
 }
 
-export function getVideo(
-  videoId: string,
-  token: string,
-): Promise<VideoMetadata> {
-  return apiRequest<VideoMetadata>(`/api/v1/videos/${videoId}`, token);
+export function getVideos(page: number, size: number): Promise<VideoListResponse> {
+  return apiRequest<VideoListResponse>(
+    `/api/v1/videos?page=${page}&size=${size}`,
+    {},
+    false,
+  );
 }
 
-export function getPlaybackUrl(
-  videoId: string,
-  token: string,
-): Promise<PlaybackUrlResponse> {
-  return apiRequest<PlaybackUrlResponse>(
-    `/api/v1/videos/${videoId}/playback`,
-    token,
-  );
+export function getVideo(videoId: string): Promise<VideoMetadata> {
+  return apiRequest<VideoMetadata>(`/api/v1/videos/${videoId}`);
+}
+
+export function getPlaybackUrl(videoId: string): Promise<PlaybackUrlResponse> {
+  return apiRequest<PlaybackUrlResponse>(`/api/v1/videos/${videoId}/playback`);
 }
 
 async function apiRequest<T>(
   path: string,
-  token: string,
   init: RequestInit = {},
+  authenticated = true,
+  retryAfterRefresh = true,
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await executeRequest(path, init, authenticated);
+
+  if (response.status === 401 && authenticated && retryAfterRefresh) {
+    await refreshAuthSession();
+    return apiRequest<T>(path, init, authenticated, false);
+  }
+
+  if (!response.ok) {
+    throw await responseError(response);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return response.json() as Promise<T>;
+}
+
+function executeRequest(
+  path: string,
+  init: RequestInit,
+  authenticated: boolean,
+): Promise<Response> {
+  const session = getAuthSession();
+  if (authenticated && !session) {
+    return Promise.reject(new Error("Требуется войти в аккаунт"));
+  }
+
+  return fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
-      ...(token.trim()
-        ? { "X-User-Authorization": normalizeBearerToken(token) }
+      ...(authenticated && session
+        ? { "X-User-Authorization": `Bearer ${session.accessToken}` }
         : {}),
       ...init.headers,
     },
   });
+}
 
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ description: `HTTP ${response.status}` })) as ApiErrorResponse;
-    throw new Error(error.description ?? `HTTP ${response.status}`);
+function refreshAuthSession(): Promise<AuthSession> {
+  if (refreshPromise) {
+    return refreshPromise;
   }
 
-  return response.json() as Promise<T>;
+  const session = getAuthSession();
+  if (!session) {
+    return Promise.reject(new Error("Сессия завершена"));
+  }
+
+  refreshPromise = fetch(`${API_BASE_URL}/v1/api/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: session.refreshToken }),
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        throw await responseError(response);
+      }
+
+      const tokens = await response.json() as TokenResponse;
+      const refreshedSession: AuthSession = {
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        profile: session.profile,
+      };
+      saveAuthSession(refreshedSession);
+      return refreshedSession;
+    })
+    .catch((error: unknown) => {
+      clearAuthSession();
+      throw error;
+    })
+    .finally(() => {
+      refreshPromise = null;
+    });
+
+  return refreshPromise;
+}
+
+async function responseError(response: Response): Promise<Error> {
+  const error = await response
+    .json()
+    .catch(() => ({ description: `HTTP ${response.status}` })) as ApiErrorResponse;
+  return new Error(error.description ?? `HTTP ${response.status}`);
 }
 
 function uploadPart(
@@ -188,13 +303,6 @@ function uploadPart(
     });
     request.send(part);
   });
-}
-
-function normalizeBearerToken(token: string): string {
-  const trimmedToken = token.trim();
-  return trimmedToken.startsWith("Bearer ")
-    ? trimmedToken
-    : `Bearer ${trimmedToken}`;
 }
 
 function pluralizeParts(count: number): string {

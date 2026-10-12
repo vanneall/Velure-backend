@@ -1,14 +1,12 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { getPlaybackUrl, getVideo } from "../lib/api";
 import type { VideoMetadata } from "../lib/types";
 
 interface WatchPageProps {
-  token: string;
   initialVideoId: string;
 }
 
-export function WatchPage({ token, initialVideoId }: WatchPageProps) {
-  const [videoId, setVideoId] = useState(initialVideoId);
+export function WatchPage({ initialVideoId }: WatchPageProps) {
   const [video, setVideo] = useState<VideoMetadata | null>(null);
   const [playbackUrl, setPlaybackUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -16,7 +14,12 @@ export function WatchPage({ token, initialVideoId }: WatchPageProps) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [idCopied, setIdCopied] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    void loadVideo(initialVideoId);
+  }, [initialVideoId]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -80,16 +83,29 @@ export function WatchPage({ token, initialVideoId }: WatchPageProps) {
     setCurrentTime(nextTime);
   }
 
-  async function loadVideo(event: FormEvent) {
-    event.preventDefault();
-
-    if (!token.trim()) {
-      setError("Добавьте access token в правом верхнем углу.");
+  async function copyVideoId() {
+    if (!initialVideoId) {
       return;
     }
 
-    if (!isUuid(videoId.trim())) {
-      setError("Введите корректный UUID видео.");
+    try {
+      await navigator.clipboard.writeText(initialVideoId);
+      setIdCopied(true);
+      window.setTimeout(() => setIdCopied(false), 1800);
+    } catch {
+      setError("Не удалось скопировать ID видео.");
+    }
+  }
+
+  async function loadVideo(videoId: string) {
+    const normalizedVideoId = videoId.trim();
+    if (!normalizedVideoId) {
+      setError("Выберите видео в каталоге.");
+      return;
+    }
+
+    if (!isUuid(normalizedVideoId)) {
+      setError("В ссылке указан некорректный ID видео.");
       return;
     }
 
@@ -102,11 +118,11 @@ export function WatchPage({ token, initialVideoId }: WatchPageProps) {
     setIsPlaying(false);
 
     try {
-      const metadata = await getVideo(videoId.trim(), token);
+      const metadata = await getVideo(normalizedVideoId);
       setVideo(metadata);
 
       if (metadata.status === "READY") {
-        const playback = await getPlaybackUrl(metadata.id, token);
+        const playback = await getPlaybackUrl(metadata.id);
         setPlaybackUrl(playback.playback_url);
       }
     } catch (loadError) {
@@ -125,24 +141,21 @@ export function WatchPage({ token, initialVideoId }: WatchPageProps) {
       <section className="page-heading watch-heading">
         <div>
           <span className="eyebrow">Playback inspection</span>
-          <h1>Просмотр по ID</h1>
-        </div>
-        <form className="video-search" onSubmit={loadVideo}>
-          <label htmlFor="video-id">Video ID</label>
-          <div>
-            <input
-              id="video-id"
-              value={videoId}
-              onChange={(event) => setVideoId(event.target.value)}
-              placeholder="2d418f1d-5d37-4140-afe8-f810c1c80b82"
-              spellCheck={false}
-              autoComplete="off"
-            />
-            <button className="button button-primary" disabled={loading}>
-              {loading ? "Ищем…" : "Открыть"}
+          <h1>{video?.original_name ?? "Просмотр видео"}</h1>
+          {initialVideoId && (
+            <button
+              type="button"
+              className={`watch-video-id ${idCopied ? "copied" : ""}`}
+              onClick={() => void copyVideoId()}
+              title="Скопировать ID видео"
+            >
+              <span>ID видео</span>
+              <code>{initialVideoId}</code>
+              <strong aria-live="polite">{idCopied ? "Скопировано" : "Копировать"}</strong>
             </button>
-          </div>
-        </form>
+          )}
+        </div>
+        {loading && <span className="watch-loading">Загружаем видео…</span>}
       </section>
 
       {error && <div className="alert error wide-alert">{error}</div>}
@@ -171,7 +184,9 @@ export function WatchPage({ token, initialVideoId }: WatchPageProps) {
             <p>
               {video
                 ? "Метаданные доступны, но ссылка на воспроизведение ещё не выдана."
-                : "Введите ID готового видео, чтобы получить временную ссылку из MinIO."}
+                : loading
+                  ? "Получаем метаданные и временную ссылку из MinIO."
+                  : "Выберите готовое видео в каталоге."}
             </p>
           </div>
         )}

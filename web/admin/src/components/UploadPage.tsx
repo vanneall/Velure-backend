@@ -8,13 +8,12 @@ import { uploadVideo } from "../lib/api";
 import type { VideoMetadata } from "../lib/types";
 
 interface UploadPageProps {
-  token: string;
   onWatchVideo: (videoId: string) => void;
 }
 
 type UploadState = "idle" | "uploading" | "complete" | "error";
 
-export function UploadPage({ token, onWatchVideo }: UploadPageProps) {
+export function UploadPage({ onWatchVideo }: UploadPageProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setDragging] = useState(false);
@@ -60,18 +59,12 @@ export function UploadPage({ token, onWatchVideo }: UploadPageProps) {
       return;
     }
 
-    if (!token.trim()) {
-      setUploadState("error");
-      setError("Добавьте access token в правом верхнем углу.");
-      return;
-    }
-
     setUploadState("uploading");
     setError("");
     setProgress(0);
 
     try {
-      const result = await uploadVideo(file, token, {
+      const result = await uploadVideo(file, {
         onProgress: setProgress,
         onStage: setStage,
       });

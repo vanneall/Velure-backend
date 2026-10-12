@@ -1,28 +1,22 @@
-import type { ChangeEvent } from "react";
+import type { UserProfile } from "../lib/types";
+
+export type AppPage = "videos" | "upload" | "watch" | "profile";
 
 interface HeaderProps {
-  activePage: "upload" | "watch";
-  token: string;
-  onNavigate: (page: "upload" | "watch") => void;
-  onTokenChange: (token: string) => void;
+  activePage: AppPage;
+  profile: UserProfile;
+  onNavigate: (page: AppPage) => void;
 }
 
-export function Header({
-  activePage,
-  token,
-  onNavigate,
-  onTokenChange,
-}: HeaderProps) {
-  function handleTokenChange(event: ChangeEvent<HTMLInputElement>) {
-    onTokenChange(event.target.value);
-  }
+export function Header({ activePage, profile, onNavigate }: HeaderProps) {
+  const displayName = profile.firstName || profile.email.split("@")[0];
 
   return (
     <header className="app-header">
       <a
         className="brand"
-        href="#/upload"
-        onClick={() => onNavigate("upload")}
+        href="#/videos"
+        onClick={() => onNavigate("videos")}
         aria-label="Velure Console"
       >
         <span className="brand-mark" aria-hidden="true">V</span>
@@ -33,34 +27,37 @@ export function Header({
       </a>
 
       <nav className="main-nav" aria-label="Основная навигация">
-        <a
-          className={activePage === "upload" ? "active" : ""}
-          href="#/upload"
-          onClick={() => onNavigate("upload")}
-        >
-          Загрузка
-        </a>
-        <a
-          className={activePage === "watch" ? "active" : ""}
-          href="#/watch"
-          onClick={() => onNavigate("watch")}
-        >
-          Просмотр
-        </a>
+        <NavLink page="videos" label="Видеотека" activePage={activePage} onNavigate={onNavigate} />
+        <NavLink page="upload" label="Загрузка" activePage={activePage} onNavigate={onNavigate} />
+        <NavLink page="watch" label="Просмотр" activePage={activePage} onNavigate={onNavigate} />
       </nav>
 
-      <label className="token-field">
-        <span className={token ? "token-dot connected" : "token-dot"} />
-        <span className="sr-only">JWT access token</span>
-        <input
-          type="password"
-          value={token}
-          onChange={handleTokenChange}
-          placeholder="Access token"
-          autoComplete="off"
-          spellCheck={false}
-        />
-      </label>
+      <a className="profile-link" href="#/profile" onClick={() => onNavigate("profile")}>
+        <span>
+          <strong>{displayName}</strong>
+          <small>{profile.email}</small>
+        </span>
+        <span className="profile-avatar" aria-hidden="true">{displayName[0]?.toUpperCase() ?? "V"}</span>
+      </a>
     </header>
+  );
+}
+
+interface NavLinkProps {
+  page: AppPage;
+  label: string;
+  activePage: AppPage;
+  onNavigate: (page: AppPage) => void;
+}
+
+function NavLink({ page, label, activePage, onNavigate }: NavLinkProps) {
+  return (
+    <a
+      className={activePage === page ? "active" : ""}
+      href={`#/${page}`}
+      onClick={() => onNavigate(page)}
+    >
+      {label}
+    </a>
   );
 }

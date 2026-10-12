@@ -1,69 +1,112 @@
 import { useEffect, useState } from "react";
-import { Header } from "./components/Header";
+import { AuthPage } from "./components/AuthPage";
+import { Header, type AppPage } from "./components/Header";
+import { ProfilePage } from "./components/ProfilePage";
 import { UploadPage } from "./components/UploadPage";
+import { VideoListPage } from "./components/VideoListPage";
 import { WatchPage } from "./components/WatchPage";
+import {
+  clearAuthSession,
+  getAuthSession,
+  onAuthSessionChanged,
+} from "./lib/auth";
+import type { AuthSession } from "./lib/types";
 
-type Page = "upload" | "watch";
+type RoutePage = AppPage | "login" | "register";
 
-function routeFromHash(): { page: Page; videoId: string } {
+interface Route {
+  page: RoutePage;
+  videoId: string;
+}
+
+function routeFromHash(): Route {
   const [path, search = ""] = window.location.hash.slice(1).split("?");
   const parameters = new URLSearchParams(search);
+  const requestedPage = path.replace(/^\//, "") as RoutePage;
+  const knownPages: RoutePage[] = ["login", "register", "videos", "upload", "watch", "profile"];
 
   return {
-    page: path === "/watch" ? "watch" : "upload",
+    page: knownPages.includes(requestedPage) ? requestedPage : "videos",
     videoId: parameters.get("id") ?? "",
   };
 }
 
 export default function App() {
   const initialRoute = routeFromHash();
-  const [page, setPage] = useState<Page>(initialRoute.page);
-  const [videoId, setVideoId] = useState(initialRoute.videoId);
-  const [token, setToken] = useState(() => sessionStorage.getItem("velure-token") ?? "");
+  const [route, setRoute] = useState(initialRoute);
+  const [session, setSession] = useState<AuthSession | null>(() => getAuthSession());
 
   useEffect(() => {
     function handleHashChange() {
-      const route = routeFromHash();
-      setPage(route.page);
-      setVideoId(route.videoId);
+      setRoute(routeFromHash());
     }
 
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
 
-  function updateToken(nextToken: string) {
-    setToken(nextToken);
-    sessionStorage.setItem("velure-token", nextToken);
+  useEffect(() => onAuthSessionChanged(() => setSession(getAuthSession())), []);
+
+  useEffect(() => {
+    const isAuthPage = route.page === "login" || route.page === "register";
+    if (!session && !isAuthPage) {
+      navigate("login");
+    } else if (session && isAuthPage) {
+      navigate("videos");
+    }
+  }, [route.page, session]);
+
+  function navigate(page: RoutePage) {
+    window.location.hash = `/${page}`;
+    setRoute({ page, videoId: "" });
   }
 
-  function navigate(nextPage: Page) {
-    window.location.hash = `/${nextPage}`;
-    setPage(nextPage);
+  function watchVideo(videoId: string) {
+    window.location.hash = `/watch?id=${encodeURIComponent(videoId)}`;
+    setRoute({ page: "watch", videoId });
   }
 
-  function watchVideo(nextVideoId: string) {
-    setVideoId(nextVideoId);
-    window.location.hash = `/watch?id=${encodeURIComponent(nextVideoId)}`;
-    setPage("watch");
+  function authenticated(nextSession: AuthSession) {
+    setSession(nextSession);
+    navigate("videos");
   }
+
+  function loggedOut() {
+    clearAuthSession();
+    setSession(null);
+    navigate("login");
+  }
+
+  if (!session) {
+    const mode = route.page === "register" ? "register" : "login";
+    return (
+      <AuthPage
+        key={mode}
+        mode={mode}
+        onAuthenticated={authenticated}
+        onNavigate={navigate}
+      />
+    );
+  }
+
+  const activePage: AppPage = route.page === "login" || route.page === "register"
+    ? "videos"
+    : route.page;
 
   return (
     <div className="app-frame">
       <Header
-        activePage={page}
-        token={token}
+        activePage={activePage}
+        profile={session.profile}
         onNavigate={navigate}
-        onTokenChange={updateToken}
       />
-      {page === "upload" ? (
-        <UploadPage token={token} onWatchVideo={watchVideo} />
-      ) : (
-        <WatchPage
-          key={videoId}
-          token={token}
-          initialVideoId={videoId}
-        />
+      {activePage === "videos" && <VideoListPage onWatchVideo={watchVideo} />}
+      {activePage === "upload" && <UploadPage onWatchVideo={watchVideo} />}
+      {activePage === "watch" && (
+        <WatchPage key={route.videoId} initialVideoId={route.videoId} />
+      )}
+      {activePage === "profile" && (
+        <ProfilePage session={session} onLoggedOut={loggedOut} />
       )}
       <footer className="app-footer">
         <span>VELURE / LOCAL MEDIA OPERATIONS</span>

@@ -1,6 +1,7 @@
 # Velure Admin
 
-Локальная React-панель для multipart-загрузки и просмотра видео.
+Локальная React-панель для авторизации, управления сессией, просмотра каталога,
+multipart-загрузки и воспроизведения видео.
 
 ## Запуск
 
@@ -8,8 +9,6 @@
 
 ```bash
 docker compose up -d
-VIDEO_STORAGE_ACCESS_KEY=minioadmin \
-VIDEO_STORAGE_SECRET_KEY=minioadmin \
 ./gradlew bootRun
 ```
 
@@ -21,8 +20,9 @@ pnpm install
 pnpm dev
 ```
 
-Откройте `http://127.0.0.1:5173` и вставьте JWT access token в поле в правом верхнем углу.
-Токен хранится только в `sessionStorage` текущей вкладки.
+Откройте `http://127.0.0.1:5173` и войдите или зарегистрируйтесь через интерфейс.
+Access и refresh токены хранятся в `localStorage`. При ответе `401` frontend один раз
+обновляет пару токенов через `/v1/api/auth/refresh` и повторяет исходный запрос.
 
 ## Production build
 
