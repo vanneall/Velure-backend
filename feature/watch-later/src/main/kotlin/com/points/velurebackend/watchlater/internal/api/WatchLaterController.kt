@@ -45,6 +45,11 @@ internal class WatchLaterController(
         return ResponseEntity.noContent().build()
     }
 
+    override fun deleteApiV1WatchLater(): ResponseEntity<Unit> {
+        watchLater.clear(currentUser.requireId())
+        return ResponseEntity.noContent().build()
+    }
+
     private fun VideoCatalogItem.toResponse(progress: WatchProgress?) = WatchLaterVideoResponse(
         id = id,
         name = name,

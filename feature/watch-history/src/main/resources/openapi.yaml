@@ -39,6 +39,15 @@ paths:
               schema: { $ref: '#/components/schemas/WatchHistoryListResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      operationId: deleteApiV1WatchHistory
+      summary: Очистить историю просмотров
+      description: Удаляет всю историю только текущего пользователя, не затрагивая видео.
+      tags: [WatchHistory]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: История очищена. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/watch-history/{videoId}:
     put:
       operationId: putApiV1WatchHistoryByVideoId

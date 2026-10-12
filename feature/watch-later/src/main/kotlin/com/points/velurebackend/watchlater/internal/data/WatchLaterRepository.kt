@@ -27,6 +27,13 @@ internal interface WatchLaterRepository : JpaRepository<WatchLaterEntity, WatchL
     )
     fun remove(@Param("userId") userId: UUID, @Param("videoId") videoId: UUID): Int
 
+    @Modifying
+    @Query(
+        value = "DELETE FROM user_watch_later WHERE user_id = :userId",
+        nativeQuery = true
+    )
+    fun clear(@Param("userId") userId: UUID): Int
+
     @Query(
         value = """
             SELECT entry.video_id

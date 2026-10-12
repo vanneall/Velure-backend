@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   addToWatchLater,
+  clearWatchHistory,
+  clearWatchLater,
   deleteVideo,
   getGenres,
   getVideos,
@@ -34,6 +36,7 @@ export function VideoListPage({
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [updatingWatchLaterId, setUpdatingWatchLaterId] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
   const [refreshRevision, setRefreshRevision] = useState(0);
   const [error, setError] = useState("");
   const pageCache = useRef(new Map<string, VideoListItem[]>());
@@ -174,6 +177,32 @@ export function VideoListPage({
     }
   }
 
+  async function clearPersonalList() {
+    const listName = watchLaterOnly ? "список «Смотреть позже»" : "историю просмотров";
+    const confirmed = window.confirm(
+      `Очистить ${listName}?\n\nСами видео останутся в видеотеке.`,
+    );
+    if (!confirmed) return;
+
+    setClearing(true);
+    setError("");
+    try {
+      if (watchLaterOnly) {
+        await clearWatchLater();
+      } else {
+        await clearWatchHistory();
+      }
+      pageCache.current.clear();
+      setPage(0);
+      setItems([]);
+      setHasNextPage(false);
+    } catch (clearError) {
+      setError(clearError instanceof Error ? clearError.message : `Не удалось очистить ${listName}`);
+    } finally {
+      setClearing(false);
+    }
+  }
+
   return (
     <main className="page-shell catalog-page">
       <section className="page-heading catalog-heading">
@@ -212,6 +241,18 @@ export function VideoListPage({
               ))}
             </select>
           </label>
+          {(watchLaterOnly || watchHistoryOnly) && (
+            <button
+              type="button"
+              className="catalog-clear-button"
+              onClick={() => void clearPersonalList()}
+              disabled={clearing || loading}
+            >
+              {clearing
+                ? "Очищаем…"
+                : watchLaterOnly ? "Очистить список" : "Очистить историю"}
+            </button>
+          )}
         </div>
       </section>
 

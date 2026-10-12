@@ -1313,6 +1313,30 @@ input:focus-visible {
   outline: 0;
 }
 
+.catalog-clear-button {
+  grid-column: 1 / -1;
+  width: fit-content;
+  justify-self: end;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: #ff9b8e;
+  cursor: pointer;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.catalog-clear-button:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.catalog-clear-button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
 .auth-form input:focus,
 .catalog-tools input:focus,
 .catalog-tools select:focus {

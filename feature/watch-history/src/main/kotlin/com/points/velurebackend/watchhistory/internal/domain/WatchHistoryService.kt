@@ -49,6 +49,11 @@ internal class WatchHistoryService(
         repository.remove(userId, videoId)
     }
 
+    @Transactional
+    fun clear(userId: UUID) {
+        repository.clear(userId)
+    }
+
     @Transactional(readOnly = true)
     fun getVideos(
         userId: UUID,

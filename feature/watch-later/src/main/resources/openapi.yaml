@@ -42,6 +42,15 @@ paths:
               schema: { $ref: '#/components/schemas/WatchLaterListResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      operationId: deleteApiV1WatchLater
+      summary: Очистить список «Смотреть позже»
+      description: Удаляет все записи текущего пользователя, не затрагивая видео.
+      tags: [WatchLater]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Список очищен. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/watch-later/{videoId}:
     put:
       operationId: putApiV1WatchLaterByVideoId

@@ -256,6 +256,10 @@ export function removeFromWatchLater(videoId: string): Promise<void> {
   return apiRequest<void>(`/api/v1/watch-later/${videoId}`, { method: "DELETE" });
 }
 
+export function clearWatchLater(): Promise<void> {
+  return apiRequest<void>("/api/v1/watch-later", { method: "DELETE" });
+}
+
 export function getWatchHistoryVideos(
   page: number,
   size: number,
@@ -289,6 +293,10 @@ export function updateWatchProgress(
 
 export function removeFromWatchHistory(videoId: string): Promise<void> {
   return apiRequest<void>(`/api/v1/watch-history/${videoId}`, { method: "DELETE" });
+}
+
+export function clearWatchHistory(): Promise<void> {
+  return apiRequest<void>("/api/v1/watch-history", { method: "DELETE" });
 }
 
 function videoListParameters(

@@ -61,6 +61,11 @@ internal class WatchHistoryController(
         return ResponseEntity.noContent().build()
     }
 
+    override fun deleteApiV1WatchHistory(): ResponseEntity<Unit> {
+        history.clear(currentUser.requireId())
+        return ResponseEntity.noContent().build()
+    }
+
     private fun WatchHistoryItem.toResponse(inWatchLater: Boolean) = WatchHistoryVideoResponse(
         id = video.id,
         name = video.name,

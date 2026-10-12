@@ -44,6 +44,13 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
     )
     fun remove(@Param("userId") userId: UUID, @Param("videoId") videoId: UUID): Int
 
+    @Modifying
+    @Query(
+        value = "DELETE FROM user_watch_history WHERE user_id = :userId",
+        nativeQuery = true
+    )
+    fun clear(@Param("userId") userId: UUID): Int
+
     @Query("SELECT history FROM WatchHistoryEntity history WHERE history.id.userId = :userId AND history.id.videoId IN :videoIds")
     fun findProgress(
         @Param("userId") userId: UUID,
