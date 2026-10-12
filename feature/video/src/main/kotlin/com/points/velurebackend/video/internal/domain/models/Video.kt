@@ -1,0 +1,16 @@
+package com.points.velurebackend.video.internal.domain.models
+
+import java.time.Instant
+import java.util.UUID
+
+internal data class Video(
+    val id: UUID,
+    val objectKey: String,
+    val s3UploadId: String?,
+    val originalName: String,
+    val contentType: String,
+    val sizeBytes: Long,
+    val status: VideoStatus,
+    val createdAt: Instant,
+    val updatedAt: Instant
+)

@@ -26,3 +26,13 @@ auth:
     secret: ${JWT_SECRET:change-me-in-production-use-a-long-random-secret}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:30d}
+
+video:
+  storage:
+    endpoint: ${VIDEO_STORAGE_ENDPOINT:http://localhost:9000}
+    region: ${VIDEO_STORAGE_REGION:us-east-1}
+    bucket: ${VIDEO_BUCKET:videos}
+    access-key: ${VIDEO_STORAGE_ACCESS_KEY:}
+    secret-key: ${VIDEO_STORAGE_SECRET_KEY:}
+    upload-url-ttl: ${VIDEO_UPLOAD_URL_TTL:15m}
+    playback-url-ttl: ${VIDEO_PLAYBACK_URL_TTL:15m}

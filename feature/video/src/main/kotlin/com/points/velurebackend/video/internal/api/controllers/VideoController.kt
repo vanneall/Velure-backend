@@ -1,0 +1,104 @@
+package com.points.velurebackend.video.internal.api.controllers
+
+import com.points.velurebackend.video.internal.api.generated.VideoApi
+import com.points.velurebackend.video.internal.api.generated.model.CompleteVideoUploadRequest
+import com.points.velurebackend.video.internal.api.generated.model.CreateVideoUploadRequest
+import com.points.velurebackend.video.internal.api.generated.model.CreateVideoUploadResponse
+import com.points.velurebackend.video.internal.api.generated.model.PlaybackUrlResponse
+import com.points.velurebackend.video.internal.api.generated.model.UploadPartUrlResponse
+import com.points.velurebackend.video.internal.api.generated.model.VideoResponse
+import com.points.velurebackend.video.internal.api.generated.model.VideoStatus
+import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
+import com.points.velurebackend.video.internal.domain.models.PresignedUrl
+import com.points.velurebackend.video.internal.domain.models.Video
+import com.points.velurebackend.video.internal.domain.services.VideoService
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.RestController
+import java.time.ZoneOffset
+import java.util.UUID
+
+@RestController
+internal class VideoController(
+    private val videoService: VideoService
+) : VideoApi {
+
+    override fun postApiV1VideosUploads(
+        createVideoUploadRequest: CreateVideoUploadRequest
+    ): ResponseEntity<CreateVideoUploadResponse> {
+        val upload = videoService.createUpload(
+            originalName = createVideoUploadRequest.originalName,
+            contentType = createVideoUploadRequest.contentType.value,
+            sizeBytes = createVideoUploadRequest.sizeBytes
+        )
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+            CreateVideoUploadResponse(
+                videoId = upload.video.id,
+                status = upload.video.status.toApiStatus(),
+                partSizeBytes = upload.partSizeBytes
+            )
+        )
+    }
+
+    override fun postApiV1VideosByVideoIdUploadsPartsByPartNumber(
+        videoId: UUID,
+        partNumber: Int
+    ): ResponseEntity<UploadPartUrlResponse> {
+        val presignedUrl = videoService.createUploadPartUrl(videoId, partNumber)
+
+        return ResponseEntity.ok(
+            UploadPartUrlResponse(
+                uploadUrl = presignedUrl.url,
+                expiresAt = presignedUrl.expiresAt.atOffset(ZoneOffset.UTC)
+            )
+        )
+    }
+
+    override fun postApiV1VideosByVideoIdUploadsComplete(
+        videoId: UUID,
+        completeVideoUploadRequest: CompleteVideoUploadRequest
+    ): ResponseEntity<VideoResponse> {
+        val parts = completeVideoUploadRequest.parts.map { part ->
+            CompletedUploadPart(
+                partNumber = part.partNumber,
+                etag = part.etag
+            )
+        }
+        val video = videoService.completeUpload(videoId, parts)
+
+        return ResponseEntity.ok(video.toResponse())
+    }
+
+    override fun deleteApiV1VideosByVideoIdUploads(videoId: UUID): ResponseEntity<Unit> {
+        videoService.abortUpload(videoId)
+        return ResponseEntity.noContent().build()
+    }
+
+    override fun getApiV1VideosByVideoId(videoId: UUID): ResponseEntity<VideoResponse> =
+        ResponseEntity.ok(videoService.getVideo(videoId).toResponse())
+
+    override fun getApiV1VideosByVideoIdPlayback(
+        videoId: UUID
+    ): ResponseEntity<PlaybackUrlResponse> = ResponseEntity.ok(
+        videoService.createPlaybackUrl(videoId).toPlaybackResponse()
+    )
+
+    private fun Video.toResponse() = VideoResponse(
+        id = id,
+        originalName = originalName,
+        contentType = contentType,
+        sizeBytes = sizeBytes,
+        status = status.toApiStatus(),
+        createdAt = createdAt.atOffset(ZoneOffset.UTC),
+        updatedAt = updatedAt.atOffset(ZoneOffset.UTC)
+    )
+
+    private fun com.points.velurebackend.video.internal.domain.models.VideoStatus.toApiStatus() =
+        VideoStatus.valueOf(name)
+
+    private fun PresignedUrl.toPlaybackResponse() = PlaybackUrlResponse(
+        playbackUrl = url,
+        expiresAt = expiresAt.atOffset(ZoneOffset.UTC)
+    )
+}

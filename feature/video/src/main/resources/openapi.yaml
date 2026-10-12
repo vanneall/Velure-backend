@@ -1,0 +1,369 @@
+openapi: 3.1.2
+info:
+  title: Velure Video API
+  version: 0.1.0
+  description: API прямой multipart-загрузки видео в S3-совместимое хранилище и получения ссылки на просмотр.
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: Video
+    description: Загрузка, метаданные и просмотр видео.
+paths:
+  /api/v1/videos/uploads:
+    post:
+      operationId: postApiV1VideosUploads
+      summary: Начать multipart-загрузку видео
+      description: Создаёт метаданные видео и multipart-загрузку в S3, не передавая содержимое файла через backend.
+      tags: [Video]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateVideoUploadRequest' }
+            examples:
+              default:
+                value:
+                  original_name: movie.mp4
+                  content_type: video/mp4
+                  size_bytes: 104857600
+      responses:
+        '201':
+          description: Multipart-загрузка создана.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateVideoUploadResponse' }
+              example:
+                video_id: 2d418f1d-5d37-4140-afe8-f810c1c80b82
+                status: UPLOADING
+                part_size_bytes: 10485760
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
+  /api/v1/videos/{videoId}/uploads/parts/{partNumber}:
+    post:
+      operationId: postApiV1VideosByVideoIdUploadsPartsByPartNumber
+      summary: Получить ссылку для загрузки части
+      description: Возвращает presigned PUT URL, по которому клиент напрямую загружает одну часть видео в S3.
+      tags: [Video]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+        - $ref: '#/components/parameters/PartNumber'
+      responses:
+        '200':
+          description: Временная ссылка создана.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadPartUrlResponse' }
+              example:
+                upload_url: http://localhost:9000/videos/originals/2d418f1d-5d37-4140-afe8-f810c1c80b82/source.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256
+                expires_at: '2026-10-12T14:15:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
+        '409': { $ref: '#/components/responses/InvalidVideoState' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
+  /api/v1/videos/{videoId}/uploads/complete:
+    post:
+      operationId: postApiV1VideosByVideoIdUploadsComplete
+      summary: Завершить multipart-загрузку
+      description: Собирает загруженные части в S3-объект и переводит видео в статус READY.
+      tags: [Video]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompleteVideoUploadRequest' }
+            examples:
+              default:
+                value:
+                  parts:
+                    - part_number: 1
+                      etag: '"b54357faf0632cce46e942fa68356b38"'
+                    - part_number: 2
+                      etag: '"0c78aef83f66abc1fa1e8477f296d394"'
+      responses:
+        '200':
+          description: Загрузка успешно завершена.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VideoResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
+        '409': { $ref: '#/components/responses/InvalidVideoState' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
+  /api/v1/videos/{videoId}/uploads:
+    delete:
+      operationId: deleteApiV1VideosByVideoIdUploads
+      summary: Отменить multipart-загрузку
+      description: Прерывает multipart-загрузку в S3 и переводит видео в статус FAILED.
+      tags: [Video]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      responses:
+        '204':
+          description: Multipart-загрузка отменена.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
+        '409': { $ref: '#/components/responses/InvalidVideoState' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
+  /api/v1/videos/{videoId}:
+    get:
+      operationId: getApiV1VideosByVideoId
+      summary: Получить метаданные видео
+      description: Возвращает метаданные и текущий статус обработки видео.
+      tags: [Video]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      responses:
+        '200':
+          description: Метаданные видео найдены.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VideoResponse' }
+              example:
+                id: 2d418f1d-5d37-4140-afe8-f810c1c80b82
+                original_name: movie.mp4
+                content_type: video/mp4
+                size_bytes: 104857600
+                status: READY
+                created_at: '2026-10-12T14:00:00Z'
+                updated_at: '2026-10-12T14:05:00Z'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
+  /api/v1/videos/{videoId}/playback:
+    get:
+      operationId: getApiV1VideosByVideoIdPlayback
+      summary: Получить ссылку для просмотра видео
+      description: Возвращает короткоживущую presigned GET-ссылку на готовое видео в S3.
+      tags: [Video]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      responses:
+        '200':
+          description: Временная ссылка на просмотр создана.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybackUrlResponse' }
+              example:
+                playback_url: http://localhost:9000/videos/originals/2d418f1d-5d37-4140-afe8-f810c1c80b82/source.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256
+                expires_at: '2026-10-12T14:15:00Z'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
+        '409': { $ref: '#/components/responses/InvalidVideoState' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: apiKey
+      in: header
+      name: X-User-Authorization
+      description: JWT access token in the format `Bearer <token>`.
+  parameters:
+    VideoId:
+      name: videoId
+      in: path
+      required: true
+      description: UUID видео.
+      schema: { type: string, format: uuid }
+      example: 2d418f1d-5d37-4140-afe8-f810c1c80b82
+    PartNumber:
+      name: partNumber
+      in: path
+      required: true
+      description: Номер части S3 Multipart Upload, начиная с 1.
+      schema: { type: integer, minimum: 1, maximum: 10000 }
+      example: 1
+  schemas:
+    CreateVideoUploadRequest:
+      type: object
+      required: [original_name, content_type, size_bytes]
+      properties:
+        original_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '.*\S.*'
+          description: Исходное имя файла, отображаемое пользователю.
+          example: movie.mp4
+        content_type:
+          type: string
+          enum: [video/mp4]
+          description: MIME-тип исходного видео. На первом этапе поддерживается MP4.
+          example: video/mp4
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Полный размер исходного файла в байтах.
+          example: 104857600
+    CreateVideoUploadResponse:
+      type: object
+      required: [video_id, status, part_size_bytes]
+      properties:
+        video_id:
+          type: string
+          format: uuid
+          description: Идентификатор созданного видео.
+        status: { $ref: '#/components/schemas/VideoStatus' }
+        part_size_bytes:
+          type: integer
+          format: int64
+          minimum: 5242880
+          description: Рекомендуемый размер каждой части кроме последней.
+          example: 10485760
+    UploadPartUrlResponse:
+      type: object
+      required: [upload_url, expires_at]
+      properties:
+        upload_url:
+          type: string
+          format: uri
+          description: Presigned PUT URL для прямой загрузки части в S3.
+        expires_at:
+          type: string
+          format: date-time
+          description: Момент окончания действия ссылки.
+    CompleteVideoUploadRequest:
+      type: object
+      required: [parts]
+      properties:
+        parts:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          description: Загруженные части в порядке возрастания номера.
+          items: { $ref: '#/components/schemas/CompletedUploadPart' }
+    CompletedUploadPart:
+      type: object
+      required: [part_number, etag]
+      properties:
+        part_number:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: Номер загруженной части.
+          example: 1
+        etag:
+          type: string
+          minLength: 1
+          description: Значение заголовка ETag, возвращённое S3 после загрузки части.
+          example: '"b54357faf0632cce46e942fa68356b38"'
+    VideoResponse:
+      type: object
+      required: [id, original_name, content_type, size_bytes, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Идентификатор видео.
+        original_name:
+          type: string
+          description: Исходное имя загруженного файла.
+        content_type:
+          type: string
+          description: MIME-тип исходного видео.
+          example: video/mp4
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Размер исходного видео в байтах.
+        status: { $ref: '#/components/schemas/VideoStatus' }
+        created_at:
+          type: string
+          format: date-time
+          description: Момент создания записи.
+        updated_at:
+          type: string
+          format: date-time
+          description: Момент последнего изменения записи.
+    PlaybackUrlResponse:
+      type: object
+      required: [playback_url, expires_at]
+      properties:
+        playback_url:
+          type: string
+          format: uri
+          description: Presigned GET URL для прямого получения видео из S3.
+        expires_at:
+          type: string
+          format: date-time
+          description: Момент окончания действия ссылки.
+    VideoStatus:
+      type: string
+      enum: [UPLOADING, READY, FAILED]
+      description: Текущий статус загрузки видео.
+    ErrorResponse:
+      type: object
+      required: [code, description, details, timestamp]
+      properties:
+        code:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)+$'
+          description: Стабильный машиночитаемый код ошибки.
+          example: VIDEO.NOT_FOUND
+        description:
+          type: string
+          description: Краткое описание ошибки на английском языке.
+          example: Video was not found
+        details:
+          type: array
+          description: Подробности ошибки.
+          items: { $ref: '#/components/schemas/ErrorDetail' }
+        timestamp:
+          type: string
+          format: date-time
+          description: Время возникновения ошибки в UTC.
+          example: '2026-10-12T14:25:31Z'
+    ErrorDetail:
+      type: object
+      required: [code, description]
+      properties:
+        code:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)+$'
+          description: Машиночитаемый код подробности ошибки.
+          example: VALIDATION.FAILED
+        field_name:
+          type: string
+          description: Поле запроса с некорректным значением.
+          example: size_bytes
+        description:
+          type: string
+          description: Описание конкретной ошибки.
+          example: Field size_bytes must be greater than zero
+  responses:
+    BadRequest:
+      description: Некорректные параметры запроса.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: Требуется действительная аутентификация.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    VideoNotFound:
+      description: Видео не найдено.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    InvalidVideoState:
+      description: Операция недоступна в текущем статусе видео.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    StorageUnavailable:
+      description: S3-совместимое хранилище временно недоступно.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }

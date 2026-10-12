@@ -1,0 +1,198 @@
+package com.points.velurebackend.video.internal.domain.services
+
+import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
+import com.points.velurebackend.video.internal.domain.errors.VideoException
+import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
+import com.points.velurebackend.video.internal.domain.models.PresignedUrl
+import com.points.velurebackend.video.internal.domain.models.Video
+import com.points.velurebackend.video.internal.domain.models.VideoStatus
+import com.points.velurebackend.video.internal.domain.models.VideoUpload
+import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
+import com.points.velurebackend.video.internal.domain.storage.VideoStorage
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.util.UUID
+import kotlin.math.max
+
+@Service
+internal class VideoService(
+    private val repository: VideoRepository,
+    private val storage: VideoStorage
+) {
+
+    @Transactional
+    fun createUpload(originalName: String, contentType: String, sizeBytes: Long): VideoUpload {
+        validateUpload(originalName, contentType, sizeBytes)
+
+        val videoId = UUID.randomUUID()
+        val now = Instant.now()
+        val video = Video(
+            id = videoId,
+            objectKey = "originals/$videoId/source.mp4",
+            s3UploadId = null,
+            originalName = originalName.trim(),
+            contentType = contentType,
+            sizeBytes = sizeBytes,
+            status = VideoStatus.FAILED,
+            createdAt = now,
+            updatedAt = now
+        )
+
+        val uploadId = try {
+            storage.initiateUpload(video.objectKey, video.contentType)
+        } catch (exception: VideoException) {
+            runCatching { repository.save(video) }
+            throw exception
+        }
+
+        val uploadingVideo = video.copy(
+            s3UploadId = uploadId,
+            status = VideoStatus.UPLOADING
+        )
+
+        return try {
+            VideoUpload(
+                video = repository.save(uploadingVideo),
+                partSizeBytes = calculatePartSize(sizeBytes)
+            )
+        } catch (exception: RuntimeException) {
+            runCatching { storage.abortUpload(video.objectKey, uploadId) }
+            throw exception
+        }
+    }
+
+    @Transactional(readOnly = true)
+    fun createUploadPartUrl(videoId: UUID, partNumber: Int): PresignedUrl {
+        val video = uploadingVideo(videoId)
+        val maximumPartNumber = expectedPartCount(video.sizeBytes)
+
+        if (partNumber !in 1..maximumPartNumber) {
+            throw VideoException(
+                VideoErrorCode.INVALID_PARTS,
+                "Part number must be between 1 and $maximumPartNumber"
+            )
+        }
+
+        return storage.createUploadPartUrl(
+            objectKey = video.objectKey,
+            uploadId = requireNotNull(video.s3UploadId),
+            partNumber = partNumber
+        )
+    }
+
+    @Transactional
+    fun completeUpload(videoId: UUID, parts: List<CompletedUploadPart>): Video {
+        val video = uploadingVideo(videoId)
+        validateCompletedParts(video, parts)
+
+        val actualSize = storage.completeUpload(
+            objectKey = video.objectKey,
+            uploadId = requireNotNull(video.s3UploadId),
+            parts = parts
+        )
+
+        return repository.save(
+            video.copy(
+                s3UploadId = null,
+                sizeBytes = actualSize,
+                status = VideoStatus.READY,
+                updatedAt = Instant.now()
+            )
+        )
+    }
+
+    @Transactional
+    fun abortUpload(videoId: UUID) {
+        val video = uploadingVideo(videoId)
+
+        storage.abortUpload(video.objectKey, requireNotNull(video.s3UploadId))
+        repository.save(
+            video.copy(
+                s3UploadId = null,
+                status = VideoStatus.FAILED,
+                updatedAt = Instant.now()
+            )
+        )
+    }
+
+    @Transactional(readOnly = true)
+    fun getVideo(videoId: UUID): Video = repository.findById(videoId)
+        ?: throw VideoException(VideoErrorCode.NOT_FOUND, "Video was not found")
+
+    @Transactional(readOnly = true)
+    fun createPlaybackUrl(videoId: UUID): PresignedUrl {
+        val video = getVideo(videoId)
+
+        if (video.status != VideoStatus.READY) {
+            throw VideoException(
+                VideoErrorCode.INVALID_STATE,
+                "Video is not ready for playback"
+            )
+        }
+
+        return storage.createPlaybackUrl(video.objectKey)
+    }
+
+    private fun uploadingVideo(videoId: UUID): Video {
+        val video = getVideo(videoId)
+
+        if (video.status != VideoStatus.UPLOADING || video.s3UploadId == null) {
+            throw VideoException(
+                VideoErrorCode.INVALID_STATE,
+                "Video does not have an active upload"
+            )
+        }
+
+        return video
+    }
+
+    private fun validateUpload(originalName: String, contentType: String, sizeBytes: Long) {
+        if (originalName.isBlank() || originalName.length > MAX_FILE_NAME_LENGTH) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video file name is invalid")
+        }
+
+        if (contentType != SUPPORTED_CONTENT_TYPE) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Only video/mp4 is supported")
+        }
+
+        if (sizeBytes !in 1..MAX_OBJECT_SIZE_BYTES) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video size is invalid")
+        }
+    }
+
+    private fun validateCompletedParts(video: Video, parts: List<CompletedUploadPart>) {
+        val expectedPartNumbers = (1..expectedPartCount(video.sizeBytes)).toList()
+        val actualPartNumbers = parts.map(CompletedUploadPart::partNumber)
+
+        if (actualPartNumbers != expectedPartNumbers || parts.any { it.etag.isBlank() }) {
+            throw VideoException(
+                VideoErrorCode.INVALID_PARTS,
+                "Completed parts must contain every part exactly once and in ascending order"
+            )
+        }
+    }
+
+    private fun expectedPartCount(sizeBytes: Long): Int {
+        val partSize = calculatePartSize(sizeBytes)
+        return ((sizeBytes + partSize - 1) / partSize).toInt()
+    }
+
+    private fun calculatePartSize(sizeBytes: Long): Long {
+        val minimumRequiredPartSize = (sizeBytes + MAX_MULTIPART_PARTS - 1) / MAX_MULTIPART_PARTS
+        val roundedPartSize = (
+            (minimumRequiredPartSize + MEBIBYTE_BYTES - 1) / MEBIBYTE_BYTES
+            ) * MEBIBYTE_BYTES
+
+        return max(DEFAULT_PART_SIZE_BYTES, roundedPartSize)
+    }
+
+    private companion object {
+        const val SUPPORTED_CONTENT_TYPE = "video/mp4"
+        const val MAX_FILE_NAME_LENGTH = 255
+        const val MAX_MULTIPART_PARTS = 10_000L
+        const val MEBIBYTE_BYTES = 1_048_576L
+        const val DEFAULT_PART_SIZE_BYTES = 10L * MEBIBYTE_BYTES
+        const val MAX_OBJECT_SIZE_BYTES = 5L * 1024 * 1024 * 1024 * 1024
+    }
+}

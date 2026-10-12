@@ -1,0 +1,44 @@
+package com.points.velurebackend.video.internal.data.entities
+
+import com.points.velurebackend.video.internal.domain.models.VideoStatus
+import jakarta.persistence.Column
+import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.Id
+import jakarta.persistence.Table
+import java.time.Instant
+import java.util.UUID
+
+@Entity
+@Table(name = "videos")
+internal class VideoEntity(
+    @Id
+    @Column(name = "id", nullable = false)
+    var id: UUID,
+
+    @Column(name = "object_key", nullable = false, unique = true, length = 512)
+    var objectKey: String,
+
+    @Column(name = "s3_upload_id", length = 512)
+    var s3UploadId: String?,
+
+    @Column(name = "original_name", nullable = false)
+    var originalName: String,
+
+    @Column(name = "content_type", nullable = false, length = 100)
+    var contentType: String,
+
+    @Column(name = "size_bytes", nullable = false)
+    var sizeBytes: Long,
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 32)
+    var status: VideoStatus,
+
+    @Column(name = "created_at", nullable = false)
+    var createdAt: Instant,
+
+    @Column(name = "updated_at", nullable = false)
+    var updatedAt: Instant
+)
