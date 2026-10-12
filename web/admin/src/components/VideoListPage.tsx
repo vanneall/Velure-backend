@@ -109,6 +109,9 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
             : items.map((video, index) => (
               <article className="video-card" key={video.id}>
                 <button className="video-card-preview" type="button" onClick={() => onWatchVideo(video.id)}>
+                  {video.preview_url && (
+                    <img src={video.preview_url} alt="" loading="lazy" />
+                  )}
                   <span className="video-card-index">{String(page * PAGE_SIZE + index + 1).padStart(2, "0")}</span>
                   <span className="video-card-play" aria-hidden="true">▶</span>
                   <span className="video-card-duration">{formatDuration(video.duration_seconds)}</span>

@@ -107,6 +107,7 @@ internal class VideoController(
         id = id,
         name = originalName,
         durationSeconds = durationSeconds,
+        previewUrl = videoService.createPreviewUrl(this)?.url,
         sizeBytes = sizeBytes
     )
 

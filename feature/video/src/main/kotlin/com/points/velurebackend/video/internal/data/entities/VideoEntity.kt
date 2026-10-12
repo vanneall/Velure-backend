@@ -1,6 +1,7 @@
 package com.points.velurebackend.video.internal.data.entities
 
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
+import com.points.velurebackend.video.internal.domain.models.VideoPreviewStatus
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -34,6 +35,13 @@ internal class VideoEntity(
 
     @Column(name = "duration_seconds")
     var durationSeconds: Long?,
+
+    @Column(name = "preview_object_key", length = 512)
+    var previewObjectKey: String?,
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "preview_status", nullable = false, length = 32)
+    var previewStatus: VideoPreviewStatus,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)

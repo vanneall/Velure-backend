@@ -13,5 +13,7 @@ internal interface VideoStorage {
 
     fun abortUpload(objectKey: String, uploadId: String)
 
+    fun putObject(objectKey: String, contentType: String, content: ByteArray)
+
     fun createPlaybackUrl(objectKey: String): PresignedUrl
 }

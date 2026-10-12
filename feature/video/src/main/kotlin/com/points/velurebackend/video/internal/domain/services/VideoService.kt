@@ -6,7 +6,9 @@ import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.PresignedUrl
 import com.points.velurebackend.video.internal.domain.models.Video
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
+import com.points.velurebackend.video.internal.domain.models.VideoPreviewStatus
 import com.points.velurebackend.video.internal.domain.models.VideoUpload
+import com.points.velurebackend.video.internal.domain.preview.VideoPreviewGenerator
 import com.points.velurebackend.video.internal.domain.probe.VideoMetadataProbe
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
@@ -21,7 +23,8 @@ import kotlin.math.max
 internal class VideoService(
     private val repository: VideoRepository,
     private val storage: VideoStorage,
-    private val metadataProbe: VideoMetadataProbe
+    private val metadataProbe: VideoMetadataProbe,
+    private val previewGenerator: VideoPreviewGenerator
 ) {
 
     @Transactional
@@ -38,6 +41,8 @@ internal class VideoService(
             contentType = contentType,
             sizeBytes = sizeBytes,
             durationSeconds = null,
+            previewObjectKey = null,
+            previewStatus = VideoPreviewStatus.PENDING,
             status = VideoStatus.FAILED,
             createdAt = now,
             updatedAt = now
@@ -101,9 +106,9 @@ internal class VideoService(
             updatedAt = Instant.now()
         )
 
-        val durationSeconds = try {
+        val (source, durationSeconds) = try {
             val source = storage.createPlaybackUrl(video.objectKey).url
-            metadataProbe.getDurationSeconds(source)
+            source to metadataProbe.getDurationSeconds(source)
         } catch (exception: VideoException) {
             repository.save(completedVideo.copy(status = VideoStatus.FAILED))
             throw exception
@@ -116,9 +121,23 @@ internal class VideoService(
             )
         }
 
+        val previewObjectKey = "previews/$videoId/poster.jpg"
+        val previewStatus = try {
+            val preview = previewGenerator.generate(
+                source = source,
+                timestampSeconds = previewTimestamp(durationSeconds)
+            )
+            storage.putObject(previewObjectKey, PREVIEW_CONTENT_TYPE, preview)
+            VideoPreviewStatus.READY
+        } catch (_: Exception) {
+            VideoPreviewStatus.FAILED
+        }
+
         return repository.save(
             completedVideo.copy(
                 durationSeconds = durationSeconds,
+                previewObjectKey = previewObjectKey.takeIf { previewStatus == VideoPreviewStatus.READY },
+                previewStatus = previewStatus,
                 status = VideoStatus.READY
             )
         )
@@ -177,6 +196,14 @@ internal class VideoService(
         return storage.createPlaybackUrl(video.objectKey)
     }
 
+    fun createPreviewUrl(video: Video): PresignedUrl? {
+        val objectKey = video.previewObjectKey
+            ?.takeIf { video.previewStatus == VideoPreviewStatus.READY }
+            ?: return null
+
+        return storage.createPlaybackUrl(objectKey)
+    }
+
     private fun uploadingVideo(videoId: UUID): Video {
         val video = getVideo(videoId)
 
@@ -221,6 +248,11 @@ internal class VideoService(
         return ((sizeBytes + partSize - 1) / partSize).toInt()
     }
 
+    private fun previewTimestamp(durationSeconds: Long): Long = when {
+        durationSeconds <= 1 -> 0
+        else -> (durationSeconds / 10).coerceIn(1, MAX_PREVIEW_TIMESTAMP_SECONDS)
+    }
+
     private fun calculatePartSize(sizeBytes: Long): Long {
         val minimumRequiredPartSize = (sizeBytes + MAX_MULTIPART_PARTS - 1) / MAX_MULTIPART_PARTS
         val roundedPartSize = (
@@ -232,6 +264,8 @@ internal class VideoService(
 
     private companion object {
         const val SUPPORTED_CONTENT_TYPE = "video/mp4"
+        const val PREVIEW_CONTENT_TYPE = "image/jpeg"
+        const val MAX_PREVIEW_TIMESTAMP_SECONDS = 10L
         const val MAX_FILE_NAME_LENGTH = 255
         const val MAX_MULTIPART_PARTS = 10_000L
         const val MAX_PAGE_SIZE = 100

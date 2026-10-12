@@ -11,6 +11,8 @@ internal data class Video(
     val contentType: String,
     val sizeBytes: Long,
     val durationSeconds: Long?,
+    val previewObjectKey: String?,
+    val previewStatus: VideoPreviewStatus,
     val status: VideoStatus,
     val createdAt: Instant,
     val updatedAt: Instant

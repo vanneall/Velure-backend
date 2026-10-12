@@ -349,6 +349,11 @@ components:
           minimum: 0
           nullable: true
           description: Продолжительность видео в секундах; null, пока метаданные не определены.
+        preview_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Временная ссылка на JPEG-превью; null, если превью ещё не создано.
         size_bytes:
           type: integer
           format: int64

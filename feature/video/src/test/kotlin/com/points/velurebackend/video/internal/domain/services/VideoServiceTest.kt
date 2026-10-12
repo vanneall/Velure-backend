@@ -6,7 +6,9 @@ import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.PresignedUrl
 import com.points.velurebackend.video.internal.domain.models.Video
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
+import com.points.velurebackend.video.internal.domain.models.VideoPreviewStatus
 import com.points.velurebackend.video.internal.domain.probe.VideoMetadataProbe
+import com.points.velurebackend.video.internal.domain.preview.VideoPreviewGenerator
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
 import org.junit.jupiter.api.Test
@@ -30,7 +32,8 @@ class VideoServiceTest {
     private val repository: VideoRepository = mock()
     private val storage: VideoStorage = mock()
     private val metadataProbe: VideoMetadataProbe = mock()
-    private val service = VideoService(repository, storage, metadataProbe)
+    private val previewGenerator: VideoPreviewGenerator = mock()
+    private val service = VideoService(repository, storage, metadataProbe, previewGenerator)
 
     @Test
     fun `create upload starts multipart upload and saves metadata`() {
@@ -73,6 +76,7 @@ class VideoServiceTest {
         whenever(storage.completeUpload(video.objectKey, UPLOAD_ID, parts)).thenReturn(ACTUAL_VIDEO_SIZE)
         whenever(storage.createPlaybackUrl(video.objectKey)).thenReturn(playbackUrl())
         whenever(metadataProbe.getDurationSeconds(PLAYBACK_URI)).thenReturn(VIDEO_DURATION_SECONDS)
+        whenever(previewGenerator.generate(PLAYBACK_URI, 10)).thenReturn(PREVIEW_BYTES)
         whenever(repository.save(any())).thenAnswer { invocation -> invocation.getArgument(0) }
 
         val result = service.completeUpload(VIDEO_ID, parts)
@@ -80,7 +84,32 @@ class VideoServiceTest {
         assertEquals(VideoStatus.READY, result.status)
         assertEquals(ACTUAL_VIDEO_SIZE, result.sizeBytes)
         assertEquals(VIDEO_DURATION_SECONDS, result.durationSeconds)
+        assertEquals(VideoPreviewStatus.READY, result.previewStatus)
+        assertEquals("previews/$VIDEO_ID/poster.jpg", result.previewObjectKey)
         assertNull(result.s3UploadId)
+        verify(storage).putObject(result.previewObjectKey!!, "image/jpeg", PREVIEW_BYTES)
+    }
+
+    @Test
+    fun `complete upload keeps video ready when preview generation fails`() {
+        val video = uploadingVideo(sizeBytes = VIDEO_SIZE)
+        val parts = listOf(
+            CompletedUploadPart(1, "etag-1"),
+            CompletedUploadPart(2, "etag-2")
+        )
+        whenever(repository.findById(VIDEO_ID)).thenReturn(video)
+        whenever(storage.completeUpload(video.objectKey, UPLOAD_ID, parts)).thenReturn(ACTUAL_VIDEO_SIZE)
+        whenever(storage.createPlaybackUrl(video.objectKey)).thenReturn(playbackUrl())
+        whenever(metadataProbe.getDurationSeconds(PLAYBACK_URI)).thenReturn(VIDEO_DURATION_SECONDS)
+        whenever(previewGenerator.generate(PLAYBACK_URI, 10)).thenThrow(IllegalStateException("no frame"))
+        whenever(repository.save(any())).thenAnswer { invocation -> invocation.getArgument(0) }
+
+        val result = service.completeUpload(VIDEO_ID, parts)
+
+        assertEquals(VideoStatus.READY, result.status)
+        assertEquals(VideoPreviewStatus.FAILED, result.previewStatus)
+        assertNull(result.previewObjectKey)
+        verify(storage, never()).putObject(any(), any(), any())
     }
 
     @Test
@@ -201,6 +230,8 @@ class VideoServiceTest {
         contentType = "video/mp4",
         sizeBytes = sizeBytes,
         durationSeconds = null,
+        previewObjectKey = null,
+        previewStatus = VideoPreviewStatus.PENDING,
         status = VideoStatus.UPLOADING,
         createdAt = Instant.parse("2026-10-12T10:00:00Z"),
         updatedAt = Instant.parse("2026-10-12T10:00:00Z")
@@ -218,6 +249,7 @@ class VideoServiceTest {
         const val VIDEO_SIZE = 15L * 1024 * 1024
         const val ACTUAL_VIDEO_SIZE = VIDEO_SIZE - 1024
         const val VIDEO_DURATION_SECONDS = 542L
+        val PREVIEW_BYTES = byteArrayOf(1, 2, 3)
         val PLAYBACK_URI: URI = URI("http://localhost:9000/videos/video.mp4")
     }
 }

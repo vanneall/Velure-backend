@@ -8,6 +8,7 @@ import com.points.velurebackend.video.internal.domain.models.PresignedUrl
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
 import org.springframework.stereotype.Component
 import software.amazon.awssdk.core.exception.SdkException
+import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest
 import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest
@@ -16,6 +17,7 @@ import software.amazon.awssdk.services.s3.model.CompletedPart
 import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest
+import software.amazon.awssdk.services.s3.model.PutObjectRequest
 import software.amazon.awssdk.services.s3.model.S3Exception
 import software.amazon.awssdk.services.s3.model.UploadPartRequest
 import software.amazon.awssdk.services.s3.presigner.S3Presigner
@@ -117,6 +119,18 @@ internal class S3VideoStorage(
             }
         }
     }
+
+    override fun putObject(objectKey: String, contentType: String, content: ByteArray): Unit =
+        storageCall {
+            client.putObject(
+                PutObjectRequest.builder()
+                    .bucket(properties.bucket)
+                    .key(objectKey)
+                    .contentType(contentType)
+                    .build(),
+                RequestBody.fromBytes(content)
+            )
+        }
 
     override fun createPlaybackUrl(objectKey: String): PresignedUrl = storageCall {
         val getObjectRequest = GetObjectRequest.builder()

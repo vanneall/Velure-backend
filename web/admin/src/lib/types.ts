@@ -14,6 +14,7 @@ export interface VideoListItem {
   id: string;
   name: string;
   duration_seconds: number | null;
+  preview_url: string | null;
   size_bytes: number;
 }
 

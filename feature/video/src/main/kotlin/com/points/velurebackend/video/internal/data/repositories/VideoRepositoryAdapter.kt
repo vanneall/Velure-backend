@@ -30,6 +30,8 @@ internal class VideoRepositoryAdapter(
         contentType = contentType,
         sizeBytes = sizeBytes,
         durationSeconds = durationSeconds,
+        previewObjectKey = previewObjectKey,
+        previewStatus = previewStatus,
         status = status,
         createdAt = createdAt,
         updatedAt = updatedAt
@@ -43,6 +45,8 @@ internal class VideoRepositoryAdapter(
         contentType = contentType,
         sizeBytes = sizeBytes,
         durationSeconds = durationSeconds,
+        previewObjectKey = previewObjectKey,
+        previewStatus = previewStatus,
         status = status,
         createdAt = createdAt,
         updatedAt = updatedAt
