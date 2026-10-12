@@ -177,6 +177,20 @@ paths:
                 updated_at: '2026-10-12T14:05:00Z'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
+    delete:
+      operationId: deleteApiV1VideosByVideoId
+      summary: Удалить видео
+      description: Удаляет исходное видео, его превью из S3 и метаданные из базы данных.
+      tags: [Video]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      responses:
+        '204':
+          description: Видео удалено.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/{videoId}/playback:
     get:
       operationId: getApiV1VideosByVideoIdPlayback

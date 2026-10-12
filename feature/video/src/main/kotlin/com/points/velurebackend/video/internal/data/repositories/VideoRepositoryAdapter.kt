@@ -22,6 +22,10 @@ internal class VideoRepositoryAdapter(
         .content
         .map { it.toDomain() }
 
+    override fun delete(video: Video) {
+        repository.deleteById(video.id)
+    }
+
     private fun Video.toEntity() = VideoEntity(
         id = id,
         objectKey = objectKey,

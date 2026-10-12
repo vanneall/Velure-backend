@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { getPlaybackUrl, getVideo } from "../lib/api";
+import { deleteVideo, getPlaybackUrl, getVideo } from "../lib/api";
 import type { VideoMetadata } from "../lib/types";
 
 interface WatchPageProps {
   initialVideoId: string;
+  onDeleted: () => void;
 }
 
-export function WatchPage({ initialVideoId }: WatchPageProps) {
+export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
   const [video, setVideo] = useState<VideoMetadata | null>(null);
   const [playbackUrl, setPlaybackUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -15,6 +16,7 @@ export function WatchPage({ initialVideoId }: WatchPageProps) {
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [idCopied, setIdCopied] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -136,6 +138,26 @@ export function WatchPage({ initialVideoId }: WatchPageProps) {
     }
   }
 
+  async function removeVideo() {
+    if (!video) return;
+
+    const confirmed = window.confirm(
+      `Удалить видео «${video.original_name}»?\n\nID: ${video.id}\n\nЭто действие нельзя отменить.`,
+    );
+    if (!confirmed) return;
+
+    setDeleting(true);
+    setError("");
+    try {
+      videoRef.current?.pause();
+      await deleteVideo(video.id);
+      onDeleted();
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : "Не удалось удалить видео");
+      setDeleting(false);
+    }
+  }
+
   return (
     <main className="page-shell">
       <section className="page-heading watch-heading">
@@ -155,7 +177,19 @@ export function WatchPage({ initialVideoId }: WatchPageProps) {
             </button>
           )}
         </div>
-        {loading && <span className="watch-loading">Загружаем видео…</span>}
+        <div className="watch-heading-actions">
+          {loading && <span className="watch-loading">Загружаем видео…</span>}
+          {video && (
+            <button
+              type="button"
+              className="button watch-delete-button"
+              onClick={() => void removeVideo()}
+              disabled={deleting}
+            >
+              {deleting ? "Удаляем…" : "Удалить видео"}
+            </button>
+          )}
+        </div>
       </section>
 
       {error && <div className="alert error wide-alert">{error}</div>}

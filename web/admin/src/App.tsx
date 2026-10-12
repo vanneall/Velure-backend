@@ -103,7 +103,11 @@ export default function App() {
       {activePage === "videos" && <VideoListPage onWatchVideo={watchVideo} />}
       {activePage === "upload" && <UploadPage onWatchVideo={watchVideo} />}
       {activePage === "watch" && (
-        <WatchPage key={route.videoId} initialVideoId={route.videoId} />
+        <WatchPage
+          key={route.videoId}
+          initialVideoId={route.videoId}
+          onDeleted={() => navigate("videos")}
+        />
       )}
       {activePage === "profile" && (
         <ProfilePage session={session} onLoggedOut={loggedOut} />

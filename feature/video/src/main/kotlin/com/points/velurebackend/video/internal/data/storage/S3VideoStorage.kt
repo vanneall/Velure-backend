@@ -15,9 +15,12 @@ import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest
 import software.amazon.awssdk.services.s3.model.CompletedMultipartUpload
 import software.amazon.awssdk.services.s3.model.CompletedPart
 import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest
+import software.amazon.awssdk.services.s3.model.Delete
+import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
+import software.amazon.awssdk.services.s3.model.ObjectIdentifier
 import software.amazon.awssdk.services.s3.model.S3Exception
 import software.amazon.awssdk.services.s3.model.UploadPartRequest
 import software.amazon.awssdk.services.s3.presigner.S3Presigner
@@ -131,6 +134,22 @@ internal class S3VideoStorage(
                 RequestBody.fromBytes(content)
             )
         }
+
+    override fun deleteObjects(objectKeys: List<String>): Unit = storageCall {
+        if (objectKeys.isEmpty()) {
+            return@storageCall
+        }
+
+        val objects = objectKeys.map { objectKey ->
+            ObjectIdentifier.builder().key(objectKey).build()
+        }
+        client.deleteObjects(
+            DeleteObjectsRequest.builder()
+                .bucket(properties.bucket)
+                .delete(Delete.builder().objects(objects).quiet(true).build())
+                .build()
+        )
+    }
 
     override fun createPlaybackUrl(objectKey: String): PresignedUrl = storageCall {
         val getObjectRequest = GetObjectRequest.builder()

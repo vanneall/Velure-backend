@@ -183,6 +183,10 @@ export function getPlaybackUrl(videoId: string): Promise<PlaybackUrlResponse> {
   return apiRequest<PlaybackUrlResponse>(`/api/v1/videos/${videoId}/playback`);
 }
 
+export function deleteVideo(videoId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/videos/${videoId}`, { method: "DELETE" });
+}
+
 async function apiRequest<T>(
   path: string,
   init: RequestInit = {},

@@ -87,6 +87,11 @@ internal class VideoController(
     override fun getApiV1VideosByVideoId(videoId: UUID): ResponseEntity<VideoResponse> =
         ResponseEntity.ok(videoService.getVideo(videoId).toResponse())
 
+    override fun deleteApiV1VideosByVideoId(videoId: UUID): ResponseEntity<Unit> {
+        videoService.deleteVideo(videoId)
+        return ResponseEntity.noContent().build()
+    }
+
     override fun getApiV1VideosByVideoIdPlayback(
         videoId: UUID
     ): ResponseEntity<PlaybackUrlResponse> = ResponseEntity.ok(

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getVideos } from "../lib/api";
+import { deleteVideo, getVideos } from "../lib/api";
 import type { VideoListItem } from "../lib/types";
 
 interface VideoListPageProps {
@@ -15,6 +15,8 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [refreshRevision, setRefreshRevision] = useState(0);
   const [error, setError] = useState("");
   const pageCache = useRef(new Map<string, VideoListItem[]>());
 
@@ -65,7 +67,31 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
     return () => {
       active = false;
     };
-  }, [page, debouncedQuery]);
+  }, [page, debouncedQuery, refreshRevision]);
+
+  async function removeVideo(video: VideoListItem) {
+    const confirmed = window.confirm(
+      `Удалить видео «${video.name}»?\n\nID: ${video.id}\n\nЭто действие нельзя отменить.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingId(video.id);
+    setError("");
+    try {
+      await deleteVideo(video.id);
+      pageCache.current.clear();
+      setItems((currentItems) => currentItems.filter((item) => item.id !== video.id));
+      if (items.length === 1 && page > 0) {
+        setPage((currentPage) => currentPage - 1);
+      } else {
+        setRefreshRevision((revision) => revision + 1);
+      }
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : "Не удалось удалить видео");
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <main className="page-shell catalog-page">
@@ -123,9 +149,19 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
                     <div><dt>Duration</dt><dd>{formatDuration(video.duration_seconds)}</dd></div>
                   </dl>
                   <code title={video.id}>{video.id}</code>
-                  <button className="card-open" type="button" onClick={() => onWatchVideo(video.id)}>
-                    Открыть видео <span aria-hidden="true">↗</span>
-                  </button>
+                  <div className="card-actions">
+                    <button className="card-open" type="button" onClick={() => onWatchVideo(video.id)}>
+                      Открыть <span aria-hidden="true">↗</span>
+                    </button>
+                    <button
+                      className="card-delete"
+                      type="button"
+                      onClick={() => void removeVideo(video)}
+                      disabled={deletingId !== null}
+                    >
+                      {deletingId === video.id ? "Удаляем…" : "Удалить"}
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}

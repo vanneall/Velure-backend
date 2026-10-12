@@ -15,5 +15,7 @@ internal interface VideoStorage {
 
     fun putObject(objectKey: String, contentType: String, content: ByteArray)
 
+    fun deleteObjects(objectKeys: List<String>)
+
     fun createPlaybackUrl(objectKey: String): PresignedUrl
 }

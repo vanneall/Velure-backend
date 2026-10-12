@@ -197,6 +197,34 @@ class VideoServiceTest {
     }
 
     @Test
+    fun `delete video removes original preview and database record`() {
+        val video = uploadingVideo().copy(
+            s3UploadId = null,
+            previewObjectKey = "previews/$VIDEO_ID/poster.jpg",
+            previewStatus = VideoPreviewStatus.READY,
+            status = VideoStatus.READY
+        )
+        whenever(repository.findById(VIDEO_ID)).thenReturn(video)
+
+        service.deleteVideo(VIDEO_ID)
+
+        verify(storage).deleteObjects(listOf(video.objectKey, video.previewObjectKey!!))
+        verify(repository).delete(video)
+    }
+
+    @Test
+    fun `delete uploading video aborts multipart upload and removes database record`() {
+        val video = uploadingVideo()
+        whenever(repository.findById(VIDEO_ID)).thenReturn(video)
+
+        service.deleteVideo(VIDEO_ID)
+
+        verify(storage).abortUpload(video.objectKey, UPLOAD_ID)
+        verify(storage, never()).deleteObjects(any())
+        verify(repository).delete(video)
+    }
+
+    @Test
     fun `get videos returns requested page`() {
         val expected = listOf(uploadingVideo())
         whenever(repository.findPage(1, 10, null)).thenReturn(expected)

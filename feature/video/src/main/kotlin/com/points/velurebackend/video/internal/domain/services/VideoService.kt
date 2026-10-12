@@ -157,6 +157,19 @@ internal class VideoService(
         )
     }
 
+    @Transactional
+    fun deleteVideo(videoId: UUID) {
+        val video = getVideo(videoId)
+
+        if (video.status == VideoStatus.UPLOADING && video.s3UploadId != null) {
+            storage.abortUpload(video.objectKey, video.s3UploadId)
+        } else {
+            storage.deleteObjects(listOfNotNull(video.objectKey, video.previewObjectKey))
+        }
+
+        repository.delete(video)
+    }
+
     @Transactional(readOnly = true)
     fun getVideo(videoId: UUID): Video = repository.findById(videoId)
         ?: throw VideoException(VideoErrorCode.NOT_FOUND, "Video was not found")
