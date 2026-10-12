@@ -10,7 +10,9 @@ import {
   clearAuthSession,
   getAuthSession,
   onAuthSessionChanged,
+  saveAuthSession,
 } from "./lib/auth";
+import { getProfile } from "./lib/api";
 import type { AuthSession } from "./lib/types";
 
 type RoutePage = AppPage | "login" | "register";
@@ -49,6 +51,24 @@ export default function App() {
   useEffect(() => onAuthSessionChanged(() => setSession(getAuthSession())), []);
 
   useEffect(() => {
+    if (!session) return;
+
+    let cancelled = false;
+    void getProfile().then((profile) => {
+      const currentSession = getAuthSession();
+      if (!cancelled && currentSession) {
+        saveAuthSession({ ...currentSession, profile });
+      }
+    }).catch(() => {
+      // Authentication errors are handled by the shared API refresh flow.
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.accessToken]);
+
+  useEffect(() => {
     const isAuthPage = route.page === "login" || route.page === "register";
     if (!session && !isAuthPage) {
       navigate("login");
@@ -76,6 +96,12 @@ export default function App() {
     clearAuthSession();
     setSession(null);
     navigate("login");
+  }
+
+  function profileUpdated(profile: AuthSession["profile"]) {
+    const currentSession = getAuthSession();
+    if (!currentSession) return;
+    saveAuthSession({ ...currentSession, profile });
   }
 
   if (!session) {
@@ -112,7 +138,11 @@ export default function App() {
         />
       )}
       {activePage === "profile" && (
-        <ProfilePage session={session} onLoggedOut={loggedOut} />
+        <ProfilePage
+          session={session}
+          onProfileUpdated={profileUpdated}
+          onLoggedOut={loggedOut}
+        />
       )}
       <footer className="app-footer">
         <span>VELURE / LOCAL MEDIA OPERATIONS</span>

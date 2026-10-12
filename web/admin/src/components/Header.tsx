@@ -38,7 +38,11 @@ export function Header({ activePage, profile, onNavigate }: HeaderProps) {
           <strong>{displayName}</strong>
           <small>{profile.email}</small>
         </span>
-        <span className="profile-avatar" aria-hidden="true">{displayName[0]?.toUpperCase() ?? "V"}</span>
+        <span className="profile-avatar" aria-hidden="true">
+          {profile.avatarUrl
+            ? <img src={profile.avatarUrl} alt="" />
+            : displayName[0]?.toUpperCase() ?? "V"}
+        </span>
       </a>
     </header>
   );

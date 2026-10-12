@@ -1,28 +1,63 @@
-import { useState } from "react";
-import { logout } from "../lib/api";
-import type { AuthSession } from "../lib/types";
+import { useEffect, useState, type FormEvent } from "react";
+import { logout, updateProfile } from "../lib/api";
+import type { AuthSession, UserProfile } from "../lib/types";
 
 interface ProfilePageProps {
   session: AuthSession;
+  onProfileUpdated: (profile: UserProfile) => void;
   onLoggedOut: () => void;
 }
 
-export function ProfilePage({ session, onLoggedOut }: ProfilePageProps) {
-  const [loading, setLoading] = useState(false);
+export function ProfilePage({ session, onProfileUpdated, onLoggedOut }: ProfilePageProps) {
+  const [firstName, setFirstName] = useState(session.profile.firstName ?? "");
+  const [lastName, setLastName] = useState(session.profile.lastName ?? "");
+  const [email, setEmail] = useState(session.profile.email);
+  const [avatarUrl, setAvatarUrl] = useState(session.profile.avatarUrl ?? "");
+  const [saving, setSaving] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
-  const displayName = [session.profile.firstName, session.profile.lastName]
-    .filter(Boolean)
-    .join(" ") || "Администратор";
+  const [success, setSuccess] = useState("");
+
+  useEffect(() => {
+    setFirstName(session.profile.firstName ?? "");
+    setLastName(session.profile.lastName ?? "");
+    setEmail(session.profile.email);
+    setAvatarUrl(session.profile.avatarUrl ?? "");
+  }, [session.profile]);
+
+  const displayName = [firstName, lastName].filter(Boolean).join(" ") || "Пользователь";
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const profile = await updateProfile({
+        firstName,
+        lastName,
+        email,
+        avatarUrl: avatarUrl.trim() || null,
+      });
+      onProfileUpdated(profile);
+      setSuccess("Профиль сохранён.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Не удалось сохранить профиль");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function handleLogout() {
-    setLoading(true);
+    setLoggingOut(true);
     setError("");
     try {
       await logout();
+    } catch {
+      // The local session must still be cleared when the server is unavailable.
+    } finally {
       onLoggedOut();
-    } catch (logoutError) {
-      onLoggedOut();
-      setError(logoutError instanceof Error ? logoutError.message : "Не удалось завершить сессию");
     }
   }
 
@@ -33,26 +68,85 @@ export function ProfilePage({ session, onLoggedOut }: ProfilePageProps) {
           <span className="eyebrow">Account</span>
           <h1>Профиль</h1>
         </div>
-        <p>Управление текущей сессией административной панели.</p>
+        <p>Личные данные и текущая сессия административной панели.</p>
       </section>
 
-      <section className="profile-card">
-        <div className="profile-monogram" aria-hidden="true">{initials(displayName)}</div>
-        <div className="profile-identity">
-          <span className="panel-label">Активный пользователь</span>
-          <h2>{displayName}</h2>
-          <p>{session.profile.email}</p>
+      <section className="profile-card profile-editor-card">
+        <div className="profile-avatar-large" aria-label={`Аватар пользователя ${displayName}`}>
+          {avatarUrl ? (
+            <img src={avatarUrl} alt="" />
+          ) : (
+            <span aria-hidden="true">{initials(displayName)}</span>
+          )}
         </div>
-        <div className="profile-session">
-          <span className="status-pill ready">Сессия активна</span>
-          <p>Access token обновляется автоматически при истечении срока действия.</p>
-        </div>
-        <div className="profile-action">
+
+        <form className="profile-form" onSubmit={save}>
+          <div className="profile-identity">
+            <span className="panel-label">Данные пользователя</span>
+            <h2>{displayName}</h2>
+            <p>{session.profile.id ? `ID ${session.profile.id}` : "Активный профиль"}</p>
+          </div>
+
+          <div className="form-row">
+            <label>
+              <span>Имя</span>
+              <input
+                value={firstName}
+                onChange={(event) => setFirstName(event.target.value)}
+                maxLength={255}
+                required
+              />
+            </label>
+            <label>
+              <span>Фамилия</span>
+              <input
+                value={lastName}
+                onChange={(event) => setLastName(event.target.value)}
+                maxLength={255}
+                required
+              />
+            </label>
+          </div>
+
+          <label>
+            <span>Email</span>
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              maxLength={320}
+              required
+            />
+          </label>
+
+          <label>
+            <span>URL аватара</span>
+            <input
+              type="url"
+              value={avatarUrl}
+              onChange={(event) => setAvatarUrl(event.target.value)}
+              maxLength={2048}
+              placeholder="https://example.com/avatar.jpg"
+            />
+          </label>
+
           {error && <div className="alert error">{error}</div>}
-          <button className="button button-danger" type="button" onClick={handleLogout} disabled={loading}>
-            {loading ? "Выходим…" : "Выйти из аккаунта"}
-          </button>
-        </div>
+          {success && <div className="alert success">{success}</div>}
+
+          <div className="profile-form-actions">
+            <button className="button button-primary" type="submit" disabled={saving || loggingOut}>
+              {saving ? "Сохраняем…" : "Сохранить профиль"}
+            </button>
+            <button
+              className="button button-danger"
+              type="button"
+              onClick={() => void handleLogout()}
+              disabled={saving || loggingOut}
+            >
+              {loggingOut ? "Выходим…" : "Выйти из аккаунта"}
+            </button>
+          </div>
+        </form>
       </section>
     </main>
   );

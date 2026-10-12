@@ -15,7 +15,7 @@ import java.util.UUID
     name = "users",
     uniqueConstraints = [UniqueConstraint(name = "uk_users_email", columnNames = ["email"])]
 )
-internal class UserEntity(
+class UserEntity(
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id")
@@ -43,5 +43,14 @@ internal class UserEntity(
     var lockedUntil: Instant? = null,
 
     @Column(name = "token_version", nullable = false)
-    var tokenVersion: Long = 0
+    var tokenVersion: Long = 0,
+
+    @Column(name = "avatar_url", length = 2_048)
+    var avatarUrl: String? = null,
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    var createdAt: Instant = Instant.now(),
+
+    @Column(name = "updated_at", nullable = false)
+    var updatedAt: Instant = Instant.now()
 )

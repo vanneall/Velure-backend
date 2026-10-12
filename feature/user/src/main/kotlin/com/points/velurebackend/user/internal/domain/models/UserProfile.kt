@@ -1,0 +1,15 @@
+package com.points.velurebackend.user.internal.domain.models
+
+import java.net.URI
+import java.time.Instant
+import java.util.UUID
+
+internal data class UserProfile(
+    val id: UUID,
+    val firstName: String,
+    val lastName: String,
+    val email: String,
+    val avatarUrl: URI?,
+    val createdAt: Instant,
+    val updatedAt: Instant
+)

@@ -10,6 +10,7 @@ import type {
   TokenResponse,
   UploadCallbacks,
   UploadResult,
+  UserProfile,
   VideoListResponse,
   VideoMetadata,
   VideoMetadataInput,
@@ -88,6 +89,50 @@ export async function logout(): Promise<void> {
   } finally {
     clearAuthSession();
   }
+}
+
+interface UserProfileResponse {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  avatar_url: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function getProfile(): Promise<UserProfile> {
+  return mapUserProfile(await apiRequest<UserProfileResponse>("/api/v1/profile"));
+}
+
+export async function updateProfile(profile: {
+  firstName: string;
+  lastName: string;
+  email: string;
+  avatarUrl: string | null;
+}): Promise<UserProfile> {
+  const response = await apiRequest<UserProfileResponse>("/api/v1/profile", {
+    method: "PUT",
+    body: JSON.stringify({
+      first_name: profile.firstName,
+      last_name: profile.lastName,
+      email: profile.email,
+      avatar_url: profile.avatarUrl || null,
+    }),
+  });
+  return mapUserProfile(response);
+}
+
+function mapUserProfile(profile: UserProfileResponse): UserProfile {
+  return {
+    id: profile.id,
+    firstName: profile.first_name,
+    lastName: profile.last_name,
+    email: profile.email,
+    avatarUrl: profile.avatar_url,
+    createdAt: profile.created_at,
+    updatedAt: profile.updated_at,
+  };
 }
 
 export async function uploadVideo(
