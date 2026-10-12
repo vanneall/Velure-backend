@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import Hls from "hls.js";
-import { deleteVideo, getPlaybackUrl, getVideo, updateVideoMetadata, type PlaybackUrlResponse } from "../lib/api";
+import {
+  addToWatchLater,
+  deleteVideo,
+  getPlaybackUrl,
+  getVideo,
+  removeFromWatchLater,
+  updateVideoMetadata,
+  type PlaybackUrlResponse,
+} from "../lib/api";
 import type { VideoMetadata, VideoMetadataInput } from "../lib/types";
 import { metadataFromVideo } from "../lib/videoMetadata";
 import { VideoMetadataForm } from "./VideoMetadataForm";
@@ -20,6 +28,7 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [idCopied, setIdCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [updatingWatchLater, setUpdatingWatchLater] = useState(false);
   const [metadataDraft, setMetadataDraft] = useState<VideoMetadataInput | null>(null);
   const [savingMetadata, setSavingMetadata] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -282,6 +291,32 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
     }
   }
 
+  async function toggleWatchLater() {
+    if (!video) return;
+
+    setUpdatingWatchLater(true);
+    setError("");
+    try {
+      if (video.watch_later) {
+        await removeFromWatchLater(video.id);
+      } else {
+        await addToWatchLater(video.id);
+      }
+      setVideo((currentVideo) => currentVideo
+        ? { ...currentVideo, watch_later: !currentVideo.watch_later }
+        : currentVideo
+      );
+    } catch (updateError) {
+      setError(
+        updateError instanceof Error
+          ? updateError.message
+          : "Не удалось обновить список «Смотреть позже»",
+      );
+    } finally {
+      setUpdatingWatchLater(false);
+    }
+  }
+
   async function saveMetadata() {
     if (!video || !metadataDraft) return;
     if (!metadataDraft.title.trim()) {
@@ -324,15 +359,27 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
         <div className="watch-heading-actions">
           {loading && <span className="watch-loading">Загружаем видео…</span>}
           {video && (
-            <button
-              type="button"
-              className="button watch-delete-button"
-              onClick={() => void removeVideo()}
-              disabled={deleting || video.status === "PROCESSING"}
-              title={video.status === "PROCESSING" ? "Дождитесь завершения HLS-обработки" : undefined}
-            >
-              {deleting ? "Удаляем…" : "Удалить видео"}
-            </button>
+            <>
+              <button
+                type="button"
+                className={`button watch-later-button ${video.watch_later ? "active" : ""}`}
+                onClick={() => void toggleWatchLater()}
+                disabled={updatingWatchLater || deleting}
+              >
+                {updatingWatchLater
+                  ? "Сохраняем…"
+                  : video.watch_later ? "✓ В списке" : "+ Смотреть позже"}
+              </button>
+              <button
+                type="button"
+                className="button watch-delete-button"
+                onClick={() => void removeVideo()}
+                disabled={deleting || video.status === "PROCESSING"}
+                title={video.status === "PROCESSING" ? "Дождитесь завершения HLS-обработки" : undefined}
+              >
+                {deleting ? "Удаляем…" : "Удалить видео"}
+              </button>
+            </>
           )}
         </div>
       </section>

@@ -199,6 +199,17 @@ internal class VideoService(
         ?: throw VideoException(VideoErrorCode.NOT_FOUND, "Video was not found")
 
     @Transactional(readOnly = true)
+    fun exists(videoId: UUID): Boolean = repository.existsById(videoId)
+
+    @Transactional(readOnly = true)
+    fun getVideosByIds(videoIds: List<UUID>): List<Video> {
+        if (videoIds.isEmpty()) return emptyList()
+
+        val videosById = repository.findAllByIds(videoIds).associateBy(Video::id)
+        return videoIds.mapNotNull(videosById::get)
+    }
+
+    @Transactional(readOnly = true)
     fun getVideos(page: Int, size: Int, query: String? = null, genre: String? = null): List<Video> {
         if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
             throw VideoException(

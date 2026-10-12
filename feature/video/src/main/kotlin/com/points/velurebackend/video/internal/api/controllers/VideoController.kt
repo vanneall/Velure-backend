@@ -1,5 +1,7 @@
 package com.points.velurebackend.video.internal.api.controllers
 
+import com.points.velurebackend.auth.CurrentUserProvider
+import com.points.velurebackend.core.api.watchlater.WatchLaterRegistry
 import com.points.velurebackend.video.internal.api.generated.VideoApi
 import com.points.velurebackend.video.internal.api.generated.model.CompleteVideoUploadRequest
 import com.points.velurebackend.video.internal.api.generated.model.CreateVideoUploadRequest
@@ -24,7 +26,9 @@ import java.util.UUID
 
 @RestController
 internal class VideoController(
-    private val videoService: VideoService
+    private val videoService: VideoService,
+    private val currentUser: CurrentUserProvider,
+    private val watchLater: WatchLaterRegistry
 ) : VideoApi {
 
     override fun getApiV1Videos(
@@ -32,12 +36,13 @@ internal class VideoController(
         size: Int,
         query: String?,
         genre: String?
-    ): ResponseEntity<VideoListResponse> =
-        ResponseEntity.ok(
-            VideoListResponse(
-                items = videoService.getVideos(page, size, query, genre).map { it.toListItemResponse() }
-            )
+    ): ResponseEntity<VideoListResponse> {
+        val videos = videoService.getVideos(page, size, query, genre)
+        val watchLaterIds = watchLaterVideoIds(videos.map(Video::id))
+        return ResponseEntity.ok(
+            VideoListResponse(items = videos.map { it.toListItemResponse(it.id in watchLaterIds) })
         )
+    }
 
     override fun postApiV1VideosUploads(
         createVideoUploadRequest: CreateVideoUploadRequest
@@ -90,7 +95,7 @@ internal class VideoController(
         }
         val video = videoService.completeUpload(videoId, parts)
 
-        return ResponseEntity.ok(video.toResponse())
+        return ResponseEntity.ok(video.toResponse(isWatchLater(video.id)))
     }
 
     override fun deleteApiV1VideosByVideoIdUploads(videoId: UUID): ResponseEntity<Unit> {
@@ -99,7 +104,7 @@ internal class VideoController(
     }
 
     override fun getApiV1VideosByVideoId(videoId: UUID): ResponseEntity<VideoResponse> =
-        ResponseEntity.ok(videoService.getVideo(videoId).toResponse())
+        ResponseEntity.ok(videoService.getVideo(videoId).toResponse(isWatchLater(videoId)))
 
     override fun deleteApiV1VideosByVideoId(videoId: UUID): ResponseEntity<Unit> {
         videoService.deleteVideo(videoId)
@@ -118,7 +123,7 @@ internal class VideoController(
             ageRating = updateVideoMetadataRequest.ageRating,
             genres = updateVideoMetadataRequest.genres,
             tags = updateVideoMetadataRequest.tags
-        ).toResponse()
+        ).let { video -> video.toResponse(isWatchLater(video.id)) }
     )
 
     override fun getApiV1VideosByVideoIdPlayback(
@@ -127,7 +132,7 @@ internal class VideoController(
         videoService.createPlayback(videoId).toPlaybackResponse()
     )
 
-    private fun Video.toResponse() = VideoResponse(
+    private fun Video.toResponse(watchLater: Boolean) = VideoResponse(
         id = id,
         originalName = originalName,
         title = title,
@@ -139,11 +144,12 @@ internal class VideoController(
         contentType = contentType,
         sizeBytes = sizeBytes,
         status = status.toApiStatus(),
+        watchLater = watchLater,
         createdAt = createdAt.atOffset(ZoneOffset.UTC),
         updatedAt = updatedAt.atOffset(ZoneOffset.UTC)
     )
 
-    private fun Video.toListItemResponse() = VideoListItemResponse(
+    private fun Video.toListItemResponse(watchLater: Boolean) = VideoListItemResponse(
         id = id,
         name = title,
         description = description,
@@ -153,8 +159,19 @@ internal class VideoController(
         tags = tags,
         durationSeconds = durationSeconds,
         previewUrl = videoService.createPreviewUrl(this)?.url,
-        sizeBytes = sizeBytes
+        sizeBytes = sizeBytes,
+        watchLater = watchLater
     )
+
+    private fun isWatchLater(videoId: UUID): Boolean =
+        currentUser.idOrNull()?.let { userId ->
+            videoId in watchLater.findContainedVideoIds(userId, listOf(videoId))
+        } ?: false
+
+    private fun watchLaterVideoIds(videoIds: List<UUID>): Set<UUID> =
+        currentUser.idOrNull()?.let { userId ->
+            watchLater.findContainedVideoIds(userId, videoIds)
+        }.orEmpty()
 
     private fun com.points.velurebackend.video.internal.domain.models.VideoStatus.toApiStatus() =
         VideoStatus.valueOf(name)

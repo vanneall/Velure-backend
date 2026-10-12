@@ -1,14 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { deleteVideo, getGenres, getVideos } from "../lib/api";
+import {
+  addToWatchLater,
+  deleteVideo,
+  getGenres,
+  getVideos,
+  getWatchLaterVideos,
+  removeFromWatchLater,
+} from "../lib/api";
 import type { Genre, VideoListItem } from "../lib/types";
 
 interface VideoListPageProps {
   onWatchVideo: (videoId: string) => void;
+  watchLaterOnly?: boolean;
 }
 
 const PAGE_SIZE = 9;
 
-export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
+export function VideoListPage({ onWatchVideo, watchLaterOnly = false }: VideoListPageProps) {
   const [page, setPage] = useState(0);
   const [items, setItems] = useState<VideoListItem[]>([]);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -18,6 +26,7 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
   const [genres, setGenres] = useState<Genre[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [updatingWatchLaterId, setUpdatingWatchLaterId] = useState<string | null>(null);
   const [refreshRevision, setRefreshRevision] = useState(0);
   const [error, setError] = useState("");
   const pageCache = useRef(new Map<string, VideoListItem[]>());
@@ -46,7 +55,9 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
       const cachedPage = pageCache.current.get(cacheKey);
       if (cachedPage) return cachedPage;
 
-      const response = await getVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre);
+      const response = watchLaterOnly
+        ? await getWatchLaterVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre)
+        : await getVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre);
       pageCache.current.set(cacheKey, response.items);
       return response.items;
     }
@@ -75,7 +86,41 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
     return () => {
       active = false;
     };
-  }, [page, debouncedQuery, selectedGenre, refreshRevision]);
+  }, [page, debouncedQuery, selectedGenre, refreshRevision, watchLaterOnly]);
+
+  async function toggleWatchLater(video: VideoListItem) {
+    setUpdatingWatchLaterId(video.id);
+    setError("");
+    try {
+      if (video.watch_later) {
+        await removeFromWatchLater(video.id);
+      } else {
+        await addToWatchLater(video.id);
+      }
+
+      pageCache.current.clear();
+      if (watchLaterOnly && video.watch_later) {
+        setItems((currentItems) => currentItems.filter((item) => item.id !== video.id));
+        if (items.length === 1 && page > 0) {
+          setPage((currentPage) => currentPage - 1);
+        } else {
+          setRefreshRevision((revision) => revision + 1);
+        }
+      } else {
+        setItems((currentItems) => currentItems.map((item) =>
+          item.id === video.id ? { ...item, watch_later: !item.watch_later } : item
+        ));
+      }
+    } catch (updateError) {
+      setError(
+        updateError instanceof Error
+          ? updateError.message
+          : "Не удалось обновить список «Смотреть позже»",
+      );
+    } finally {
+      setUpdatingWatchLaterId(null);
+    }
+  }
 
   async function removeVideo(video: VideoListItem) {
     const confirmed = window.confirm(
@@ -106,7 +151,7 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
       <section className="page-heading catalog-heading">
         <div>
           <span className="eyebrow">Media library</span>
-          <h1>Видео</h1>
+          <h1>{watchLaterOnly ? "Смотреть позже" : "Видео"}</h1>
         </div>
         <div className="catalog-tools">
           <label>
@@ -150,8 +195,18 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
       {!loading && items.length === 0 ? (
         <section className="catalog-empty">
           <span aria-hidden="true">□</span>
-          <h2>{query ? "Ничего не найдено" : "Видеотека пока пуста"}</h2>
-          <p>{query ? "Измените запрос или перейдите на другую страницу." : "Загрузите первое видео в разделе загрузки."}</p>
+          <h2>
+            {query
+              ? "Ничего не найдено"
+              : watchLaterOnly ? "Список пока пуст" : "Видеотека пока пуста"}
+          </h2>
+          <p>
+            {query
+              ? "Измените запрос или перейдите на другую страницу."
+              : watchLaterOnly
+                ? "Добавляйте фильмы из видеотеки, чтобы вернуться к ним позже."
+                : "Загрузите первое видео в разделе загрузки."}
+          </p>
         </section>
       ) : (
         <section className="video-grid" aria-busy={loading}>
@@ -184,14 +239,28 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
                     <button className="card-open" type="button" onClick={() => onWatchVideo(video.id)}>
                       Открыть <span aria-hidden="true">↗</span>
                     </button>
-                    <button
-                      className="card-delete"
-                      type="button"
-                      onClick={() => void removeVideo(video)}
-                      disabled={deletingId !== null}
-                    >
-                      {deletingId === video.id ? "Удаляем…" : "Удалить"}
-                    </button>
+                    <div className="card-secondary-actions">
+                      <button
+                        className={`card-watch-later ${video.watch_later ? "active" : ""}`}
+                        type="button"
+                        onClick={() => void toggleWatchLater(video)}
+                        disabled={updatingWatchLaterId !== null}
+                      >
+                        {updatingWatchLaterId === video.id
+                          ? "Сохраняем…"
+                          : video.watch_later ? "Убрать из списка" : "+ Смотреть позже"}
+                      </button>
+                      {!watchLaterOnly && (
+                        <button
+                          className="card-delete"
+                          type="button"
+                          onClick={() => void removeVideo(video)}
+                          disabled={deletingId !== null}
+                        >
+                          {deletingId === video.id ? "Удаляем…" : "Удалить"}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </article>

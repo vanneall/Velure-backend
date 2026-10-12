@@ -1,0 +1,24 @@
+package com.points.velurebackend.video
+
+import java.net.URI
+import java.util.UUID
+
+interface VideoCatalog {
+
+    fun exists(videoId: UUID): Boolean
+
+    fun findByIds(videoIds: List<UUID>): List<VideoCatalogItem>
+}
+
+data class VideoCatalogItem(
+    val id: UUID,
+    val name: String,
+    val description: String,
+    val releaseYear: Int,
+    val ageRating: Int,
+    val genres: List<String>,
+    val tags: List<String>,
+    val durationSeconds: Long?,
+    val previewUrl: URI?,
+    val sizeBytes: Long
+)

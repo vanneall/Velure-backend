@@ -456,7 +456,7 @@ components:
           example: '"b54357faf0632cce46e942fa68356b38"'
     VideoResponse:
       type: object
-      required: [id, original_name, title, description, release_year, age_rating, genres, tags, content_type, size_bytes, status, created_at, updated_at]
+      required: [id, original_name, title, description, release_year, age_rating, genres, tags, content_type, size_bytes, status, watch_later, created_at, updated_at]
       properties:
         id:
           type: string
@@ -485,6 +485,9 @@ components:
           minimum: 1
           description: Размер исходного видео в байтах.
         status: { $ref: '#/components/schemas/VideoStatus' }
+        watch_later:
+          type: boolean
+          description: Добавлено ли видео текущим пользователем в список «Смотреть позже».
         created_at:
           type: string
           format: date-time
@@ -502,7 +505,7 @@ components:
           items: { $ref: '#/components/schemas/VideoListItemResponse' }
     VideoListItemResponse:
       type: object
-      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes]
+      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes, watch_later]
       properties:
         id:
           type: string
@@ -536,6 +539,9 @@ components:
           format: int64
           minimum: 1
           description: Размер видео в байтах.
+        watch_later:
+          type: boolean
+          description: Добавлено ли видео текущим пользователем в список «Смотреть позже».
     UpdateVideoMetadataRequest:
       type: object
       required: [title, description, release_year, age_rating, genres, tags]

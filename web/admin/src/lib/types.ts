@@ -12,6 +12,7 @@ export interface VideoMetadata {
   content_type: string;
   size_bytes: number;
   status: VideoStatus;
+  watch_later: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -27,6 +28,7 @@ export interface VideoListItem {
   duration_seconds: number | null;
   preview_url: string | null;
   size_bytes: number;
+  watch_later: boolean;
 }
 
 export interface VideoListResponse {

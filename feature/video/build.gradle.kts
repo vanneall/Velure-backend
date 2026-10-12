@@ -7,6 +7,7 @@ plugins {
 
 dependencies {
     implementation(project(":core:api"))
+    implementation(project(":feature:auth"))
     implementation("org.springframework.boot:spring-boot-starter-data-jpa:4.1.1")
     implementation("org.springframework.boot:spring-boot-starter-validation:4.1.1")
     implementation("org.springframework.boot:spring-boot-starter-webmvc:4.1.1")

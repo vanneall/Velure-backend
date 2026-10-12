@@ -858,6 +858,19 @@ input:focus-visible {
   gap: 18px;
 }
 
+.watch-later-button {
+  border-color: rgba(200, 255, 53, 0.35);
+  background: rgba(200, 255, 53, 0.05);
+  color: var(--acid);
+}
+
+.watch-later-button:hover:not(:disabled),
+.watch-later-button.active {
+  border-color: var(--acid);
+  background: var(--acid);
+  color: var(--ink);
+}
+
 .watch-delete-button {
   border-color: rgba(255, 114, 94, 0.42);
   background: rgba(255, 114, 94, 0.08);
@@ -1536,9 +1549,9 @@ input:focus-visible {
 }
 
 .card-actions {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 18px;
   margin-top: 18px;
   padding-top: 12px;
@@ -1546,7 +1559,8 @@ input:focus-visible {
 }
 
 .card-open,
-.card-delete {
+.card-delete,
+.card-watch-later {
   display: flex;
   width: 100%;
   align-items: center;
@@ -1558,7 +1572,29 @@ input:focus-visible {
 }
 
 .card-open {
+  max-width: 84px;
   justify-content: space-between;
+  color: var(--paper);
+}
+
+.card-secondary-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.card-watch-later {
+  width: auto;
+  color: var(--acid);
+  white-space: nowrap;
+}
+
+.card-watch-later.active {
+  color: var(--muted);
+}
+
+.card-watch-later:hover:not(:disabled) {
   color: var(--paper);
 }
 
@@ -1575,7 +1611,8 @@ input:focus-visible {
   color: var(--danger);
 }
 
-.card-delete:disabled {
+.card-delete:disabled,
+.card-watch-later:disabled {
   cursor: wait;
   opacity: 0.6;
 }

@@ -233,9 +233,39 @@ export function getVideos(
 
   return apiRequest<VideoListResponse>(
     `/api/v1/videos?${parameters.toString()}`,
-    {},
-    false,
   );
+}
+
+export function getWatchLaterVideos(
+  page: number,
+  size: number,
+  query = "",
+  genre = "",
+): Promise<VideoListResponse> {
+  const parameters = videoListParameters(page, size, query, genre);
+  return apiRequest<VideoListResponse>(
+    `/api/v1/watch-later?${parameters.toString()}`,
+  );
+}
+
+export function addToWatchLater(videoId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/watch-later/${videoId}`, { method: "PUT" });
+}
+
+export function removeFromWatchLater(videoId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/watch-later/${videoId}`, { method: "DELETE" });
+}
+
+function videoListParameters(
+  page: number,
+  size: number,
+  query: string,
+  genre: string,
+): URLSearchParams {
+  const parameters = new URLSearchParams({ page: String(page), size: String(size) });
+  if (query) parameters.set("query", query.toLowerCase());
+  if (genre) parameters.set("genre", genre.toLowerCase());
+  return parameters;
 }
 
 export function getGenres(): Promise<GenreListResponse> {

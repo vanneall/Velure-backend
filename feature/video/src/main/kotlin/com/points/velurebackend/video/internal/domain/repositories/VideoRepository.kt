@@ -10,6 +10,10 @@ internal interface VideoRepository {
 
     fun findById(id: UUID): Video?
 
+    fun existsById(id: UUID): Boolean
+
+    fun findAllByIds(ids: Collection<UUID>): List<Video>
+
     fun findPage(page: Int, size: Int, query: String?, genre: String?): List<Video>
 
     fun findByStatus(status: VideoStatus): List<Video>
