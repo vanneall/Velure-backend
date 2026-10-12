@@ -1,0 +1,80 @@
+package com.points.velurebackend.watchhistory.internal.api
+
+import com.points.velurebackend.auth.CurrentUserProvider
+import com.points.velurebackend.core.api.watchlater.WatchLaterRegistry
+import com.points.velurebackend.watchhistory.internal.api.generated.WatchHistoryApi
+import com.points.velurebackend.watchhistory.internal.api.generated.model.UpdateWatchProgressRequest
+import com.points.velurebackend.watchhistory.internal.api.generated.model.WatchHistoryListResponse
+import com.points.velurebackend.watchhistory.internal.api.generated.model.WatchHistoryVideoResponse
+import com.points.velurebackend.watchhistory.internal.api.generated.model.WatchProgressResponse
+import com.points.velurebackend.watchhistory.internal.domain.WatchHistoryItem
+import com.points.velurebackend.watchhistory.internal.domain.WatchHistoryService
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.RestController
+import java.time.ZoneOffset
+import java.util.UUID
+
+@RestController
+internal class WatchHistoryController(
+    private val history: WatchHistoryService,
+    private val watchLater: WatchLaterRegistry,
+    private val currentUser: CurrentUserProvider
+) : WatchHistoryApi {
+
+    override fun getApiV1WatchHistory(
+        page: Int,
+        size: Int,
+        query: String?,
+        genre: String?
+    ): ResponseEntity<WatchHistoryListResponse> {
+        val userId = currentUser.requireId()
+        val items = history.getVideos(userId, page, size, query, genre)
+        val watchLaterIds = watchLater.findContainedVideoIds(userId, items.map { it.video.id })
+        return ResponseEntity.ok(
+            WatchHistoryListResponse(
+                items = items.map { it.toResponse(it.video.id in watchLaterIds) }
+            )
+        )
+    }
+
+    override fun putApiV1WatchHistoryByVideoId(
+        videoId: UUID,
+        updateWatchProgressRequest: UpdateWatchProgressRequest
+    ): ResponseEntity<WatchProgressResponse> {
+        val progress = history.update(
+            currentUser.requireId(),
+            videoId,
+            updateWatchProgressRequest.positionSeconds
+        )
+        return ResponseEntity.ok(
+            WatchProgressResponse(
+                videoId = videoId,
+                positionSeconds = progress.positionSeconds,
+                completed = progress.completed,
+                updatedAt = progress.updatedAt.atOffset(ZoneOffset.UTC)
+            )
+        )
+    }
+
+    override fun deleteApiV1WatchHistoryByVideoId(videoId: UUID): ResponseEntity<Unit> {
+        history.remove(currentUser.requireId(), videoId)
+        return ResponseEntity.noContent().build()
+    }
+
+    private fun WatchHistoryItem.toResponse(inWatchLater: Boolean) = WatchHistoryVideoResponse(
+        id = video.id,
+        name = video.name,
+        description = video.description,
+        releaseYear = video.releaseYear,
+        ageRating = video.ageRating,
+        genres = video.genres,
+        tags = video.tags,
+        durationSeconds = video.durationSeconds,
+        previewUrl = video.previewUrl,
+        sizeBytes = video.sizeBytes,
+        watchLater = inWatchLater,
+        watchProgressSeconds = progress.positionSeconds,
+        watchCompleted = progress.completed,
+        watchUpdatedAt = progress.updatedAt.atOffset(ZoneOffset.UTC)
+    )
+}

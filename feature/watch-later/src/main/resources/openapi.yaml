@@ -88,7 +88,7 @@ components:
           items: { $ref: '#/components/schemas/WatchLaterVideoResponse' }
     WatchLaterVideoResponse:
       type: object
-      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes, watch_later]
+      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes, watch_later, watch_completed]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -116,6 +116,17 @@ components:
           minimum: 1
         watch_later:
           type: boolean
+        watch_progress_seconds:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+        watch_completed:
+          type: boolean
+        watch_updated_at:
+          type: string
+          format: date-time
+          nullable: true
     ErrorResponse:
       type: object
       required: [code, description, details, timestamp]

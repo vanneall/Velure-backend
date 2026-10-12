@@ -26,7 +26,7 @@ function routeFromHash(): Route {
   const [path, search = ""] = window.location.hash.slice(1).split("?");
   const parameters = new URLSearchParams(search);
   const requestedPage = path.replace(/^\//, "") as RoutePage;
-  const knownPages: RoutePage[] = ["login", "register", "videos", "watch-later", "upload", "genres", "watch", "profile"];
+  const knownPages: RoutePage[] = ["login", "register", "videos", "watch-later", "watch-history", "upload", "genres", "watch", "profile"];
 
   return {
     page: knownPages.includes(requestedPage) ? requestedPage : "videos",
@@ -130,6 +130,9 @@ export default function App() {
       {activePage === "videos" && <VideoListPage onWatchVideo={watchVideo} />}
       {activePage === "watch-later" && (
         <VideoListPage onWatchVideo={watchVideo} watchLaterOnly />
+      )}
+      {activePage === "watch-history" && (
+        <VideoListPage onWatchVideo={watchVideo} watchHistoryOnly />
       )}
       {activePage === "upload" && <UploadPage onWatchVideo={watchVideo} />}
       {activePage === "genres" && <GenresPage />}

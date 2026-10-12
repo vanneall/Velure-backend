@@ -256,6 +256,41 @@ export function removeFromWatchLater(videoId: string): Promise<void> {
   return apiRequest<void>(`/api/v1/watch-later/${videoId}`, { method: "DELETE" });
 }
 
+export function getWatchHistoryVideos(
+  page: number,
+  size: number,
+  query = "",
+  genre = "",
+): Promise<VideoListResponse> {
+  const parameters = videoListParameters(page, size, query, genre);
+  return apiRequest<VideoListResponse>(
+    `/api/v1/watch-history?${parameters.toString()}`,
+  );
+}
+
+interface WatchProgressResponse {
+  video_id: string;
+  position_seconds: number;
+  completed: boolean;
+  updated_at: string;
+}
+
+export function updateWatchProgress(
+  videoId: string,
+  positionSeconds: number,
+  keepalive = false,
+): Promise<WatchProgressResponse> {
+  return apiRequest<WatchProgressResponse>(`/api/v1/watch-history/${videoId}`, {
+    method: "PUT",
+    keepalive,
+    body: JSON.stringify({ position_seconds: Math.max(0, Math.floor(positionSeconds)) }),
+  });
+}
+
+export function removeFromWatchHistory(videoId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/watch-history/${videoId}`, { method: "DELETE" });
+}
+
 function videoListParameters(
   page: number,
   size: number,

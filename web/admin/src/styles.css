@@ -1514,6 +1514,36 @@ input:focus-visible {
   font-size: 8px;
 }
 
+.video-watch-progress {
+  margin-top: 16px;
+}
+
+.video-watch-progress > span {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--muted);
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.video-watch-progress.completed > span {
+  color: var(--acid);
+}
+
+.video-watch-progress > div {
+  height: 3px;
+  overflow: hidden;
+  background: rgba(244, 241, 232, 0.12);
+}
+
+.video-watch-progress i {
+  display: block;
+  height: 100%;
+  background: var(--acid);
+}
+
 .video-card-body dl {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1582,6 +1612,7 @@ input:focus-visible {
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .card-watch-later {

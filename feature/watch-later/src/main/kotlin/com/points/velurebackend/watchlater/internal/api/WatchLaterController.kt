@@ -1,6 +1,8 @@
 package com.points.velurebackend.watchlater.internal.api
 
 import com.points.velurebackend.auth.CurrentUserProvider
+import com.points.velurebackend.core.api.watchhistory.WatchHistoryRegistry
+import com.points.velurebackend.core.api.watchhistory.WatchProgress
 import com.points.velurebackend.video.VideoCatalogItem
 import com.points.velurebackend.watchlater.internal.api.generated.WatchLaterApi
 import com.points.velurebackend.watchlater.internal.api.generated.model.WatchLaterListResponse
@@ -13,7 +15,8 @@ import java.util.UUID
 @RestController
 internal class WatchLaterController(
     private val watchLater: WatchLaterService,
-    private val currentUser: CurrentUserProvider
+    private val currentUser: CurrentUserProvider,
+    private val watchHistory: WatchHistoryRegistry
 ) : WatchLaterApi {
 
     override fun getApiV1WatchLater(
@@ -21,17 +24,16 @@ internal class WatchLaterController(
         size: Int,
         query: String?,
         genre: String?
-    ): ResponseEntity<WatchLaterListResponse> = ResponseEntity.ok(
-        WatchLaterListResponse(
-            items = watchLater.getVideos(
-                userId = currentUser.requireId(),
-                page = page,
-                size = size,
-                query = query,
-                genre = genre
-            ).map { it.toResponse() }
+    ): ResponseEntity<WatchLaterListResponse> {
+        val userId = currentUser.requireId()
+        val videos = watchLater.getVideos(userId, page, size, query, genre)
+        val progress = watchHistory.findProgress(userId, videos.map(VideoCatalogItem::id))
+        return ResponseEntity.ok(
+            WatchLaterListResponse(
+                items = videos.map { it.toResponse(progress[it.id]) }
+            )
         )
-    )
+    }
 
     override fun putApiV1WatchLaterByVideoId(videoId: UUID): ResponseEntity<Unit> {
         watchLater.add(currentUser.requireId(), videoId)
@@ -43,7 +45,7 @@ internal class WatchLaterController(
         return ResponseEntity.noContent().build()
     }
 
-    private fun VideoCatalogItem.toResponse() = WatchLaterVideoResponse(
+    private fun VideoCatalogItem.toResponse(progress: WatchProgress?) = WatchLaterVideoResponse(
         id = id,
         name = name,
         description = description,
@@ -54,6 +56,9 @@ internal class WatchLaterController(
         durationSeconds = durationSeconds,
         previewUrl = previewUrl,
         sizeBytes = sizeBytes,
-        watchLater = true
+        watchLater = true,
+        watchProgressSeconds = progress?.positionSeconds,
+        watchCompleted = progress?.completed ?: false,
+        watchUpdatedAt = progress?.updatedAt?.atOffset(java.time.ZoneOffset.UTC)
     )
 }

@@ -6,6 +6,7 @@ import {
   getPlaybackUrl,
   getVideo,
   removeFromWatchLater,
+  updateWatchProgress,
   updateVideoMetadata,
   type PlaybackUrlResponse,
 } from "../lib/api";
@@ -32,10 +33,19 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
   const [metadataDraft, setMetadataDraft] = useState<VideoMetadataInput | null>(null);
   const [savingMetadata, setSavingMetadata] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const lastSavedPositionRef = useRef(0);
+  const restoredPositionRef = useRef(false);
 
   useEffect(() => {
     void loadVideo(initialVideoId);
   }, [initialVideoId]);
+
+  useEffect(() => () => {
+    const player = videoRef.current;
+    if (video && player && player.currentTime > 0) {
+      void updateWatchProgress(video.id, player.currentTime, true);
+    }
+  }, [video?.id]);
 
   useEffect(() => {
     if (video?.status !== "PROCESSING") return;
@@ -121,9 +131,11 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
       if (player.canPlayType("application/vnd.apple.mpegurl")) {
         player.src = manifestUrl;
       } else if (Hls.isSupported()) {
+        const startPosition = resumePosition(video) ?? -1;
         hls = new Hls({
           manifestLoadingTimeOut: 10_000,
           fragLoadingTimeOut: 15_000,
+          startPosition: startPosition > 0 ? startPosition : -1,
         });
         hls.loadSource(manifestUrl);
         hls.attachMedia(player);
@@ -188,7 +200,9 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
     }
 
     if (player.paused || player.ended) {
+      restoreSavedPosition(player, true);
       await player.play();
+      restoreSavedPosition(player, true);
     } else {
       player.pause();
     }
@@ -215,6 +229,71 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
     const nextTime = Number(event.target.value);
     player.currentTime = nextTime;
     setCurrentTime(nextTime);
+  }
+
+  function handleLoadedMetadata(player: HTMLVideoElement) {
+    if (Number.isFinite(player.duration)) setDuration(player.duration);
+    restoreSavedPosition(player);
+  }
+
+  function restoreSavedPosition(player: HTMLVideoElement, force = false) {
+    if ((restoredPositionRef.current && !force) || !video) return;
+
+    const savedPosition = resumePosition(video, player.duration);
+    if (!savedPosition) {
+      restoredPositionRef.current = true;
+      return;
+    }
+
+    const seekableEnd = player.seekable.length > 0
+      ? player.seekable.end(player.seekable.length - 1)
+      : 0;
+    const timelineEnd = Number.isFinite(player.duration) && player.duration > 0
+      ? player.duration
+      : seekableEnd;
+    if (timelineEnd <= 0) return;
+
+    const targetPosition = Math.min(savedPosition, Math.max(0, timelineEnd - 0.1));
+    if (targetPosition <= 0) return;
+
+    try {
+      player.currentTime = targetPosition;
+      setCurrentTime(targetPosition);
+      lastSavedPositionRef.current = targetPosition;
+      restoredPositionRef.current = true;
+    } catch {
+      // HLS may expose metadata before its seekable timeline; canplay retries this.
+    }
+  }
+
+  function handleTimeUpdate(player: HTMLVideoElement) {
+    setCurrentTime(player.currentTime);
+    if (
+      player.currentTime > 0
+      && Math.abs(player.currentTime - lastSavedPositionRef.current) >= 5
+    ) {
+      void saveWatchPosition(player.currentTime);
+    }
+  }
+
+  async function saveWatchPosition(position: number, force = false) {
+    if (!video || position <= 0) return;
+    const seconds = Math.floor(position);
+    if (seconds <= 0) return;
+    if (!force && Math.abs(seconds - lastSavedPositionRef.current) < 5) return;
+
+    lastSavedPositionRef.current = seconds;
+    try {
+      const progress = await updateWatchProgress(video.id, seconds);
+      setVideo((currentVideo) => currentVideo ? {
+        ...currentVideo,
+        watch_progress_seconds: progress.position_seconds,
+        watch_completed: progress.completed,
+        watch_updated_at: progress.updated_at,
+      } : currentVideo);
+    } catch {
+      // Playback must not stop when a background progress update temporarily fails.
+    }
   }
 
   async function copyVideoId() {
@@ -250,6 +329,8 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
     setCurrentTime(0);
     setDuration(0);
     setIsPlaying(false);
+    lastSavedPositionRef.current = 0;
+    restoredPositionRef.current = false;
 
     try {
       const metadata = await getVideo(normalizedVideoId);
@@ -392,12 +473,25 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
             ref={videoRef}
             preload="metadata"
             onClick={() => void togglePlayback()}
-            onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
-            onDurationChange={(event) => setDuration(event.currentTarget.duration)}
-            onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+            onLoadedMetadata={(event) => handleLoadedMetadata(event.currentTarget)}
+            onLoadedData={(event) => restoreSavedPosition(event.currentTarget)}
+            onCanPlay={(event) => restoreSavedPosition(event.currentTarget)}
+            onDurationChange={(event) => {
+              if (Number.isFinite(event.currentTarget.duration)) {
+                setDuration(event.currentTarget.duration);
+              }
+              restoreSavedPosition(event.currentTarget);
+            }}
+            onTimeUpdate={(event) => handleTimeUpdate(event.currentTarget)}
             onPlay={() => setIsPlaying(true)}
-            onPause={() => setIsPlaying(false)}
-            onEnded={() => setIsPlaying(false)}
+            onPause={(event) => {
+              setIsPlaying(false);
+              void saveWatchPosition(event.currentTarget.currentTime, true);
+            }}
+            onEnded={(event) => {
+              setIsPlaying(false);
+              void saveWatchPosition(event.currentTarget.duration, true);
+            }}
           />
         ) : (
           <div className="player-empty">
@@ -507,6 +601,25 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
       </section>
     </main>
   );
+}
+
+function resumePosition(
+  video: VideoMetadata | null,
+  playerDuration?: number,
+): number | null {
+  const savedPosition = video?.watch_progress_seconds;
+  if (!video || !savedPosition) return null;
+
+  const duration = video.duration_seconds
+    ?? (Number.isFinite(playerDuration) ? playerDuration : null);
+  if (
+    video.watch_completed
+    && duration
+    && savedPosition >= Math.ceil(duration * 0.98)
+  ) {
+    return null;
+  }
+  return savedPosition;
 }
 
 function isUuid(value: string): boolean {

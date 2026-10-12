@@ -4,7 +4,9 @@ import {
   deleteVideo,
   getGenres,
   getVideos,
+  getWatchHistoryVideos,
   getWatchLaterVideos,
+  removeFromWatchHistory,
   removeFromWatchLater,
 } from "../lib/api";
 import type { Genre, VideoListItem } from "../lib/types";
@@ -12,11 +14,16 @@ import type { Genre, VideoListItem } from "../lib/types";
 interface VideoListPageProps {
   onWatchVideo: (videoId: string) => void;
   watchLaterOnly?: boolean;
+  watchHistoryOnly?: boolean;
 }
 
 const PAGE_SIZE = 9;
 
-export function VideoListPage({ onWatchVideo, watchLaterOnly = false }: VideoListPageProps) {
+export function VideoListPage({
+  onWatchVideo,
+  watchLaterOnly = false,
+  watchHistoryOnly = false,
+}: VideoListPageProps) {
   const [page, setPage] = useState(0);
   const [items, setItems] = useState<VideoListItem[]>([]);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -57,7 +64,9 @@ export function VideoListPage({ onWatchVideo, watchLaterOnly = false }: VideoLis
 
       const response = watchLaterOnly
         ? await getWatchLaterVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre)
-        : await getVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre);
+        : watchHistoryOnly
+          ? await getWatchHistoryVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre)
+          : await getVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre);
       pageCache.current.set(cacheKey, response.items);
       return response.items;
     }
@@ -86,7 +95,7 @@ export function VideoListPage({ onWatchVideo, watchLaterOnly = false }: VideoLis
     return () => {
       active = false;
     };
-  }, [page, debouncedQuery, selectedGenre, refreshRevision, watchLaterOnly]);
+  }, [page, debouncedQuery, selectedGenre, refreshRevision, watchLaterOnly, watchHistoryOnly]);
 
   async function toggleWatchLater(video: VideoListItem) {
     setUpdatingWatchLaterId(video.id);
@@ -146,12 +155,33 @@ export function VideoListPage({ onWatchVideo, watchLaterOnly = false }: VideoLis
     }
   }
 
+  async function removeHistory(video: VideoListItem) {
+    setDeletingId(video.id);
+    setError("");
+    try {
+      await removeFromWatchHistory(video.id);
+      pageCache.current.clear();
+      setItems((currentItems) => currentItems.filter((item) => item.id !== video.id));
+      if (items.length === 1 && page > 0) {
+        setPage((currentPage) => currentPage - 1);
+      } else {
+        setRefreshRevision((revision) => revision + 1);
+      }
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Не удалось удалить запись истории");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <main className="page-shell catalog-page">
       <section className="page-heading catalog-heading">
         <div>
           <span className="eyebrow">Media library</span>
-          <h1>{watchLaterOnly ? "Смотреть позже" : "Видео"}</h1>
+          <h1>
+            {watchLaterOnly ? "Смотреть позже" : watchHistoryOnly ? "История" : "Видео"}
+          </h1>
         </div>
         <div className="catalog-tools">
           <label>
@@ -198,13 +228,17 @@ export function VideoListPage({ onWatchVideo, watchLaterOnly = false }: VideoLis
           <h2>
             {query
               ? "Ничего не найдено"
-              : watchLaterOnly ? "Список пока пуст" : "Видеотека пока пуста"}
+              : watchLaterOnly
+                ? "Список пока пуст"
+                : watchHistoryOnly ? "История пока пуста" : "Видеотека пока пуста"}
           </h2>
           <p>
             {query
               ? "Измените запрос или перейдите на другую страницу."
               : watchLaterOnly
                 ? "Добавляйте фильмы из видеотеки, чтобы вернуться к ним позже."
+                : watchHistoryOnly
+                  ? "Начните смотреть фильм — его позиция появится здесь автоматически."
                 : "Загрузите первое видео в разделе загрузки."}
           </p>
         </section>
@@ -228,6 +262,16 @@ export function VideoListPage({ onWatchVideo, watchLaterOnly = false }: VideoLis
                   <div className="video-card-labels">
                     {video.genres.map((genre) => <span key={genre}>{genre}</span>)}
                   </div>
+                  {video.watch_progress_seconds !== null && (
+                    <div className={`video-watch-progress ${video.watch_completed ? "completed" : ""}`}>
+                      <span>
+                        {watchProgressLabel(video)}
+                      </span>
+                      <div aria-hidden="true">
+                        <i style={{ width: `${watchProgressPercent(video)}%` }} />
+                      </div>
+                    </div>
+                  )}
                   <dl>
                     <div><dt>Размер</dt><dd>{formatBytes(video.size_bytes)}</dd></div>
                     <div><dt>Duration</dt><dd>{formatDuration(video.duration_seconds)}</dd></div>
@@ -251,6 +295,16 @@ export function VideoListPage({ onWatchVideo, watchLaterOnly = false }: VideoLis
                           : video.watch_later ? "Убрать из списка" : "+ Смотреть позже"}
                       </button>
                       {!watchLaterOnly && (
+                        watchHistoryOnly ? (
+                          <button
+                            className="card-delete"
+                            type="button"
+                            onClick={() => void removeHistory(video)}
+                            disabled={deletingId !== null}
+                          >
+                            {deletingId === video.id ? "Удаляем…" : "Убрать из истории"}
+                          </button>
+                        ) : (
                         <button
                           className="card-delete"
                           type="button"
@@ -259,6 +313,7 @@ export function VideoListPage({ onWatchVideo, watchLaterOnly = false }: VideoLis
                         >
                           {deletingId === video.id ? "Удаляем…" : "Удалить"}
                         </button>
+                        )
                       )}
                     </div>
                   </div>
@@ -295,4 +350,22 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}
+
+function watchProgressPercent(video: VideoListItem): number {
+  if (!video.duration_seconds || video.watch_progress_seconds === null) return 0;
+  return Math.min(100, (video.watch_progress_seconds / video.duration_seconds) * 100);
+}
+
+function watchProgressLabel(video: VideoListItem): string {
+  const position = video.watch_progress_seconds;
+  if (position === null) return "";
+  const finishedAtEnd = video.watch_completed
+    && video.duration_seconds !== null
+    && position >= Math.ceil(video.duration_seconds * 0.98);
+  if (finishedAtEnd) return "Просмотрено";
+  if (video.watch_completed) {
+    return `Повторный просмотр · продолжить с ${formatDuration(position)}`;
+  }
+  return `Продолжить с ${formatDuration(position)}`;
 }

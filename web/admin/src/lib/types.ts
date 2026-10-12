@@ -11,8 +11,12 @@ export interface VideoMetadata {
   tags: string[];
   content_type: string;
   size_bytes: number;
+  duration_seconds: number | null;
   status: VideoStatus;
   watch_later: boolean;
+  watch_progress_seconds: number | null;
+  watch_completed: boolean;
+  watch_updated_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -29,6 +33,9 @@ export interface VideoListItem {
   preview_url: string | null;
   size_bytes: number;
   watch_later: boolean;
+  watch_progress_seconds: number | null;
+  watch_completed: boolean;
+  watch_updated_at: string | null;
 }
 
 export interface VideoListResponse {

@@ -1,0 +1,116 @@
+package com.points.velurebackend.watchhistory.internal.domain
+
+import com.points.velurebackend.core.api.watchhistory.WatchHistoryRegistry
+import com.points.velurebackend.core.api.watchhistory.WatchProgress
+import com.points.velurebackend.video.VideoCatalog
+import com.points.velurebackend.video.VideoCatalogItem
+import com.points.velurebackend.watchhistory.internal.data.WatchHistoryId
+import com.points.velurebackend.watchhistory.internal.data.WatchHistoryRepository
+import org.springframework.data.domain.PageRequest
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.util.Locale
+import java.util.UUID
+
+@Service
+internal class WatchHistoryService(
+    private val repository: WatchHistoryRepository,
+    private val videos: VideoCatalog
+) : WatchHistoryRegistry {
+
+    @Transactional
+    fun update(userId: UUID, videoId: UUID, requestedPositionSeconds: Long): WatchProgress {
+        if (requestedPositionSeconds < 0) {
+            throw WatchHistoryException(
+                WatchHistoryErrorCode.INVALID_REQUEST,
+                "Watch position must be non-negative"
+            )
+        }
+
+        if (requestedPositionSeconds == 0L) {
+            repository.findById(WatchHistoryId(userId, videoId)).orElse(null)?.let {
+                return it.toProgress()
+            }
+        }
+
+        val video = videos.findByIds(listOf(videoId)).singleOrNull()
+            ?: throw WatchHistoryException(WatchHistoryErrorCode.VIDEO_NOT_FOUND, "Video was not found")
+        val duration = video.durationSeconds?.takeIf { it > 0 }
+        val position = duration?.let { requestedPositionSeconds.coerceAtMost(it) }
+            ?: requestedPositionSeconds
+        val completed = duration?.let { position >= completionThreshold(it) } ?: false
+
+        repository.upsert(userId, videoId, position, completed)
+        return requireNotNull(repository.findById(WatchHistoryId(userId, videoId)).orElse(null)).toProgress()
+    }
+
+    @Transactional
+    fun remove(userId: UUID, videoId: UUID) {
+        repository.remove(userId, videoId)
+    }
+
+    @Transactional(readOnly = true)
+    fun getVideos(
+        userId: UUID,
+        page: Int,
+        size: Int,
+        query: String?,
+        genre: String?
+    ): List<WatchHistoryItem> {
+        validatePage(page, size)
+        val normalizedQuery = normalize(query)
+        val normalizedGenre = normalize(genre)
+        if (normalizedQuery != null && normalizedQuery.length > MAX_QUERY_LENGTH) invalid("Search query is too long")
+        if (normalizedGenre != null && normalizedGenre.length > MAX_GENRE_LENGTH) invalid("Genre is too long")
+
+        val pageable = PageRequest.of(page, size)
+        val videoIds = when {
+            normalizedQuery != null && normalizedGenre != null ->
+                repository.searchVideoIdsByGenre(userId, normalizedQuery, normalizedGenre, pageable)
+            normalizedQuery != null -> repository.searchVideoIds(userId, normalizedQuery, pageable)
+            normalizedGenre != null -> repository.findVideoIdsByGenre(userId, normalizedGenre, pageable)
+            else -> repository.findVideoIds(userId, pageable)
+        }
+        val progress = findProgress(userId, videoIds)
+        return videos.findByIds(videoIds).mapNotNull { video ->
+            progress[video.id]?.let { WatchHistoryItem(video, it) }
+        }
+    }
+
+    @Transactional(readOnly = true)
+    override fun findProgress(userId: UUID, videoIds: Collection<UUID>): Map<UUID, WatchProgress> =
+        if (videoIds.isEmpty()) emptyMap()
+        else repository.findProgress(userId, videoIds).associate { it.id.videoId to it.toProgress() }
+
+    private fun com.points.velurebackend.watchhistory.internal.data.WatchHistoryEntity.toProgress() =
+        WatchProgress(positionSeconds, completed, updatedAt)
+
+    private fun completionThreshold(durationSeconds: Long): Long =
+        (durationSeconds * COMPLETION_PERCENT + 99) / 100
+
+    private fun validatePage(page: Int, size: Int) {
+        if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
+            invalid("Page must be non-negative and size must be between 1 and $MAX_PAGE_SIZE")
+        }
+    }
+
+    private fun invalid(message: String): Nothing =
+        throw WatchHistoryException(WatchHistoryErrorCode.INVALID_REQUEST, message)
+
+    private fun normalize(value: String?): String? = value
+        ?.trim()
+        ?.lowercase(Locale.ROOT)
+        ?.takeIf(String::isNotEmpty)
+
+    private companion object {
+        const val COMPLETION_PERCENT = 98L
+        const val MAX_PAGE_SIZE = 100
+        const val MAX_QUERY_LENGTH = 255
+        const val MAX_GENRE_LENGTH = 100
+    }
+}
+
+internal data class WatchHistoryItem(
+    val video: VideoCatalogItem,
+    val progress: WatchProgress
+)
