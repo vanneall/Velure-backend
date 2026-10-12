@@ -39,6 +39,7 @@ internal class VideoExceptionHandler {
         VideoErrorCode.INVALID_PARTS -> HttpStatus.BAD_REQUEST
         VideoErrorCode.NOT_FOUND -> HttpStatus.NOT_FOUND
         VideoErrorCode.INVALID_STATE -> HttpStatus.CONFLICT
+        VideoErrorCode.PROCESSING_FAILED -> HttpStatus.UNPROCESSABLE_ENTITY
         VideoErrorCode.STORAGE_UNAVAILABLE -> HttpStatus.BAD_GATEWAY
     }
 

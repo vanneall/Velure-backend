@@ -6,6 +6,8 @@ import com.points.velurebackend.video.internal.api.generated.model.CreateVideoUp
 import com.points.velurebackend.video.internal.api.generated.model.CreateVideoUploadResponse
 import com.points.velurebackend.video.internal.api.generated.model.PlaybackUrlResponse
 import com.points.velurebackend.video.internal.api.generated.model.UploadPartUrlResponse
+import com.points.velurebackend.video.internal.api.generated.model.VideoListItemResponse
+import com.points.velurebackend.video.internal.api.generated.model.VideoListResponse
 import com.points.velurebackend.video.internal.api.generated.model.VideoResponse
 import com.points.velurebackend.video.internal.api.generated.model.VideoStatus
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
@@ -22,6 +24,13 @@ import java.util.UUID
 internal class VideoController(
     private val videoService: VideoService
 ) : VideoApi {
+
+    override fun getApiV1Videos(page: Int, size: Int): ResponseEntity<VideoListResponse> =
+        ResponseEntity.ok(
+            VideoListResponse(
+                items = videoService.getVideos(page, size).map { it.toListItemResponse() }
+            )
+        )
 
     override fun postApiV1VideosUploads(
         createVideoUploadRequest: CreateVideoUploadRequest
@@ -92,6 +101,13 @@ internal class VideoController(
         status = status.toApiStatus(),
         createdAt = createdAt.atOffset(ZoneOffset.UTC),
         updatedAt = updatedAt.atOffset(ZoneOffset.UTC)
+    )
+
+    private fun Video.toListItemResponse() = VideoListItemResponse(
+        id = id,
+        name = originalName,
+        durationSeconds = durationSeconds,
+        sizeBytes = sizeBytes
     )
 
     private fun com.points.velurebackend.video.internal.domain.models.VideoStatus.toApiStatus() =

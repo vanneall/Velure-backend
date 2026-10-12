@@ -10,6 +10,7 @@ internal data class Video(
     val originalName: String,
     val contentType: String,
     val sizeBytes: Long,
+    val durationSeconds: Long?,
     val status: VideoStatus,
     val createdAt: Instant,
     val updatedAt: Instant

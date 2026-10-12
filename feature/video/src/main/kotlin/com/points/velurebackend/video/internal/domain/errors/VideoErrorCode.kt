@@ -5,5 +5,6 @@ internal enum class VideoErrorCode {
     NOT_FOUND,
     INVALID_STATE,
     INVALID_PARTS,
+    PROCESSING_FAILED,
     STORAGE_UNAVAILABLE
 }

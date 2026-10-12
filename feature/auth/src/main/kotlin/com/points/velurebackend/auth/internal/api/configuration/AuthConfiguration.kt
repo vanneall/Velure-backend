@@ -8,6 +8,7 @@ import com.points.velurebackend.auth.internal.api.filters.JwtFilter
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpMethod
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
@@ -26,7 +27,9 @@ internal class AuthConfiguration {
         http.csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
-                it.requestMatchers("/v1/api/auth/**").permitAll().anyRequest().authenticated()
+                it.requestMatchers("/v1/api/auth/**").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/videos").permitAll()
+                    .anyRequest().authenticated()
             }
             .addFilterBefore(
                 JwtFilter(jwt, users),

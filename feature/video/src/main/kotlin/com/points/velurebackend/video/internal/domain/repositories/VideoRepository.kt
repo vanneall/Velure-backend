@@ -8,4 +8,6 @@ internal interface VideoRepository {
     fun save(video: Video): Video
 
     fun findById(id: UUID): Video?
+
+    fun findPage(page: Int, size: Int): List<Video>
 }

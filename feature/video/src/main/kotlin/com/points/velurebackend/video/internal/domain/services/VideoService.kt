@@ -7,6 +7,7 @@ import com.points.velurebackend.video.internal.domain.models.PresignedUrl
 import com.points.velurebackend.video.internal.domain.models.Video
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.models.VideoUpload
+import com.points.velurebackend.video.internal.domain.probe.VideoMetadataProbe
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
 import org.springframework.stereotype.Service
@@ -18,7 +19,8 @@ import kotlin.math.max
 @Service
 internal class VideoService(
     private val repository: VideoRepository,
-    private val storage: VideoStorage
+    private val storage: VideoStorage,
+    private val metadataProbe: VideoMetadataProbe
 ) {
 
     @Transactional
@@ -34,6 +36,7 @@ internal class VideoService(
             originalName = originalName.trim(),
             contentType = contentType,
             sizeBytes = sizeBytes,
+            durationSeconds = null,
             status = VideoStatus.FAILED,
             createdAt = now,
             updatedAt = now
@@ -81,7 +84,6 @@ internal class VideoService(
         )
     }
 
-    @Transactional
     fun completeUpload(videoId: UUID, parts: List<CompletedUploadPart>): Video {
         val video = uploadingVideo(videoId)
         validateCompletedParts(video, parts)
@@ -92,12 +94,31 @@ internal class VideoService(
             parts = parts
         )
 
+        val completedVideo = video.copy(
+            s3UploadId = null,
+            sizeBytes = actualSize,
+            updatedAt = Instant.now()
+        )
+
+        val durationSeconds = try {
+            val source = storage.createPlaybackUrl(video.objectKey).url
+            metadataProbe.getDurationSeconds(source)
+        } catch (exception: VideoException) {
+            repository.save(completedVideo.copy(status = VideoStatus.FAILED))
+            throw exception
+        } catch (exception: RuntimeException) {
+            repository.save(completedVideo.copy(status = VideoStatus.FAILED))
+            throw VideoException(
+                VideoErrorCode.PROCESSING_FAILED,
+                "Video metadata probing failed",
+                exception
+            )
+        }
+
         return repository.save(
-            video.copy(
-                s3UploadId = null,
-                sizeBytes = actualSize,
-                status = VideoStatus.READY,
-                updatedAt = Instant.now()
+            completedVideo.copy(
+                durationSeconds = durationSeconds,
+                status = VideoStatus.READY
             )
         )
     }
@@ -119,6 +140,18 @@ internal class VideoService(
     @Transactional(readOnly = true)
     fun getVideo(videoId: UUID): Video = repository.findById(videoId)
         ?: throw VideoException(VideoErrorCode.NOT_FOUND, "Video was not found")
+
+    @Transactional(readOnly = true)
+    fun getVideos(page: Int, size: Int): List<Video> {
+        if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
+            throw VideoException(
+                VideoErrorCode.INVALID_REQUEST,
+                "Page must be non-negative and size must be between 1 and $MAX_PAGE_SIZE"
+            )
+        }
+
+        return repository.findPage(page, size)
+    }
 
     @Transactional(readOnly = true)
     fun createPlaybackUrl(videoId: UUID): PresignedUrl {
@@ -191,6 +224,7 @@ internal class VideoService(
         const val SUPPORTED_CONTENT_TYPE = "video/mp4"
         const val MAX_FILE_NAME_LENGTH = 255
         const val MAX_MULTIPART_PARTS = 10_000L
+        const val MAX_PAGE_SIZE = 100
         const val MEBIBYTE_BYTES = 1_048_576L
         const val DEFAULT_PART_SIZE_BYTES = 10L * MEBIBYTE_BYTES
         const val MAX_OBJECT_SIZE_BYTES = 5L * 1024 * 1024 * 1024 * 1024

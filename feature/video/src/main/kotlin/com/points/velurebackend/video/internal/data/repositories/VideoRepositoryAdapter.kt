@@ -3,6 +3,7 @@ package com.points.velurebackend.video.internal.data.repositories
 import com.points.velurebackend.video.internal.data.entities.VideoEntity
 import com.points.velurebackend.video.internal.domain.models.Video
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
+import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
@@ -15,6 +16,11 @@ internal class VideoRepositoryAdapter(
 
     override fun findById(id: UUID): Video? = repository.findById(id).orElse(null)?.toDomain()
 
+    override fun findPage(page: Int, size: Int): List<Video> = repository
+        .findAllByOrderByCreatedAtDesc(PageRequest.of(page, size))
+        .content
+        .map { it.toDomain() }
+
     private fun Video.toEntity() = VideoEntity(
         id = id,
         objectKey = objectKey,
@@ -22,6 +28,7 @@ internal class VideoRepositoryAdapter(
         originalName = originalName,
         contentType = contentType,
         sizeBytes = sizeBytes,
+        durationSeconds = durationSeconds,
         status = status,
         createdAt = createdAt,
         updatedAt = updatedAt
@@ -34,6 +41,7 @@ internal class VideoRepositoryAdapter(
         originalName = originalName,
         contentType = contentType,
         sizeBytes = sizeBytes,
+        durationSeconds = durationSeconds,
         status = status,
         createdAt = createdAt,
         updatedAt = updatedAt

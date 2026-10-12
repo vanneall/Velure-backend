@@ -32,6 +32,9 @@ internal class VideoEntity(
     @Column(name = "size_bytes", nullable = false)
     var sizeBytes: Long,
 
+    @Column(name = "duration_seconds")
+    var durationSeconds: Long?,
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     var status: VideoStatus,

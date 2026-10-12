@@ -36,3 +36,5 @@ video:
     secret-key: ${VIDEO_STORAGE_SECRET_KEY:minioadmin}
     upload-url-ttl: ${VIDEO_UPLOAD_URL_TTL:15m}
     playback-url-ttl: ${VIDEO_PLAYBACK_URL_TTL:15m}
+  probe:
+    timeout: ${VIDEO_PROBE_TIMEOUT:30s}

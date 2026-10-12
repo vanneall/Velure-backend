@@ -9,6 +9,37 @@ tags:
   - name: Video
     description: Загрузка, метаданные и просмотр видео.
 paths:
+  /api/v1/videos:
+    get:
+      operationId: getApiV1Videos
+      summary: Получить страницу видео
+      description: Возвращает публичный список видео, отсортированный от новых к старым.
+      tags: [Video]
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Номер страницы, начиная с нуля.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          required: false
+          description: Количество видео на странице.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Страница видео.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VideoListResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /api/v1/videos/uploads:
     post:
       operationId: postApiV1VideosUploads
@@ -96,6 +127,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
         '409': { $ref: '#/components/responses/InvalidVideoState' }
+        '422': { $ref: '#/components/responses/ProcessingFailed' }
         '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/{videoId}/uploads:
     delete:
@@ -286,6 +318,35 @@ components:
           type: string
           format: date-time
           description: Момент последнего изменения записи.
+    VideoListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/VideoListItemResponse' }
+    VideoListItemResponse:
+      type: object
+      required: [id, name, size_bytes]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Идентификатор видео.
+        name:
+          type: string
+          description: Исходное имя загруженного видео.
+        duration_seconds:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+          description: Продолжительность видео в секундах; null, пока метаданные не определены.
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Размер видео в байтах.
     PlaybackUrlResponse:
       type: object
       required: [playback_url, expires_at]
@@ -359,6 +420,11 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
     InvalidVideoState:
       description: Операция недоступна в текущем статусе видео.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ProcessingFailed:
+      description: Не удалось определить метаданные загруженного видео.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }

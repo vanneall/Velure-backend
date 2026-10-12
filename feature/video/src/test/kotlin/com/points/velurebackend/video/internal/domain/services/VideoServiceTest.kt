@@ -6,6 +6,7 @@ import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.PresignedUrl
 import com.points.velurebackend.video.internal.domain.models.Video
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
+import com.points.velurebackend.video.internal.domain.probe.VideoMetadataProbe
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
 import org.junit.jupiter.api.Test
@@ -27,7 +28,8 @@ class VideoServiceTest {
 
     private val repository: VideoRepository = mock()
     private val storage: VideoStorage = mock()
-    private val service = VideoService(repository, storage)
+    private val metadataProbe: VideoMetadataProbe = mock()
+    private val service = VideoService(repository, storage, metadataProbe)
 
     @Test
     fun `create upload starts multipart upload and saves metadata`() {
@@ -68,13 +70,42 @@ class VideoServiceTest {
         )
         whenever(repository.findById(VIDEO_ID)).thenReturn(video)
         whenever(storage.completeUpload(video.objectKey, UPLOAD_ID, parts)).thenReturn(ACTUAL_VIDEO_SIZE)
+        whenever(storage.createPlaybackUrl(video.objectKey)).thenReturn(playbackUrl())
+        whenever(metadataProbe.getDurationSeconds(PLAYBACK_URI)).thenReturn(VIDEO_DURATION_SECONDS)
         whenever(repository.save(any())).thenAnswer { invocation -> invocation.getArgument(0) }
 
         val result = service.completeUpload(VIDEO_ID, parts)
 
         assertEquals(VideoStatus.READY, result.status)
         assertEquals(ACTUAL_VIDEO_SIZE, result.sizeBytes)
+        assertEquals(VIDEO_DURATION_SECONDS, result.durationSeconds)
         assertNull(result.s3UploadId)
+    }
+
+    @Test
+    fun `complete upload marks video failed when metadata probing fails`() {
+        val video = uploadingVideo(sizeBytes = VIDEO_SIZE)
+        val parts = listOf(
+            CompletedUploadPart(1, "etag-1"),
+            CompletedUploadPart(2, "etag-2")
+        )
+        whenever(repository.findById(VIDEO_ID)).thenReturn(video)
+        whenever(storage.completeUpload(video.objectKey, UPLOAD_ID, parts)).thenReturn(ACTUAL_VIDEO_SIZE)
+        whenever(storage.createPlaybackUrl(video.objectKey)).thenReturn(playbackUrl())
+        whenever(metadataProbe.getDurationSeconds(PLAYBACK_URI)).thenThrow(
+            VideoException(VideoErrorCode.PROCESSING_FAILED, "Video metadata probing failed")
+        )
+        whenever(repository.save(any())).thenAnswer { invocation -> invocation.getArgument(0) }
+
+        val exception = assertThrows<VideoException> {
+            service.completeUpload(VIDEO_ID, parts)
+        }
+
+        assertEquals(VideoErrorCode.PROCESSING_FAILED, exception.errorCode)
+        val savedVideo = argumentCaptor<Video>()
+        verify(repository).save(savedVideo.capture())
+        assertEquals(VideoStatus.FAILED, savedVideo.firstValue.status)
+        assertNull(savedVideo.firstValue.s3UploadId)
     }
 
     @Test
@@ -135,6 +166,24 @@ class VideoServiceTest {
         assertNull(savedVideo.firstValue.s3UploadId)
     }
 
+    @Test
+    fun `get videos returns requested page`() {
+        val expected = listOf(uploadingVideo())
+        whenever(repository.findPage(1, 10)).thenReturn(expected)
+
+        assertEquals(expected, service.getVideos(1, 10))
+    }
+
+    @Test
+    fun `get videos rejects size above maximum`() {
+        val exception = assertThrows<VideoException> {
+            service.getVideos(page = 0, size = 101)
+        }
+
+        assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
+        verify(repository, never()).findPage(any(), any())
+    }
+
     private fun uploadingVideo(sizeBytes: Long = DEFAULT_PART_SIZE) = Video(
         id = VIDEO_ID,
         objectKey = "originals/$VIDEO_ID/source.mp4",
@@ -142,9 +191,15 @@ class VideoServiceTest {
         originalName = "movie.mp4",
         contentType = "video/mp4",
         sizeBytes = sizeBytes,
+        durationSeconds = null,
         status = VideoStatus.UPLOADING,
         createdAt = Instant.parse("2026-10-12T10:00:00Z"),
         updatedAt = Instant.parse("2026-10-12T10:00:00Z")
+    )
+
+    private fun playbackUrl() = PresignedUrl(
+        url = PLAYBACK_URI,
+        expiresAt = Instant.now().plusSeconds(900)
     )
 
     private companion object {
@@ -153,5 +208,7 @@ class VideoServiceTest {
         const val DEFAULT_PART_SIZE = 10L * 1024 * 1024
         const val VIDEO_SIZE = 15L * 1024 * 1024
         const val ACTUAL_VIDEO_SIZE = VIDEO_SIZE - 1024
+        const val VIDEO_DURATION_SECONDS = 542L
+        val PLAYBACK_URI: URI = URI("http://localhost:9000/videos/video.mp4")
     }
 }

@@ -10,6 +10,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-jpa:4.1.1")
     implementation("org.springframework.boot:spring-boot-starter-validation:4.1.1")
     implementation("org.springframework.boot:spring-boot-starter-webmvc:4.1.1")
+    implementation("org.mp4parser:isoparser:1.9.56")
     implementation("software.amazon.awssdk:s3:2.55.14")
     testImplementation("org.mockito.kotlin:mockito-kotlin:5.4.0")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
