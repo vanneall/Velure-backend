@@ -16,8 +16,9 @@ internal class VideoRepositoryAdapter(
 
     override fun findById(id: UUID): Video? = repository.findById(id).orElse(null)?.toDomain()
 
-    override fun findPage(page: Int, size: Int): List<Video> = repository
-        .findAllByOrderByCreatedAtDesc(PageRequest.of(page, size))
+    override fun findPage(page: Int, size: Int, query: String?): List<Video> = (query
+        ?.let { repository.searchByOriginalName(it, PageRequest.of(page, size)) }
+        ?: repository.findAllByOrderByCreatedAtDesc(PageRequest.of(page, size)))
         .content
         .map { it.toDomain() }
 

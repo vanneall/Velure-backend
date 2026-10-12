@@ -12,6 +12,7 @@ import com.points.velurebackend.video.internal.domain.storage.VideoStorage
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -169,9 +170,17 @@ class VideoServiceTest {
     @Test
     fun `get videos returns requested page`() {
         val expected = listOf(uploadingVideo())
-        whenever(repository.findPage(1, 10)).thenReturn(expected)
+        whenever(repository.findPage(1, 10, null)).thenReturn(expected)
 
         assertEquals(expected, service.getVideos(1, 10))
+    }
+
+    @Test
+    fun `get videos normalizes search query`() {
+        val expected = listOf(uploadingVideo())
+        whenever(repository.findPage(0, 10, "my movie")).thenReturn(expected)
+
+        assertEquals(expected, service.getVideos(0, 10, "  MY MOVIE  "))
     }
 
     @Test
@@ -181,7 +190,7 @@ class VideoServiceTest {
         }
 
         assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
-        verify(repository, never()).findPage(any(), any())
+        verify(repository, never()).findPage(any(), any(), anyOrNull())
     }
 
     private fun uploadingVideo(sizeBytes: Long = DEFAULT_PART_SIZE) = Video(

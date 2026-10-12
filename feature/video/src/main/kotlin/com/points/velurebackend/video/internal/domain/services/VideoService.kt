@@ -13,6 +13,7 @@ import com.points.velurebackend.video.internal.domain.storage.VideoStorage
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.max
 
@@ -142,7 +143,7 @@ internal class VideoService(
         ?: throw VideoException(VideoErrorCode.NOT_FOUND, "Video was not found")
 
     @Transactional(readOnly = true)
-    fun getVideos(page: Int, size: Int): List<Video> {
+    fun getVideos(page: Int, size: Int, query: String? = null): List<Video> {
         if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
             throw VideoException(
                 VideoErrorCode.INVALID_REQUEST,
@@ -150,7 +151,16 @@ internal class VideoService(
             )
         }
 
-        return repository.findPage(page, size)
+        val normalizedQuery = query
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+            ?.takeIf { it.isNotEmpty() }
+
+        if (normalizedQuery != null && normalizedQuery.length > MAX_FILE_NAME_LENGTH) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Search query is too long")
+        }
+
+        return repository.findPage(page, size, normalizedQuery)
     }
 
     @Transactional(readOnly = true)

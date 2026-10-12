@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getVideos } from "../lib/api";
 import type { VideoListItem } from "../lib/types";
 
@@ -13,9 +13,18 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
   const [items, setItems] = useState<VideoListItem[]>([]);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const pageCache = useRef(new Map<number, VideoListItem[]>());
+  const pageCache = useRef(new Map<string, VideoListItem[]>());
+
+  useEffect(() => {
+    const timeout = window.setTimeout(
+      () => setDebouncedQuery(query.trim().toLowerCase()),
+      300,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [query]);
 
   useEffect(() => {
     let active = true;
@@ -23,11 +32,12 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
     setError("");
 
     async function loadPage(pageNumber: number): Promise<VideoListItem[]> {
-      const cachedPage = pageCache.current.get(pageNumber);
+      const cacheKey = `${debouncedQuery}:${pageNumber}`;
+      const cachedPage = pageCache.current.get(cacheKey);
       if (cachedPage) return cachedPage;
 
-      const response = await getVideos(pageNumber, PAGE_SIZE);
-      pageCache.current.set(pageNumber, response.items);
+      const response = await getVideos(pageNumber, PAGE_SIZE, debouncedQuery);
+      pageCache.current.set(cacheKey, response.items);
       return response.items;
     }
 
@@ -55,16 +65,7 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
     return () => {
       active = false;
     };
-  }, [page]);
-
-  const visibleItems = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    if (!normalizedQuery) return items;
-    return items.filter((item) =>
-      item.name.toLowerCase().includes(normalizedQuery) ||
-      item.id.toLowerCase().includes(normalizedQuery),
-    );
-  }, [items, query]);
+  }, [page, debouncedQuery]);
 
   return (
     <main className="page-shell catalog-page">
@@ -74,13 +75,16 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
           <h1>Видео</h1>
         </div>
         <div className="catalog-tools">
-          <label htmlFor="video-search">Поиск на странице</label>
+          <label htmlFor="video-search">Поиск по названию</label>
           <input
             id="video-search"
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Название или ID"
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(0);
+            }}
+            placeholder="Название видео"
           />
         </div>
       </section>
@@ -89,10 +93,10 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
 
       <section className="catalog-summary">
         <span>Страница {page + 1}</span>
-        <strong>{loading ? "Загружаем…" : `${visibleItems.length} видео`}</strong>
+        <strong>{loading ? "Ищем…" : `${items.length} видео`}</strong>
       </section>
 
-      {!loading && visibleItems.length === 0 ? (
+      {!loading && items.length === 0 ? (
         <section className="catalog-empty">
           <span aria-hidden="true">□</span>
           <h2>{query ? "Ничего не найдено" : "Видеотека пока пуста"}</h2>
@@ -102,7 +106,7 @@ export function VideoListPage({ onWatchVideo }: VideoListPageProps) {
         <section className="video-grid" aria-busy={loading}>
           {loading
             ? Array.from({ length: 6 }, (_, index) => <div className="video-card skeleton" key={index} />)
-            : visibleItems.map((video, index) => (
+            : items.map((video, index) => (
               <article className="video-card" key={video.id}>
                 <button className="video-card-preview" type="button" onClick={() => onWatchVideo(video.id)}>
                   <span className="video-card-index">{String(page * PAGE_SIZE + index + 1).padStart(2, "0")}</span>

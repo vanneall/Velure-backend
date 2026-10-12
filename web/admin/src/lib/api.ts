@@ -161,9 +161,15 @@ export async function uploadVideo(
   return { video };
 }
 
-export function getVideos(page: number, size: number): Promise<VideoListResponse> {
+export function getVideos(page: number, size: number, query = ""): Promise<VideoListResponse> {
+  const parameters = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  });
+  if (query) parameters.set("query", query.toLowerCase());
+
   return apiRequest<VideoListResponse>(
-    `/api/v1/videos?page=${page}&size=${size}`,
+    `/api/v1/videos?${parameters.toString()}`,
     {},
     false,
   );

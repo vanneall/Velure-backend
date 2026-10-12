@@ -33,6 +33,13 @@ paths:
             minimum: 1
             maximum: 100
             default: 20
+        - name: query
+          in: query
+          required: false
+          description: Поиск по названию без учёта регистра и с поддержкой опечаток.
+          schema:
+            type: string
+            maxLength: 255
       responses:
         '200':
           description: Страница видео.

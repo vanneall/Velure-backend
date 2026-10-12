@@ -25,10 +25,10 @@ internal class VideoController(
     private val videoService: VideoService
 ) : VideoApi {
 
-    override fun getApiV1Videos(page: Int, size: Int): ResponseEntity<VideoListResponse> =
+    override fun getApiV1Videos(page: Int, size: Int, query: String?): ResponseEntity<VideoListResponse> =
         ResponseEntity.ok(
             VideoListResponse(
-                items = videoService.getVideos(page, size).map { it.toListItemResponse() }
+                items = videoService.getVideos(page, size, query).map { it.toListItemResponse() }
             )
         )
 
