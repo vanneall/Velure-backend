@@ -1,6 +1,6 @@
 import type { UserProfile } from "../lib/types";
 
-export type AppPage = "videos" | "watch-later" | "watch-history" | "upload" | "genres" | "watch" | "profile";
+export type AppPage = "videos" | "watch-later" | "watch-history" | "upload" | "genres" | "actors" | "watch" | "profile";
 
 interface HeaderProps {
   activePage: AppPage;
@@ -32,6 +32,7 @@ export function Header({ activePage, profile, onNavigate }: HeaderProps) {
         <NavLink page="watch-history" label="История" activePage={activePage} onNavigate={onNavigate} />
         <NavLink page="upload" label="Загрузка" activePage={activePage} onNavigate={onNavigate} />
         <NavLink page="genres" label="Жанры" activePage={activePage} onNavigate={onNavigate} />
+        <NavLink page="actors" label="Актёры" activePage={activePage} onNavigate={onNavigate} />
         <NavLink page="watch" label="Просмотр" activePage={activePage} onNavigate={onNavigate} />
       </nav>
 

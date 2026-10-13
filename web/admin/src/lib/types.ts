@@ -9,6 +9,7 @@ export interface VideoMetadata {
   age_rating: number;
   genres: string[];
   tags: string[];
+  actors?: VideoActor[];
   content_type: string;
   size_bytes: number;
   duration_seconds: number | null;
@@ -33,6 +34,7 @@ export interface VideoListItem {
   age_rating: number;
   genres: string[];
   tags: string[];
+  actors?: VideoActor[];
   duration_seconds: number | null;
   preview_url: string | null;
   size_bytes: number;
@@ -45,6 +47,44 @@ export interface VideoListItem {
   user_rating?: number | null;
   user_review_comment?: string | null;
   created_at?: string;
+}
+
+export interface VideoActor {
+  id: string;
+  full_name: string;
+  avatar_url: string | null;
+}
+
+export interface ActorFilm {
+  id: string;
+  title: string;
+  release_year: number;
+  preview_url: string | null;
+}
+
+export interface ActorListItem {
+  id: string;
+  full_name: string;
+  birth_year: number;
+  country: string;
+  biography: string;
+  avatar_url: string | null;
+  films_count: number;
+}
+
+export interface Actor extends Omit<ActorListItem, "films_count"> {
+  films: ActorFilm[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ActorInput {
+  fullName: string;
+  birthYear: number;
+  country: string;
+  biography: string;
+  avatarUrl: string;
+  videoIds: string[];
 }
 
 export interface VideoListResponse {

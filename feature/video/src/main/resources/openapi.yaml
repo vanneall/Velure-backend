@@ -487,7 +487,7 @@ components:
           example: '"b54357faf0632cce46e942fa68356b38"'
     VideoResponse:
       type: object
-      required: [id, original_name, title, description, release_year, age_rating, genres, tags, content_type, size_bytes, status, watch_later, watch_completed, ratings_count, created_at, updated_at]
+      required: [id, original_name, title, description, release_year, age_rating, genres, tags, actors, content_type, size_bytes, status, watch_later, watch_completed, ratings_count, created_at, updated_at]
       properties:
         id:
           type: string
@@ -506,6 +506,9 @@ components:
         tags:
           type: array
           items: { type: string }
+        actors:
+          type: array
+          items: { $ref: '#/components/schemas/VideoActorResponse' }
         content_type:
           type: string
           description: MIME-тип исходного видео.
@@ -577,7 +580,7 @@ components:
           items: { $ref: '#/components/schemas/VideoListItemResponse' }
     VideoListItemResponse:
       type: object
-      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes, watch_later, watch_completed, ratings_count, created_at]
+      required: [id, name, description, release_year, age_rating, genres, tags, actors, size_bytes, watch_later, watch_completed, ratings_count, created_at]
       properties:
         id:
           type: string
@@ -595,6 +598,9 @@ components:
         tags:
           type: array
           items: { type: string }
+        actors:
+          type: array
+          items: { $ref: '#/components/schemas/VideoActorResponse' }
         duration_seconds:
           type: integer
           format: int64
@@ -648,6 +654,13 @@ components:
           type: string
           format: date-time
           description: Момент добавления видео.
+    VideoActorResponse:
+      type: object
+      required: [id, full_name]
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+        avatar_url: { type: string, format: uri, nullable: true }
     UpdateVideoMetadataRequest:
       type: object
       required: [title, description, release_year, age_rating, genres, tags]

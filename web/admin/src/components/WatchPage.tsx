@@ -824,6 +824,20 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
           <strong>{video ? formatDate(video.created_at) : "—"}</strong>
         </div>
       </section>
+
+      {video && (video.actors?.length ?? 0) > 0 && (
+        <section className="watch-cast">
+          <div><span className="panel-label">В ролях</span><h2>Актёрский состав</h2></div>
+          <div className="watch-cast-list">
+            {(video.actors ?? []).map((actor) => (
+              <a href="#/actors" key={actor.id}>
+                <span>{actor.avatar_url ? <img src={actor.avatar_url} alt="" /> : actor.full_name[0]}</span>
+                <strong>{actor.full_name}</strong>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

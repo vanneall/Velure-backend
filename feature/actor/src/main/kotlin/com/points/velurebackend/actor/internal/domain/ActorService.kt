@@ -1,0 +1,132 @@
+package com.points.velurebackend.actor.internal.domain
+
+import com.points.velurebackend.actor.internal.data.ActorEntity
+import com.points.velurebackend.actor.internal.data.ActorRepository
+import com.points.velurebackend.actor.internal.data.ActorVideoEntity
+import com.points.velurebackend.actor.internal.data.ActorVideoId
+import com.points.velurebackend.actor.internal.data.ActorVideoRepository
+import com.points.velurebackend.core.api.actor.ActorRegistry
+import com.points.velurebackend.core.api.actor.ActorSummary
+import com.points.velurebackend.video.VideoCatalog
+import com.points.velurebackend.video.VideoCatalogItem
+import org.springframework.data.domain.PageRequest
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.net.URI
+import java.time.Instant
+import java.time.Year
+import java.util.UUID
+
+@Service
+internal class ActorService(
+    private val actors: ActorRepository,
+    private val actorVideos: ActorVideoRepository,
+    private val videos: VideoCatalog
+) : ActorRegistry {
+
+    @Transactional
+    fun create(input: ActorInput): ActorDetails {
+        val normalized = validate(input)
+        val now = Instant.now()
+        val actor = actors.save(ActorEntity(
+            id = UUID.randomUUID(), fullName = normalized.fullName, birthYear = normalized.birthYear,
+            country = normalized.country, biography = normalized.biography, avatarUrl = normalized.avatarUrl,
+            createdAt = now, updatedAt = now
+        ))
+        syncVideos(actor.id, normalized.videoIds)
+        return details(actor)
+    }
+
+    @Transactional
+    fun update(id: UUID, input: ActorInput): ActorDetails {
+        val actor = requireActor(id)
+        val normalized = validate(input)
+        actor.fullName = normalized.fullName
+        actor.birthYear = normalized.birthYear
+        actor.country = normalized.country
+        actor.biography = normalized.biography
+        actor.avatarUrl = normalized.avatarUrl
+        actor.updatedAt = Instant.now()
+        actors.save(actor)
+        syncVideos(id, normalized.videoIds)
+        return details(actor)
+    }
+
+    @Transactional(readOnly = true)
+    fun get(id: UUID): ActorDetails = details(requireActor(id))
+
+    @Transactional(readOnly = true)
+    fun list(page: Int, size: Int, query: String?): List<ActorListItem> {
+        validatePage(page, size)
+        val normalizedQuery = query?.trim()?.takeIf(String::isNotEmpty)
+        if (normalizedQuery != null && normalizedQuery.length > 255) invalid("Search query is too long")
+        val pageable = PageRequest.of(page, size)
+        val result = if (normalizedQuery == null) actors.findAllByOrderByFullNameAsc(pageable)
+        else actors.findByFullNameContainingIgnoreCaseOrderByFullNameAsc(normalizedQuery, pageable)
+        return result.content.map { ActorListItem(it, actorVideos.countByIdActorId(it.id)) }
+    }
+
+    @Transactional
+    fun delete(id: UUID) {
+        actors.delete(requireActor(id))
+    }
+
+    @Transactional(readOnly = true)
+    override fun findByVideoIds(videoIds: Collection<UUID>): Map<UUID, List<ActorSummary>> {
+        if (videoIds.isEmpty()) return emptyMap()
+        val links = actorVideos.findAllByIdVideoIdIn(videoIds)
+        val byId = actors.findAllById(links.map { it.id.actorId }.distinct()).associateBy { it.id }
+        return links.groupBy { it.id.videoId }.mapValues { (_, videoLinks) ->
+            videoLinks.mapNotNull { byId[it.id.actorId] }
+                .sortedBy { it.fullName }
+                .map { ActorSummary(it.id, it.fullName, it.avatarUrl) }
+        }
+    }
+
+    private fun details(actor: ActorEntity): ActorDetails {
+        val ids = actorVideos.findAllByIdActorId(actor.id).map { it.id.videoId }
+        return ActorDetails(actor, videos.findByIds(ids))
+    }
+
+    private fun syncVideos(actorId: UUID, videoIds: List<UUID>) {
+        val uniqueIds = videoIds.distinct()
+        val existingIds = videos.findByIds(uniqueIds).map { it.id }.toSet()
+        if (existingIds.size != uniqueIds.size) {
+            throw ActorException(ActorErrorCode.VIDEO_NOT_FOUND, "One or more videos were not found")
+        }
+        actorVideos.deleteAllByIdActorId(actorId)
+        actorVideos.saveAll(uniqueIds.map { ActorVideoEntity(ActorVideoId(actorId, it)) })
+    }
+
+    private fun validate(input: ActorInput): ActorInput {
+        val fullName = input.fullName.trim()
+        val country = input.country.trim()
+        val biography = input.biography.trim()
+        val avatarUrl = input.avatarUrl?.trim()?.takeIf(String::isNotEmpty)
+        if (fullName.isEmpty() || fullName.length > 255) invalid("Full name is invalid")
+        if (country.isEmpty() || country.length > 100) invalid("Country is invalid")
+        if (biography.length > 5000) invalid("Biography is too long")
+        if (input.birthYear !in 1800..Year.now().value) invalid("Birth year is invalid")
+        if (avatarUrl != null) {
+            val uri = runCatching { URI(avatarUrl) }.getOrNull()
+            if (avatarUrl.length > 2048 || uri?.scheme !in setOf("http", "https")) invalid("Avatar URL is invalid")
+        }
+        return input.copy(fullName = fullName, country = country, biography = biography, avatarUrl = avatarUrl)
+    }
+
+    private fun requireActor(id: UUID) = actors.findById(id).orElse(null)
+        ?: throw ActorException(ActorErrorCode.NOT_FOUND, "Actor was not found")
+
+    private fun validatePage(page: Int, size: Int) {
+        if (page < 0 || size !in 1..100) invalid("Page must be non-negative and size must be between 1 and 100")
+    }
+
+    private fun invalid(message: String): Nothing = throw ActorException(ActorErrorCode.INVALID_REQUEST, message)
+}
+
+internal data class ActorInput(
+    val fullName: String, val birthYear: Int, val country: String, val biography: String,
+    val avatarUrl: String?, val videoIds: List<UUID>
+)
+internal data class ActorDetails(val actor: ActorEntity, val films: List<VideoCatalogItem>)
+internal data class ActorListItem(val actor: ActorEntity, val filmsCount: Long)

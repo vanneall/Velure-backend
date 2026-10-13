@@ -5,6 +5,9 @@ import {
 } from "./auth";
 import type {
   AuthSession,
+  Actor,
+  ActorInput,
+  ActorListItem,
   Genre,
   GenreListResponse,
   TokenResponse,
@@ -17,6 +20,8 @@ import type {
   VideoReview,
   VideoReviewListResponse,
 } from "./types";
+
+interface ActorListResponse { items: ActorListItem[] }
 
 interface CreateUploadResponse {
   video_id: string;
@@ -337,6 +342,45 @@ export function deleteGenre(id: string): Promise<void> {
 
 export function getVideo(videoId: string): Promise<VideoMetadata> {
   return apiRequest<VideoMetadata>(`/api/v1/videos/${videoId}`);
+}
+
+export function getActors(page: number, size: number, query = ""): Promise<ActorListResponse> {
+  const parameters = new URLSearchParams({ page: String(page), size: String(size) });
+  if (query.trim()) parameters.set("query", query.trim());
+  return apiRequest<ActorListResponse>(`/api/v1/actors?${parameters.toString()}`);
+}
+
+export function getActor(actorId: string): Promise<Actor> {
+  return apiRequest<Actor>(`/api/v1/actors/${actorId}`);
+}
+
+export function createActor(input: ActorInput): Promise<Actor> {
+  return apiRequest<Actor>("/api/v1/actors", {
+    method: "POST",
+    body: JSON.stringify(actorRequest(input)),
+  });
+}
+
+export function updateActor(actorId: string, input: ActorInput): Promise<Actor> {
+  return apiRequest<Actor>(`/api/v1/actors/${actorId}`, {
+    method: "PUT",
+    body: JSON.stringify(actorRequest(input)),
+  });
+}
+
+export function deleteActor(actorId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/actors/${actorId}`, { method: "DELETE" });
+}
+
+function actorRequest(input: ActorInput) {
+  return {
+    full_name: input.fullName,
+    birth_year: input.birthYear,
+    country: input.country,
+    biography: input.biography,
+    avatar_url: input.avatarUrl.trim() || null,
+    video_ids: input.videoIds,
+  };
 }
 
 export function getVideoReviews(

@@ -1,0 +1,129 @@
+openapi: 3.1.2
+info: { title: Velure Actor API, version: 0.1.0 }
+tags: [{ name: Actor }]
+paths:
+  /api/v1/actors:
+    get:
+      operationId: getApiV1Actors
+      summary: Получить актёров
+      tags: [Actor]
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: query, in: query, required: false, schema: { type: string, maxLength: 255 } }
+      responses:
+        '200':
+          description: Список актёров.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ActorListResponse' } } }
+    post:
+      operationId: postApiV1Actors
+      summary: Создать актёра
+      tags: [Actor]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ActorRequest' } } }
+      responses:
+        '201':
+          description: Актёр создан.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ActorResponse' } } }
+  /api/v1/actors/{actorId}:
+    get:
+      operationId: getApiV1ActorsByActorId
+      summary: Получить актёра и его фильмы
+      tags: [Actor]
+      parameters: [{ $ref: '#/components/parameters/ActorId' }]
+      responses:
+        '200':
+          description: Актёр найден.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ActorResponse' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: putApiV1ActorsByActorId
+      summary: Изменить актёра
+      tags: [Actor]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ActorId' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ActorRequest' } } }
+      responses:
+        '200':
+          description: Актёр изменён.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ActorResponse' } } }
+    delete:
+      operationId: deleteApiV1ActorsByActorId
+      summary: Удалить актёра
+      description: Удаляет актёра и его связи с фильмами, не удаляя сами фильмы.
+      tags: [Actor]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ActorId' }]
+      responses:
+        '204': { description: Актёр удалён. }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    ActorId: { name: actorId, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    ActorRequest:
+      type: object
+      required: [full_name, birth_year, country, biography, video_ids]
+      properties:
+        full_name: { type: string, minLength: 1, maxLength: 255 }
+        birth_year: { type: integer, minimum: 1800, maximum: 2100 }
+        country: { type: string, minLength: 1, maxLength: 100 }
+        biography: { type: string, maxLength: 5000 }
+        # OpenAPI Generator maps a URI-formatted string to java.net.URI. A maxLength here
+        # generates @Size on URI, which Jakarta Validation cannot handle. The 2048-character
+        # limit is enforced by ActorService after converting the URI to a string.
+        avatar_url: { type: string, format: uri, nullable: true }
+        video_ids: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+    ActorListResponse:
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/ActorListItemResponse' } } }
+    ActorListItemResponse:
+      type: object
+      required: [id, full_name, birth_year, country, biography, films_count]
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+        birth_year: { type: integer }
+        country: { type: string }
+        biography: { type: string }
+        avatar_url: { type: string, format: uri, nullable: true }
+        films_count: { type: integer, minimum: 0 }
+    ActorResponse:
+      type: object
+      required: [id, full_name, birth_year, country, biography, films, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+        birth_year: { type: integer }
+        country: { type: string }
+        biography: { type: string }
+        avatar_url: { type: string, format: uri, nullable: true }
+        films: { type: array, items: { $ref: '#/components/schemas/ActorFilmResponse' } }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ActorFilmResponse:
+      type: object
+      required: [id, title, release_year]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        release_year: { type: integer }
+        preview_url: { type: string, format: uri, nullable: true }
+    ErrorResponse:
+      type: object
+      required: [code, description, details, timestamp]
+      properties:
+        code: { type: string }
+        description: { type: string }
+        details: { type: array, items: { type: string } }
+        timestamp: { type: string, format: date-time }
+  responses:
+    NotFound:
+      description: Актёр не найден.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }

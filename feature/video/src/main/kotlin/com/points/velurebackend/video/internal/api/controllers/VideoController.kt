@@ -1,6 +1,8 @@
 package com.points.velurebackend.video.internal.api.controllers
 
 import com.points.velurebackend.auth.CurrentUserProvider
+import com.points.velurebackend.core.api.actor.ActorRegistry
+import com.points.velurebackend.core.api.actor.ActorSummary
 import com.points.velurebackend.core.api.review.ReviewRegistry
 import com.points.velurebackend.core.api.review.UserVideoReview
 import com.points.velurebackend.core.api.review.VideoRatingSummary
@@ -17,6 +19,7 @@ import com.points.velurebackend.video.internal.api.generated.model.UploadPartUrl
 import com.points.velurebackend.video.internal.api.generated.model.UpdateVideoMetadataRequest
 import com.points.velurebackend.video.internal.api.generated.model.VideoListItemResponse
 import com.points.velurebackend.video.internal.api.generated.model.VideoListResponse
+import com.points.velurebackend.video.internal.api.generated.model.VideoActorResponse
 import com.points.velurebackend.video.internal.api.generated.model.VideoResponse
 import com.points.velurebackend.video.internal.api.generated.model.VideoStatus
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
@@ -35,7 +38,8 @@ internal class VideoController(
     private val currentUser: CurrentUserProvider,
     private val watchLater: WatchLaterRegistry,
     private val watchHistory: WatchHistoryRegistry,
-    private val reviews: ReviewRegistry
+    private val reviews: ReviewRegistry,
+    private val actors: ActorRegistry
 ) : VideoApi {
 
     override fun getApiV1Videos(
@@ -49,6 +53,7 @@ internal class VideoController(
         val watchProgress = watchProgress(videos.map(Video::id))
         val ratingSummaries = ratingSummaries(videos.map(Video::id))
         val userReviews = userReviews(videos.map(Video::id))
+        val videoActors = actorSummaries(videos.map(Video::id))
         return ResponseEntity.ok(
             VideoListResponse(
                 items = videos.map {
@@ -56,7 +61,8 @@ internal class VideoController(
                         it.id in watchLaterIds,
                         watchProgress[it.id],
                         ratingSummaries[it.id],
-                        userReviews[it.id]
+                        userReviews[it.id],
+                        videoActors[it.id].orEmpty()
                     )
                 }
             )
@@ -69,6 +75,7 @@ internal class VideoController(
         val watchProgress = watchProgress(videos.map(Video::id))
         val ratingSummaries = ratingSummaries(videos.map(Video::id))
         val userReviews = userReviews(videos.map(Video::id))
+        val videoActors = actorSummaries(videos.map(Video::id))
         return ResponseEntity.ok(
             VideoListResponse(
                 items = videos.map {
@@ -76,7 +83,8 @@ internal class VideoController(
                         it.id in watchLaterIds,
                         watchProgress[it.id],
                         ratingSummaries[it.id],
-                        userReviews[it.id]
+                        userReviews[it.id],
+                        videoActors[it.id].orEmpty()
                     )
                 }
             )
@@ -138,7 +146,8 @@ internal class VideoController(
             isWatchLater(video.id),
             watchProgress(video.id),
             ratingSummary(video.id),
-            userReview(video.id)
+            userReview(video.id),
+            actorSummaries(video.id)
         ))
     }
 
@@ -153,7 +162,8 @@ internal class VideoController(
                 isWatchLater(videoId),
                 watchProgress(videoId),
                 ratingSummary(videoId),
-                userReview(videoId)
+                userReview(videoId),
+                actorSummaries(videoId)
             )
         )
 
@@ -178,7 +188,8 @@ internal class VideoController(
             isWatchLater(video.id),
             watchProgress(video.id),
             ratingSummary(video.id),
-            userReview(video.id)
+            userReview(video.id),
+            actorSummaries(video.id)
         ) }
     )
 
@@ -192,7 +203,8 @@ internal class VideoController(
         watchLater: Boolean,
         progress: WatchProgress?,
         ratingSummary: VideoRatingSummary?,
-        userReview: UserVideoReview?
+        userReview: UserVideoReview?,
+        actorSummaries: List<ActorSummary>
     ) = VideoResponse(
         id = id,
         originalName = originalName,
@@ -202,6 +214,7 @@ internal class VideoController(
         ageRating = ageRating,
         genres = genres,
         tags = tags,
+        actors = actorSummaries.map { it.toResponse() },
         contentType = contentType,
         sizeBytes = sizeBytes,
         durationSeconds = durationSeconds,
@@ -222,7 +235,8 @@ internal class VideoController(
         watchLater: Boolean,
         progress: WatchProgress?,
         ratingSummary: VideoRatingSummary?,
-        userReview: UserVideoReview?
+        userReview: UserVideoReview?,
+        actorSummaries: List<ActorSummary>
     ) = VideoListItemResponse(
         id = id,
         name = title,
@@ -231,6 +245,7 @@ internal class VideoController(
         ageRating = ageRating,
         genres = genres,
         tags = tags,
+        actors = actorSummaries.map { it.toResponse() },
         durationSeconds = durationSeconds,
         previewUrl = videoService.createPreviewUrl(this)?.url,
         sizeBytes = sizeBytes,
@@ -280,6 +295,18 @@ internal class VideoController(
         currentUser.idOrNull()?.let { userId ->
             reviews.findUserReviews(userId, videoIds)
         }.orEmpty()
+
+    private fun actorSummaries(videoId: UUID): List<ActorSummary> =
+        actors.findByVideoIds(listOf(videoId))[videoId].orEmpty()
+
+    private fun actorSummaries(videoIds: List<UUID>): Map<UUID, List<ActorSummary>> =
+        actors.findByVideoIds(videoIds)
+
+    private fun ActorSummary.toResponse() = VideoActorResponse(
+        id = id,
+        fullName = fullName,
+        avatarUrl = avatarUrl?.let(java.net.URI::create)
+    )
 
     private fun com.points.velurebackend.video.internal.domain.models.VideoStatus.toApiStatus() =
         VideoStatus.valueOf(name)
