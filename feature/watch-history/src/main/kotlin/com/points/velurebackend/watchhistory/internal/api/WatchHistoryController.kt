@@ -1,6 +1,9 @@
 package com.points.velurebackend.watchhistory.internal.api
 
 import com.points.velurebackend.auth.CurrentUserProvider
+import com.points.velurebackend.core.api.review.ReviewRegistry
+import com.points.velurebackend.core.api.review.UserVideoReview
+import com.points.velurebackend.core.api.review.VideoRatingSummary
 import com.points.velurebackend.core.api.watchlater.WatchLaterRegistry
 import com.points.velurebackend.watchhistory.internal.api.generated.WatchHistoryApi
 import com.points.velurebackend.watchhistory.internal.api.generated.model.UpdateWatchProgressRequest
@@ -18,7 +21,8 @@ import java.util.UUID
 internal class WatchHistoryController(
     private val history: WatchHistoryService,
     private val watchLater: WatchLaterRegistry,
-    private val currentUser: CurrentUserProvider
+    private val currentUser: CurrentUserProvider,
+    private val reviews: ReviewRegistry
 ) : WatchHistoryApi {
 
     override fun getApiV1WatchHistory(
@@ -29,10 +33,19 @@ internal class WatchHistoryController(
     ): ResponseEntity<WatchHistoryListResponse> {
         val userId = currentUser.requireId()
         val items = history.getVideos(userId, page, size, query, genre)
-        val watchLaterIds = watchLater.findContainedVideoIds(userId, items.map { it.video.id })
+        val videoIds = items.map { it.video.id }
+        val watchLaterIds = watchLater.findContainedVideoIds(userId, videoIds)
+        val summaries = reviews.findSummaries(videoIds)
+        val userReviews = reviews.findUserReviews(userId, videoIds)
         return ResponseEntity.ok(
             WatchHistoryListResponse(
-                items = items.map { it.toResponse(it.video.id in watchLaterIds) }
+                items = items.map {
+                    it.toResponse(
+                        it.video.id in watchLaterIds,
+                        summaries[it.video.id],
+                        userReviews[it.video.id]
+                    )
+                }
             )
         )
     }
@@ -66,7 +79,11 @@ internal class WatchHistoryController(
         return ResponseEntity.noContent().build()
     }
 
-    private fun WatchHistoryItem.toResponse(inWatchLater: Boolean) = WatchHistoryVideoResponse(
+    private fun WatchHistoryItem.toResponse(
+        inWatchLater: Boolean,
+        summary: VideoRatingSummary?,
+        userReview: UserVideoReview?
+    ) = WatchHistoryVideoResponse(
         id = video.id,
         name = video.name,
         description = video.description,
@@ -80,6 +97,10 @@ internal class WatchHistoryController(
         watchLater = inWatchLater,
         watchProgressSeconds = progress.positionSeconds,
         watchCompleted = progress.completed,
-        watchUpdatedAt = progress.updatedAt.atOffset(ZoneOffset.UTC)
+        watchUpdatedAt = progress.updatedAt.atOffset(ZoneOffset.UTC),
+        averageRating = summary?.averageRating,
+        ratingsCount = summary?.ratingsCount ?: 0,
+        userRating = userReview?.rating,
+        userReviewComment = userReview?.comment
     )
 }

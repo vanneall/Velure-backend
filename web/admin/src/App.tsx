@@ -140,6 +140,7 @@ export default function App() {
         <WatchPage
           key={route.videoId}
           initialVideoId={route.videoId}
+          currentUserId={session.profile.id}
           onDeleted={() => navigate("videos")}
         />
       )}

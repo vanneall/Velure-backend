@@ -97,7 +97,7 @@ components:
           items: { $ref: '#/components/schemas/WatchLaterVideoResponse' }
     WatchLaterVideoResponse:
       type: object
-      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes, watch_later, watch_completed]
+      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes, watch_later, watch_completed, ratings_count]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -135,6 +135,22 @@ components:
         watch_updated_at:
           type: string
           format: date-time
+          nullable: true
+        average_rating:
+          type: number
+          format: double
+          minimum: 1
+          maximum: 5
+          nullable: true
+        ratings_count: { type: integer, format: int64, minimum: 0 }
+        user_rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          nullable: true
+        user_review_comment:
+          type: string
+          maxLength: 255
           nullable: true
     ErrorResponse:
       type: object

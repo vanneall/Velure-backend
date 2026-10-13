@@ -300,6 +300,11 @@ export function VideoListPage({
                 <div className="video-card-body">
                   <h2 title={video.name}>{video.name}</h2>
                   <p className="video-card-description">{video.description || "Описание не добавлено"}</p>
+                  <div className="video-card-rating" aria-label={ratingLabel(video)}>
+                    <span aria-hidden="true">★</span>
+                    <strong>{video.average_rating?.toFixed(1) ?? "—"}</strong>
+                    <small>{formatReviewCount(video.ratings_count ?? 0)}</small>
+                  </div>
                   <div className="video-card-labels">
                     {video.genres.map((genre) => <span key={genre}>{genre}</span>)}
                   </div>
@@ -409,4 +414,21 @@ function watchProgressLabel(video: VideoListItem): string {
     return `Повторный просмотр · продолжить с ${formatDuration(position)}`;
   }
   return `Продолжить с ${formatDuration(position)}`;
+}
+
+function ratingLabel(video: VideoListItem): string {
+  const count = video.ratings_count ?? 0;
+  if (!count || video.average_rating == null) return "У видео пока нет оценок";
+  return `Средняя оценка ${video.average_rating.toFixed(1)} из 5, ${formatReviewCount(count)}`;
+}
+
+function formatReviewCount(count: number): string {
+  const lastTwoDigits = count % 100;
+  const lastDigit = count % 10;
+  const word = lastTwoDigits >= 11 && lastTwoDigits <= 19
+    ? "отзывов"
+    : lastDigit === 1
+      ? "отзыв"
+      : lastDigit >= 2 && lastDigit <= 4 ? "отзыва" : "отзывов";
+  return `${count} ${word}`;
 }

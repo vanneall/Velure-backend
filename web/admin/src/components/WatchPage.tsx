@@ -1,25 +1,31 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Hls from "hls.js";
 import {
   addToWatchLater,
+  deleteVideoReview,
   deleteVideo,
   getPlaybackUrl,
   getVideo,
+  getVideoReviews,
   removeFromWatchLater,
+  saveVideoReview,
   updateWatchProgress,
   updateVideoMetadata,
   type PlaybackUrlResponse,
 } from "../lib/api";
-import type { VideoMetadata, VideoMetadataInput } from "../lib/types";
+import type { VideoMetadata, VideoMetadataInput, VideoReview } from "../lib/types";
 import { metadataFromVideo } from "../lib/videoMetadata";
 import { VideoMetadataForm } from "./VideoMetadataForm";
 
 interface WatchPageProps {
   initialVideoId: string;
+  currentUserId?: string;
   onDeleted: () => void;
 }
 
-export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
+const REVIEW_PAGE_SIZE = 5;
+
+export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPageProps) {
   const [video, setVideo] = useState<VideoMetadata | null>(null);
   const [playback, setPlayback] = useState<PlaybackUrlResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -32,6 +38,17 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
   const [updatingWatchLater, setUpdatingWatchLater] = useState(false);
   const [metadataDraft, setMetadataDraft] = useState<VideoMetadataInput | null>(null);
   const [savingMetadata, setSavingMetadata] = useState(false);
+  const [reviews, setReviews] = useState<VideoReview[]>([]);
+  const [reviewPage, setReviewPage] = useState(0);
+  const [hasNextReviewPage, setHasNextReviewPage] = useState(false);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewRevision, setReviewRevision] = useState(0);
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState("");
+  const [savingReview, setSavingReview] = useState(false);
+  const [deletingReview, setDeletingReview] = useState(false);
+  const [reviewError, setReviewError] = useState("");
+  const [reviewNotice, setReviewNotice] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastSavedPositionRef = useRef(0);
   const restoredPositionRef = useRef(false);
@@ -39,6 +56,40 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
   useEffect(() => {
     void loadVideo(initialVideoId);
   }, [initialVideoId]);
+
+  useEffect(() => {
+    if (!video?.id) return;
+
+    let active = true;
+    setReviewsLoading(true);
+    setReviewError("");
+
+    void getVideoReviews(video.id, reviewPage, REVIEW_PAGE_SIZE)
+      .then(async (response) => {
+        if (!active) return;
+        setReviews(response.items);
+
+        if (response.items.length < REVIEW_PAGE_SIZE) {
+          setHasNextReviewPage(false);
+          return;
+        }
+
+        const nextPage = await getVideoReviews(video.id, reviewPage + 1, REVIEW_PAGE_SIZE);
+        if (active) setHasNextReviewPage(nextPage.items.length > 0);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setReviewError(loadError instanceof Error ? loadError.message : "Не удалось загрузить отзывы");
+        }
+      })
+      .finally(() => {
+        if (active) setReviewsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [video?.id, reviewPage, reviewRevision]);
 
   useEffect(() => () => {
     const player = videoRef.current;
@@ -336,6 +387,11 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
       const metadata = await getVideo(normalizedVideoId);
       setVideo(metadata);
       setMetadataDraft(metadataFromVideo(metadata));
+      setReviewRating(metadata.user_rating ?? 0);
+      setReviewComment(metadata.user_review_comment ?? "");
+      setReviewPage(0);
+      setReviewNotice("");
+      setReviewError("");
 
       if (metadata.status === "READY") {
         const playback = await getPlaybackUrl(metadata.id);
@@ -418,6 +474,56 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
     }
   }
 
+  async function submitReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!video) return;
+    if (reviewRating < 1 || reviewRating > 5) {
+      setReviewError("Выберите оценку от 1 до 5.");
+      return;
+    }
+
+    setSavingReview(true);
+    setReviewError("");
+    setReviewNotice("");
+    try {
+      const savedReview = await saveVideoReview(video.id, reviewRating, reviewComment);
+      setReviewRating(savedReview.rating);
+      setReviewComment(savedReview.comment ?? "");
+      const refreshedVideo = await getVideo(video.id);
+      setVideo(refreshedVideo);
+      setReviewPage(0);
+      setReviewRevision((revision) => revision + 1);
+      setReviewNotice(video.user_rating === null ? "Отзыв опубликован." : "Отзыв обновлён.");
+    } catch (saveError) {
+      setReviewError(saveError instanceof Error ? saveError.message : "Не удалось сохранить отзыв");
+    } finally {
+      setSavingReview(false);
+    }
+  }
+
+  async function removeOwnReview() {
+    if (!video?.user_rating) return;
+    if (!window.confirm("Удалить вашу оценку и комментарий к этому видео?")) return;
+
+    setDeletingReview(true);
+    setReviewError("");
+    setReviewNotice("");
+    try {
+      await deleteVideoReview(video.id);
+      const refreshedVideo = await getVideo(video.id);
+      setVideo(refreshedVideo);
+      setReviewRating(0);
+      setReviewComment("");
+      setReviewPage(0);
+      setReviewRevision((revision) => revision + 1);
+      setReviewNotice("Отзыв удалён.");
+    } catch (deleteError) {
+      setReviewError(deleteError instanceof Error ? deleteError.message : "Не удалось удалить отзыв");
+    } finally {
+      setDeletingReview(false);
+    }
+  }
+
   return (
     <main className="page-shell">
       <section className="page-heading watch-heading">
@@ -435,6 +541,13 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
               <code>{initialVideoId}</code>
               <strong aria-live="polite">{idCopied ? "Скопировано" : "Копировать"}</strong>
             </button>
+          )}
+          {video && (
+            <div className="watch-rating-summary" aria-label={ratingSummaryLabel(video)}>
+              <span aria-hidden="true">★</span>
+              <strong>{video.average_rating?.toFixed(1) ?? "—"}</strong>
+              <small>{formatReviewCount(video.ratings_count)}</small>
+            </div>
           )}
         </div>
         <div className="watch-heading-actions">
@@ -558,6 +671,118 @@ export function WatchPage({ initialVideoId, onDeleted }: WatchPageProps) {
         </section>
       )}
 
+      {video && (
+        <section className="reviews-section">
+          <div className="review-editor">
+            <span className="panel-label">Ваша оценка</span>
+            <h2>{video.user_rating === null ? "Оценить фильм" : "Изменить отзыв"}</h2>
+            <form onSubmit={(event) => void submitReview(event)}>
+              <div className="review-stars" role="radiogroup" aria-label="Оценка от 1 до 5">
+                {[1, 2, 3, 4, 5].map((rating) => (
+                  <button
+                    key={rating}
+                    type="button"
+                    role="radio"
+                    aria-checked={reviewRating === rating}
+                    aria-label={`${rating} из 5`}
+                    className={rating <= reviewRating ? "active" : ""}
+                    onClick={() => setReviewRating(rating)}
+                    disabled={savingReview || deletingReview}
+                  >
+                    ★
+                  </button>
+                ))}
+                <output>{reviewRating > 0 ? `${reviewRating}/5` : "Не выбрано"}</output>
+              </div>
+              <label className="review-comment-field">
+                <span>Комментарий · необязательно</span>
+                <textarea
+                  value={reviewComment}
+                  onChange={(event) => setReviewComment(event.target.value)}
+                  maxLength={255}
+                  rows={4}
+                  placeholder="Что вам понравилось или не понравилось?"
+                  disabled={savingReview || deletingReview}
+                />
+                <small>{reviewComment.length}/255</small>
+              </label>
+              {reviewError && <div className="alert error review-alert">{reviewError}</div>}
+              {reviewNotice && <p className="review-notice">{reviewNotice}</p>}
+              <div className="review-form-actions">
+                <button
+                  type="submit"
+                  className="button button-primary"
+                  disabled={savingReview || deletingReview || reviewRating === 0}
+                >
+                  {savingReview ? "Сохраняем…" : video.user_rating === null ? "Опубликовать" : "Сохранить изменения"}
+                </button>
+                {video.user_rating !== null && (
+                  <button
+                    type="button"
+                    className="button button-danger"
+                    onClick={() => void removeOwnReview()}
+                    disabled={savingReview || deletingReview}
+                  >
+                    {deletingReview ? "Удаляем…" : "Удалить отзыв"}
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+
+          <div className="reviews-list-panel">
+            <header>
+              <div>
+                <span className="panel-label">Отзывы зрителей</span>
+                <h2>{formatReviewCount(video.ratings_count)}</h2>
+              </div>
+              {video.average_rating !== null && (
+                <strong><span aria-hidden="true">★</span> {video.average_rating.toFixed(1)}</strong>
+              )}
+            </header>
+
+            {reviewsLoading ? (
+              <p className="reviews-placeholder">Загружаем отзывы…</p>
+            ) : reviews.length === 0 ? (
+              <p className="reviews-placeholder">Отзывов пока нет. Вы можете стать первым.</p>
+            ) : (
+              <div className="reviews-list">
+                {reviews.map((review) => (
+                  <article className="review-item" key={review.id}>
+                    <div className="review-item-heading">
+                      <div>
+                        <strong>{review.user_id === currentUserId ? "Ваш отзыв" : `Пользователь ${review.user_id.slice(0, 8)}`}</strong>
+                        <time dateTime={review.updated_at}>{formatReviewDate(review.updated_at)}</time>
+                      </div>
+                      <span aria-label={`Оценка ${review.rating} из 5`}>★ {review.rating}.0</span>
+                    </div>
+                    <p>{review.comment ?? "Пользователь оставил оценку без комментария."}</p>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            <nav className="review-pagination" aria-label="Пагинация отзывов">
+              <button
+                type="button"
+                onClick={() => setReviewPage((page) => page - 1)}
+                disabled={reviewPage === 0 || reviewsLoading}
+              >
+                ← Назад
+              </button>
+              <span>{reviewPage + 1}</span>
+              <button
+                type="button"
+                onClick={() => setReviewPage((page) => page + 1)}
+                disabled={!hasNextReviewPage || reviewsLoading}
+              >
+                Вперёд →
+              </button>
+            </nav>
+          </div>
+        </section>
+      )}
+
       {video && metadataDraft && (
         <section className="watch-metadata-editor">
           <VideoMetadataForm
@@ -678,4 +903,30 @@ function formatTime(value: number): string {
   }
 
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function ratingSummaryLabel(video: VideoMetadata): string {
+  if (video.average_rating === null) return "У видео пока нет оценок";
+  return `Средняя оценка ${video.average_rating.toFixed(1)} из 5, ${formatReviewCount(video.ratings_count)}`;
+}
+
+function formatReviewCount(count: number): string {
+  const lastTwoDigits = count % 100;
+  const lastDigit = count % 10;
+  const word = lastTwoDigits >= 11 && lastTwoDigits <= 19
+    ? "отзывов"
+    : lastDigit === 1
+      ? "отзыв"
+      : lastDigit >= 2 && lastDigit <= 4 ? "отзыва" : "отзывов";
+  return `${count} ${word}`;
+}
+
+function formatReviewDate(value: string): string {
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
 }

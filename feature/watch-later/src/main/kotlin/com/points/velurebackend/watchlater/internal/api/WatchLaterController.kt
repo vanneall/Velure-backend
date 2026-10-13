@@ -1,6 +1,9 @@
 package com.points.velurebackend.watchlater.internal.api
 
 import com.points.velurebackend.auth.CurrentUserProvider
+import com.points.velurebackend.core.api.review.ReviewRegistry
+import com.points.velurebackend.core.api.review.UserVideoReview
+import com.points.velurebackend.core.api.review.VideoRatingSummary
 import com.points.velurebackend.core.api.watchhistory.WatchHistoryRegistry
 import com.points.velurebackend.core.api.watchhistory.WatchProgress
 import com.points.velurebackend.video.VideoCatalogItem
@@ -16,7 +19,8 @@ import java.util.UUID
 internal class WatchLaterController(
     private val watchLater: WatchLaterService,
     private val currentUser: CurrentUserProvider,
-    private val watchHistory: WatchHistoryRegistry
+    private val watchHistory: WatchHistoryRegistry,
+    private val reviews: ReviewRegistry
 ) : WatchLaterApi {
 
     override fun getApiV1WatchLater(
@@ -27,10 +31,15 @@ internal class WatchLaterController(
     ): ResponseEntity<WatchLaterListResponse> {
         val userId = currentUser.requireId()
         val videos = watchLater.getVideos(userId, page, size, query, genre)
-        val progress = watchHistory.findProgress(userId, videos.map(VideoCatalogItem::id))
+        val videoIds = videos.map(VideoCatalogItem::id)
+        val progress = watchHistory.findProgress(userId, videoIds)
+        val summaries = reviews.findSummaries(videoIds)
+        val userReviews = reviews.findUserReviews(userId, videoIds)
         return ResponseEntity.ok(
             WatchLaterListResponse(
-                items = videos.map { it.toResponse(progress[it.id]) }
+                items = videos.map {
+                    it.toResponse(progress[it.id], summaries[it.id], userReviews[it.id])
+                }
             )
         )
     }
@@ -50,7 +59,11 @@ internal class WatchLaterController(
         return ResponseEntity.noContent().build()
     }
 
-    private fun VideoCatalogItem.toResponse(progress: WatchProgress?) = WatchLaterVideoResponse(
+    private fun VideoCatalogItem.toResponse(
+        progress: WatchProgress?,
+        summary: VideoRatingSummary?,
+        userReview: UserVideoReview?
+    ) = WatchLaterVideoResponse(
         id = id,
         name = name,
         description = description,
@@ -64,6 +77,10 @@ internal class WatchLaterController(
         watchLater = true,
         watchProgressSeconds = progress?.positionSeconds,
         watchCompleted = progress?.completed ?: false,
-        watchUpdatedAt = progress?.updatedAt?.atOffset(java.time.ZoneOffset.UTC)
+        watchUpdatedAt = progress?.updatedAt?.atOffset(java.time.ZoneOffset.UTC),
+        averageRating = summary?.averageRating,
+        ratingsCount = summary?.ratingsCount ?: 0,
+        userRating = userReview?.rating,
+        userReviewComment = userReview?.comment
     )
 }

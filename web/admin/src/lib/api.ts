@@ -14,6 +14,8 @@ import type {
   VideoListResponse,
   VideoMetadata,
   VideoMetadataInput,
+  VideoReview,
+  VideoReviewListResponse,
 } from "./types";
 
 interface CreateUploadResponse {
@@ -335,6 +337,37 @@ export function deleteGenre(id: string): Promise<void> {
 
 export function getVideo(videoId: string): Promise<VideoMetadata> {
   return apiRequest<VideoMetadata>(`/api/v1/videos/${videoId}`);
+}
+
+export function getVideoReviews(
+  videoId: string,
+  page: number,
+  size: number,
+): Promise<VideoReviewListResponse> {
+  const parameters = new URLSearchParams({ page: String(page), size: String(size) });
+  return apiRequest<VideoReviewListResponse>(
+    `/api/v1/videos/${videoId}/reviews?${parameters.toString()}`,
+  );
+}
+
+export function saveVideoReview(
+  videoId: string,
+  rating: number,
+  comment: string,
+): Promise<VideoReview> {
+  return apiRequest<VideoReview>(`/api/v1/videos/${videoId}/reviews`, {
+    method: "PUT",
+    body: JSON.stringify({
+      rating,
+      comment: comment.trim() || null,
+    }),
+  });
+}
+
+export function deleteVideoReview(videoId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/videos/${videoId}/reviews`, {
+    method: "DELETE",
+  });
 }
 
 export function getPlaybackUrl(videoId: string): Promise<PlaybackUrlResponse> {

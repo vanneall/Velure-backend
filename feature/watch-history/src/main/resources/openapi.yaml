@@ -119,7 +119,7 @@ components:
           items: { $ref: '#/components/schemas/WatchHistoryVideoResponse' }
     WatchHistoryVideoResponse:
       type: object
-      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes, watch_later, watch_progress_seconds, watch_completed, watch_updated_at]
+      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes, watch_later, watch_progress_seconds, watch_completed, watch_updated_at, ratings_count]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -146,6 +146,22 @@ components:
         watch_progress_seconds: { type: integer, format: int64, minimum: 0 }
         watch_completed: { type: boolean }
         watch_updated_at: { type: string, format: date-time }
+        average_rating:
+          type: number
+          format: double
+          minimum: 1
+          maximum: 5
+          nullable: true
+        ratings_count: { type: integer, format: int64, minimum: 0 }
+        user_rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          nullable: true
+        user_review_comment:
+          type: string
+          maxLength: 255
+          nullable: true
     ErrorResponse:
       type: object
       required: [code, description, details, timestamp]

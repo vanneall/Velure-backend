@@ -26,6 +26,7 @@ dependencies {
     implementation(project(":feature:video"))
     implementation(project(":feature:watch-later"))
     implementation(project(":feature:watch-history"))
+    implementation(project(":feature:review"))
     implementation(project(":core:api"))
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-security")

@@ -17,6 +17,10 @@ export interface VideoMetadata {
   watch_progress_seconds: number | null;
   watch_completed: boolean;
   watch_updated_at: string | null;
+  average_rating: number | null;
+  ratings_count: number;
+  user_rating: number | null;
+  user_review_comment: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -36,10 +40,29 @@ export interface VideoListItem {
   watch_progress_seconds: number | null;
   watch_completed: boolean;
   watch_updated_at: string | null;
+  average_rating?: number | null;
+  ratings_count?: number;
+  user_rating?: number | null;
+  user_review_comment?: string | null;
+  created_at?: string;
 }
 
 export interface VideoListResponse {
   items: VideoListItem[];
+}
+
+export interface VideoReview {
+  id: string;
+  video_id: string;
+  user_id: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VideoReviewListResponse {
+  items: VideoReview[];
 }
 
 export interface Genre {
