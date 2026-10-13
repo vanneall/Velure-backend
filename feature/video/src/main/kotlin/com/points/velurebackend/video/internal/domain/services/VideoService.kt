@@ -211,12 +211,7 @@ internal class VideoService(
 
     @Transactional(readOnly = true)
     fun getVideos(page: Int, size: Int, query: String? = null, genre: String? = null): List<Video> {
-        if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
-            throw VideoException(
-                VideoErrorCode.INVALID_REQUEST,
-                "Page must be non-negative and size must be between 1 and $MAX_PAGE_SIZE"
-            )
-        }
+        validatePage(page, size)
 
         val normalizedQuery = query
             ?.trim()
@@ -232,6 +227,12 @@ internal class VideoService(
         }
 
         return repository.findPage(page, size, normalizedQuery, normalizedGenre)
+    }
+
+    @Transactional(readOnly = true)
+    fun getNewestVideos(page: Int, size: Int): List<Video> {
+        validatePage(page, size)
+        return repository.findNewestReady(page, size)
     }
 
     @Transactional(readOnly = true)
@@ -265,6 +266,15 @@ internal class VideoService(
             ?: return null
 
         return storage.createPlaybackUrl(objectKey)
+    }
+
+    private fun validatePage(page: Int, size: Int) {
+        if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
+            throw VideoException(
+                VideoErrorCode.INVALID_REQUEST,
+                "Page must be non-negative and size must be between 1 and $MAX_PAGE_SIZE"
+            )
+        }
     }
 
     private fun uploadingVideo(videoId: UUID): Video {

@@ -56,6 +56,37 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/VideoListResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/videos/new:
+    get:
+      operationId: getApiV1VideosNew
+      summary: Получить новые видео
+      description: Возвращает готовые к просмотру видео, отсортированные по дате добавления от новых к старым.
+      tags: [Video]
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Номер страницы, начиная с нуля.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          required: false
+          description: Количество видео на странице.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Страница новых видео.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VideoListResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /api/v1/videos/uploads:
     post:
       operationId: postApiV1VideosUploads
@@ -525,7 +556,7 @@ components:
           items: { $ref: '#/components/schemas/VideoListItemResponse' }
     VideoListItemResponse:
       type: object
-      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes, watch_later, watch_completed]
+      required: [id, name, description, release_year, age_rating, genres, tags, size_bytes, watch_later, watch_completed, created_at]
       properties:
         id:
           type: string
@@ -573,6 +604,10 @@ components:
           type: string
           format: date-time
           nullable: true
+        created_at:
+          type: string
+          format: date-time
+          description: Момент добавления видео.
     UpdateVideoMetadataRequest:
       type: object
       required: [title, description, release_year, age_rating, genres, tags]

@@ -52,6 +52,19 @@ internal class VideoController(
         )
     }
 
+    override fun getApiV1VideosNew(page: Int, size: Int): ResponseEntity<VideoListResponse> {
+        val videos = videoService.getNewestVideos(page, size)
+        val watchLaterIds = watchLaterVideoIds(videos.map(Video::id))
+        val watchProgress = watchProgress(videos.map(Video::id))
+        return ResponseEntity.ok(
+            VideoListResponse(
+                items = videos.map {
+                    it.toListItemResponse(it.id in watchLaterIds, watchProgress[it.id])
+                }
+            )
+        )
+    }
+
     override fun postApiV1VideosUploads(
         createVideoUploadRequest: CreateVideoUploadRequest
     ): ResponseEntity<CreateVideoUploadResponse> {
@@ -177,7 +190,8 @@ internal class VideoController(
         watchLater = watchLater,
         watchProgressSeconds = progress?.positionSeconds,
         watchCompleted = progress?.completed ?: false,
-        watchUpdatedAt = progress?.updatedAt?.atOffset(ZoneOffset.UTC)
+        watchUpdatedAt = progress?.updatedAt?.atOffset(ZoneOffset.UTC),
+        createdAt = createdAt.atOffset(ZoneOffset.UTC)
     )
 
     private fun isWatchLater(videoId: UUID): Boolean =

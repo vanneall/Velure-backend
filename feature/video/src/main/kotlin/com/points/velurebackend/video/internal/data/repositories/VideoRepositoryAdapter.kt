@@ -40,6 +40,12 @@ internal class VideoRepositoryAdapter(
         .map { it.toDomain() }
     }
 
+    override fun findNewestReady(page: Int, size: Int): List<Video> =
+        repository.findAllByStatusOrderByCreatedAtDesc(
+            VideoStatus.READY,
+            PageRequest.of(page, size)
+        ).content.map { it.toDomain() }
+
     override fun findByStatus(status: VideoStatus): List<Video> =
         repository.findAllByStatus(status).map { it.toDomain() }
 

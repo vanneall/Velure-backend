@@ -16,6 +16,8 @@ internal interface VideoRepository {
 
     fun findPage(page: Int, size: Int, query: String?, genre: String?): List<Video>
 
+    fun findNewestReady(page: Int, size: Int): List<Video>
+
     fun findByStatus(status: VideoStatus): List<Video>
 
     fun delete(video: Video)

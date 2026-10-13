@@ -15,6 +15,8 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
 
     fun findAllByOrderByCreatedAtDesc(pageable: Pageable): Slice<VideoEntity>
 
+    fun findAllByStatusOrderByCreatedAtDesc(status: VideoStatus, pageable: Pageable): Slice<VideoEntity>
+
     @Query(
         value = """
             SELECT *

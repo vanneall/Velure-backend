@@ -246,6 +246,25 @@ class VideoServiceTest {
     }
 
     @Test
+    fun `get newest videos returns requested ready page`() {
+        val expected = listOf(uploadingVideo().copy(status = VideoStatus.READY))
+        whenever(repository.findNewestReady(0, 12)).thenReturn(expected)
+
+        assertEquals(expected, service.getNewestVideos(0, 12))
+        verify(repository).findNewestReady(0, 12)
+    }
+
+    @Test
+    fun `get newest videos rejects invalid pagination`() {
+        val exception = assertThrows<VideoException> {
+            service.getNewestVideos(page = -1, size = 20)
+        }
+
+        assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
+        verify(repository, never()).findNewestReady(any(), any())
+    }
+
+    @Test
     fun `update metadata normalizes and saves values`() {
         val video = uploadingVideo()
         whenever(repository.findById(VIDEO_ID)).thenReturn(video)
