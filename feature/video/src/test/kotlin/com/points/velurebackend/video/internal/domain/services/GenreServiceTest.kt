@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Instant
@@ -27,6 +28,37 @@ class GenreServiceTest {
         val result = service.create("  Драма  ")
 
         assertEquals("Драма", result.name)
+    }
+
+    @Test
+    fun `create assigns selected videos`() {
+        whenever(repository.save(any())).thenAnswer { it.getArgument(0) }
+
+        val result = service.create("Драма", listOf(VIDEO_ID))
+
+        verify(repository).replaceVideoIds(result.id, listOf(VIDEO_ID))
+    }
+
+    @Test
+    fun `update replaces selected videos`() {
+        val existing = genre("Драма")
+        whenever(repository.findById(existing.id)).thenReturn(existing)
+        whenever(repository.save(any())).thenAnswer { it.getArgument(0) }
+
+        service.update(existing.id, "Драма", emptyList())
+
+        verify(repository).replaceVideoIds(existing.id, emptyList())
+    }
+
+    @Test
+    fun `rename without video ids preserves existing assignments`() {
+        val existing = genre("Драма")
+        whenever(repository.findById(existing.id)).thenReturn(existing)
+        whenever(repository.save(any())).thenAnswer { it.getArgument(0) }
+
+        service.update(existing.id, "Новое название")
+
+        verify(repository, never()).replaceVideoIds(any(), any())
     }
 
     @Test
@@ -54,4 +86,8 @@ class GenreServiceTest {
         createdAt = Instant.parse("2026-10-12T10:00:00Z"),
         updatedAt = Instant.parse("2026-10-12T10:00:00Z")
     )
+
+    private companion object {
+        val VIDEO_ID: UUID = UUID.fromString("6ad408f0-6795-4d37-a360-e3c8472729b2")
+    }
 }

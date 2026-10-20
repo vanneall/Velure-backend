@@ -60,12 +60,14 @@ export interface ActorFilm {
   title: string;
   release_year: number;
   preview_url: string | null;
+  genres: string[];
 }
 
 export interface ActorListItem {
   id: string;
   full_name: string;
   birth_year: number;
+  birth_date?: string | null;
   country: string;
   biography: string;
   avatar_url: string | null;
@@ -81,6 +83,7 @@ export interface Actor extends Omit<ActorListItem, "films_count"> {
 export interface ActorInput {
   fullName: string;
   birthYear: number;
+  birthDate: string;
   country: string;
   biography: string;
   avatarUrl: string;
@@ -95,6 +98,7 @@ export interface VideoReview {
   id: string;
   video_id: string;
   user_id: string;
+  author_name?: string | null;
   rating: number;
   comment: string | null;
   created_at: string;
@@ -108,6 +112,7 @@ export interface VideoReviewListResponse {
 export interface Genre {
   id: string;
   name: string;
+  video_ids?: string[];
 }
 
 export interface GenreListResponse {

@@ -14,7 +14,9 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.net.URI
 import java.time.Instant
+import java.time.LocalDate
 import java.time.Year
+import java.util.Locale
 import java.util.UUID
 
 @Service
@@ -30,6 +32,7 @@ internal class ActorService(
         val now = Instant.now()
         val actor = actors.save(ActorEntity(
             id = UUID.randomUUID(), fullName = normalized.fullName, birthYear = normalized.birthYear,
+            birthDate = normalized.birthDate,
             country = normalized.country, biography = normalized.biography, avatarUrl = normalized.avatarUrl,
             createdAt = now, updatedAt = now
         ))
@@ -43,6 +46,7 @@ internal class ActorService(
         val normalized = validate(input)
         actor.fullName = normalized.fullName
         actor.birthYear = normalized.birthYear
+        actor.birthDate = normalized.birthDate
         actor.country = normalized.country
         actor.biography = normalized.biography
         actor.avatarUrl = normalized.avatarUrl
@@ -56,13 +60,19 @@ internal class ActorService(
     fun get(id: UUID): ActorDetails = details(requireActor(id))
 
     @Transactional(readOnly = true)
-    fun list(page: Int, size: Int, query: String?): List<ActorListItem> {
+    fun list(page: Int, size: Int, query: String?, bornAfter: LocalDate? = null, bornBefore: LocalDate? = null): List<ActorListItem> {
         validatePage(page, size)
-        val normalizedQuery = query?.trim()?.takeIf(String::isNotEmpty)
+        val normalizedQuery = query?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)
         if (normalizedQuery != null && normalizedQuery.length > 255) invalid("Search query is too long")
+        if (bornAfter != null && bornBefore != null && bornAfter.isAfter(bornBefore)) invalid("Birth date range is invalid")
         val pageable = PageRequest.of(page, size)
-        val result = if (normalizedQuery == null) actors.findAllByOrderByFullNameAsc(pageable)
-        else actors.findByFullNameContainingIgnoreCaseOrderByFullNameAsc(normalizedQuery, pageable)
+        val result = when {
+            bornAfter != null || bornBefore != null -> actors.filterByNameAndBirthDate(
+                normalizedQuery.orEmpty(), bornAfter?.toString().orEmpty(), bornBefore?.toString().orEmpty(), pageable
+            )
+            normalizedQuery == null -> actors.findAllByOrderByFullNameAsc(pageable)
+            else -> actors.searchByFullName(normalizedQuery, pageable)
+        }
         return result.content.map { ActorListItem(it, actorVideos.countByIdActorId(it.id)) }
     }
 
@@ -85,7 +95,7 @@ internal class ActorService(
 
     private fun details(actor: ActorEntity): ActorDetails {
         val ids = actorVideos.findAllByIdActorId(actor.id).map { it.id.videoId }
-        return ActorDetails(actor, videos.findByIds(ids))
+        return ActorDetails(actor, videos.findByIds(ids).sortedWith(compareByDescending<VideoCatalogItem> { it.releaseYear }.thenBy { it.name }))
     }
 
     private fun syncVideos(actorId: UUID, videoIds: List<UUID>) {
@@ -107,6 +117,10 @@ internal class ActorService(
         if (country.isEmpty() || country.length > 100) invalid("Country is invalid")
         if (biography.length > 5000) invalid("Biography is too long")
         if (input.birthYear !in 1800..Year.now().value) invalid("Birth year is invalid")
+        if (input.birthDate != null &&
+            (input.birthDate.year != input.birthYear || input.birthDate.isAfter(LocalDate.now()))) {
+            invalid("Birth date is invalid")
+        }
         if (avatarUrl != null) {
             val uri = runCatching { URI(avatarUrl) }.getOrNull()
             if (avatarUrl.length > 2048 || uri?.scheme !in setOf("http", "https")) invalid("Avatar URL is invalid")
@@ -126,7 +140,7 @@ internal class ActorService(
 
 internal data class ActorInput(
     val fullName: String, val birthYear: Int, val country: String, val biography: String,
-    val avatarUrl: String?, val videoIds: List<UUID>
+    val avatarUrl: String?, val videoIds: List<UUID>, val birthDate: LocalDate? = null
 )
 internal data class ActorDetails(val actor: ActorEntity, val films: List<VideoCatalogItem>)
 internal data class ActorListItem(val actor: ActorEntity, val filmsCount: Long)

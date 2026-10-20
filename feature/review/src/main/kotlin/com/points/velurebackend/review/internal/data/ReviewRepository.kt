@@ -16,6 +16,16 @@ internal interface ReviewRepository : JpaRepository<ReviewEntity, UUID> {
 
     fun findAllByUserIdAndVideoIdIn(userId: UUID, videoIds: Collection<UUID>): List<ReviewEntity>
 
+    @Query(
+        value = """
+            SELECT id AS "userId", first_name AS "firstName", last_name AS "lastName"
+            FROM users
+            WHERE id IN (:userIds)
+        """,
+        nativeQuery = true
+    )
+    fun findAuthorNames(@Param("userIds") userIds: Collection<UUID>): List<ReviewAuthorProjection>
+
     @Modifying
     @Query("DELETE FROM ReviewEntity review WHERE review.userId = :userId AND review.videoId = :videoId")
     fun deleteByUserIdAndVideoId(
@@ -40,4 +50,10 @@ internal interface RatingSummaryProjection {
     val videoId: UUID
     val averageRating: Double
     val ratingsCount: Long
+}
+
+internal interface ReviewAuthorProjection {
+    val userId: UUID
+    val firstName: String
+    val lastName: String
 }

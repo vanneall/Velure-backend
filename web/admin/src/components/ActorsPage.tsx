@@ -1,164 +1,191 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { createActor, deleteActor, getActor, getActors, getVideos, updateActor } from "../lib/api";
-import { emptyActorInput, generateActorInput } from "../lib/actorData";
-import type { ActorInput, ActorListItem, VideoListItem } from "../lib/types";
+import { useEffect, useRef, useState } from "react";
+import { createActor, deleteActor, getActor, getActors, updateActor } from "../lib/api";
+import type { Actor, ActorInput, ActorListItem } from "../lib/types";
+import { ActorDetailsModal } from "./ActorDetailsModal";
+import { ActorEditorModal } from "./ActorEditorModal";
 
 const PAGE_SIZE = 12;
 
-export function ActorsPage() {
+interface ActorsPageProps {
+  managementMode?: boolean;
+  confirmDelete?: boolean;
+  onWatchVideo: (videoId: string) => void;
+  onManage?: () => void;
+  onBrowse?: () => void;
+}
+
+export function ActorsPage({ managementMode = false, confirmDelete = true, onWatchVideo, onManage, onBrowse }: ActorsPageProps) {
   const [actors, setActors] = useState<ActorListItem[]>([]);
-  const [videos, setVideos] = useState<VideoListItem[]>([]);
-  const [draft, setDraft] = useState<ActorInput>(emptyActorInput());
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
-  const [hasNext, setHasNext] = useState(false);
+  const [editor, setEditor] = useState<Actor | "new" | null>(null);
   const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [listRequest, setListRequest] = useState({ query: "", bornAfter: "", bornBefore: "", page: 0, refresh: 0 });
+  const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [revision, setRevision] = useState(0);
+  const [selectedActor, setSelectedActor] = useState<Actor | null>(null);
+  const [detailTarget, setDetailTarget] = useState<ActorListItem | null>(null);
+  const [detailError, setDetailError] = useState("");
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const detailRequestId = useRef(0);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const requestingMoreRef = useRef(true);
 
   useEffect(() => {
-    void getVideos(0, 100).then((response) => setVideos(response.items)).catch(() => setVideos([]));
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    const timer = window.setTimeout(() => {
+      const normalizedQuery = query.trim();
+      setListRequest((current) => current.query === normalizedQuery
+        ? current
+        : { ...current, query: normalizedQuery, page: 0, refresh: current.refresh + 1 });
+    }, 300);
     return () => window.clearTimeout(timer);
   }, [query]);
 
   useEffect(() => {
     let active = true;
+    requestingMoreRef.current = true;
     setLoading(true);
     setError("");
-    void getActors(page, PAGE_SIZE, debouncedQuery)
-      .then(async (response) => {
+    if (listRequest.page === 0) {
+      setActors([]);
+      setHasMore(true);
+    }
+    void getActors(listRequest.page, PAGE_SIZE, listRequest.query, listRequest.bornAfter, listRequest.bornBefore)
+      .then((response) => {
         if (!active) return;
-        setActors(response.items);
-        if (response.items.length < PAGE_SIZE) return setHasNext(false);
-        const next = await getActors(page + 1, PAGE_SIZE, debouncedQuery);
-        if (active) setHasNext(next.items.length > 0);
+        setActors((current) => {
+          if (listRequest.page === 0) return response.items;
+          const existingIds = new Set(current.map((actor) => actor.id));
+          return [...current, ...response.items.filter((item) => !existingIds.has(item.id))];
+        });
+        setHasMore(response.items.length === PAGE_SIZE);
       })
       .catch((cause: unknown) => active && setError(message(cause, "Не удалось загрузить актёров")))
-      .finally(() => active && setLoading(false));
+      .finally(() => {
+        if (!active) return;
+        requestingMoreRef.current = false;
+        setLoading(false);
+      });
     return () => { active = false; };
-  }, [page, debouncedQuery, revision]);
+  }, [listRequest]);
 
-  function change(patch: Partial<ActorInput>) { setDraft((current) => ({ ...current, ...patch })); }
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || loading || !hasMore || error || actors.length === 0) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || requestingMoreRef.current) return;
+      requestingMoreRef.current = true;
+      observer.disconnect();
+      setListRequest((current) => ({ ...current, page: current.page + 1 }));
+    }, { rootMargin: "320px 0px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [actors.length, error, hasMore, loading, listRequest]);
 
   async function edit(actor: ActorListItem) {
     setSaving(true);
     setError("");
     try {
-      const details = await getActor(actor.id);
-      setEditingId(actor.id);
-      setDraft({
-        fullName: details.full_name, birthYear: details.birth_year, country: details.country,
-        biography: details.biography, avatarUrl: details.avatar_url ?? "",
-        videoIds: details.films.map((film) => film.id),
-      });
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      setEditor(await getActor(actor.id));
     } catch (cause) { setError(message(cause, "Не удалось получить актёра")); }
     finally { setSaving(false); }
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!draft.fullName.trim() || !draft.country.trim()) return setError("Укажите полное имя и страну.");
-    setSaving(true);
-    setError("");
-    try {
-      if (editingId) await updateActor(editingId, draft); else await createActor(draft);
-      cancelEditing();
-      setRevision((value) => value + 1);
-    } catch (cause) { setError(message(cause, "Не удалось сохранить актёра")); }
-    finally { setSaving(false); }
+  async function saveActor(draft: ActorInput) {
+    if (editor === "new") await createActor(draft);
+    else if (editor) await updateActor(editor.id, draft);
+    setEditor(null);
+    setListRequest((current) => ({ ...current, page: 0, refresh: current.refresh + 1 }));
   }
 
   async function remove(actor: ActorListItem) {
-    if (!window.confirm(`Удалить актёра «${actor.full_name}»?\n\nОн будет удалён из всех фильмов, сами фильмы останутся.`)) return;
+    if (confirmDelete && !window.confirm(`Удалить актёра «${actor.full_name}»?\n\nОн будет удалён из всех фильмов, сами фильмы останутся.`)) return;
     setSaving(true);
     setError("");
     try {
       await deleteActor(actor.id);
-      if (editingId === actor.id) cancelEditing();
-      setRevision((value) => value + 1);
+      if (editor !== "new" && editor?.id === actor.id) setEditor(null);
+      setListRequest((current) => ({ ...current, page: 0, refresh: current.refresh + 1 }));
     } catch (cause) { setError(message(cause, "Не удалось удалить актёра")); }
     finally { setSaving(false); }
   }
 
-  function cancelEditing() { setEditingId(null); setDraft(emptyActorInput()); }
+  async function showActor(actor: ActorListItem) {
+    const requestId = ++detailRequestId.current;
+    setDetailTarget(actor);
+    setSelectedActor(null);
+    setDetailsLoading(true);
+    setDetailError("");
+    try {
+      const details = await getActor(actor.id);
+      if (requestId === detailRequestId.current) setSelectedActor(details);
+    } catch (cause) {
+      if (requestId === detailRequestId.current) setDetailError(message(cause, "Не удалось открыть карточку актёра"));
+    } finally {
+      if (requestId === detailRequestId.current) setDetailsLoading(false);
+    }
+  }
 
-  function toggleVideo(videoId: string) {
-    change({ videoIds: draft.videoIds.includes(videoId)
-      ? draft.videoIds.filter((id) => id !== videoId)
-      : [...draft.videoIds, videoId] });
+  function closeActor() {
+    detailRequestId.current += 1;
+    setDetailTarget(null);
+    setSelectedActor(null);
+    setDetailError("");
+    setDetailsLoading(false);
+  }
+
+  function changeBirthFilter(field: "bornAfter" | "bornBefore", value: string) {
+    setListRequest((current) => ({ ...current, [field]: value, page: 0, refresh: current.refresh + 1 }));
   }
 
   return (
     <main className="page-shell actors-page">
       <section className="page-heading compact-heading actors-heading">
-        <div><span className="eyebrow">Cast management</span><h1>Актёры</h1></div>
-        <p>Создавайте карточки актёров и назначайте им фильмы. Удаление актёра не удаляет видео.</p>
+        <div><span className="eyebrow">{managementMode ? "Управление медиатекой" : "Люди на экране"}</span><h1>Актёры</h1></div>
+        <div className="page-heading-actions">
+          <p>{managementMode ? "Создавайте карточки актёров и связывайте их с фильмами." : "Узнайте больше об актёрах и фильмах с их участием."}</p>
+          <div className="actor-heading-buttons">
+            {!managementMode && <button className="button button-primary" type="button" onClick={() => setEditor("new")}>+ Добавить актёра</button>}
+            <button className="button button-ghost" type="button" onClick={managementMode ? onBrowse : onManage}>{managementMode ? "← К актёрам" : "Настроить актёров"}</button>
+          </div>
+        </div>
       </section>
 
       {error && <div className="alert error wide-alert">{error}</div>}
 
-      <section className="actor-workspace">
-        <form className="actor-form" onSubmit={(event) => void submit(event)}>
-          <header>
-            <div><span className="panel-label">{editingId ? "Редактирование" : "Новая карточка"}</span><h2>{editingId ? draft.fullName : "Добавить актёра"}</h2></div>
-            <button type="button" className="button button-ghost" onClick={() => setDraft(generateActorInput(videos.map((video) => video.id)))} disabled={saving}>Сгенерировать данные</button>
-          </header>
-
-          <div className="actor-profile-fields">
-            <div className="actor-avatar-preview">
-              {draft.avatarUrl ? <img src={draft.avatarUrl} alt="Предпросмотр аватарки" /> : <span>{initials(draft.fullName)}</span>}
-            </div>
-            <div className="actor-fields-grid">
-              <label><span>Полное имя</span><input value={draft.fullName} onChange={(e) => change({ fullName: e.target.value })} maxLength={255} required disabled={saving} /></label>
-              <label><span>Год рождения</span><input type="number" min="1800" max={new Date().getFullYear()} value={draft.birthYear} onChange={(e) => change({ birthYear: Number(e.target.value) })} required disabled={saving} /></label>
-              <label><span>Страна</span><input value={draft.country} onChange={(e) => change({ country: e.target.value })} maxLength={100} required disabled={saving} /></label>
-              <label><span>URL аватарки</span><input type="url" value={draft.avatarUrl} onChange={(e) => change({ avatarUrl: e.target.value })} maxLength={2048} placeholder="https://…" disabled={saving} /></label>
-            </div>
-          </div>
-
-          <label className="actor-biography"><span>Биография</span><textarea value={draft.biography} onChange={(e) => change({ biography: e.target.value })} maxLength={5000} rows={5} disabled={saving} /><small>{draft.biography.length}/5000</small></label>
-
-          <fieldset className="actor-film-picker" disabled={saving}>
-            <legend>Фильмография · выбрано {draft.videoIds.length}</legend>
-            {videos.length === 0 ? <p>Сначала загрузите видео.</p> : (
-              <div>{videos.map((video) => (
-                <label className={draft.videoIds.includes(video.id) ? "selected" : ""} key={video.id}>
-                  <input type="checkbox" checked={draft.videoIds.includes(video.id)} onChange={() => toggleVideo(video.id)} />
-                  {video.preview_url ? <img src={video.preview_url} alt="" /> : <span className="actor-film-placeholder">▶</span>}
-                  <strong>{video.name}</strong><small>{video.release_year}</small>
-                </label>
-              ))}</div>
-            )}
-          </fieldset>
-
-          <div className="actor-form-actions">
-            <button className="button button-primary" type="submit" disabled={saving}>{saving ? "Сохраняем…" : editingId ? "Сохранить изменения" : "Создать актёра"}</button>
-            {editingId && <button className="button button-ghost" type="button" onClick={cancelEditing} disabled={saving}>Отмена</button>}
-          </div>
-        </form>
-
+      <section className={`actor-workspace ${managementMode ? "" : "browse-mode"}`}>
         <section className="actor-directory">
-          <header><div><span className="panel-label">Справочник</span><h2>Все актёры</h2></div><input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} placeholder="Поиск по имени" /></header>
-          {loading ? <p className="actors-empty">Загружаем актёров…</p> : actors.length === 0 ? <p className="actors-empty">Актёров пока нет.</p> : (
+          <header><div className="actor-directory-heading"><span className="panel-label">Справочник</span><h2>Все актёры</h2></div><div className="actor-directory-tools"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по имени" aria-label="Поиск актёров по имени" />{managementMode && <button className="button button-primary" type="button" onClick={() => setEditor("new")}>+ Добавить актёра</button>}</div></header>
+          <div className="actor-filters">
+            <label><span>Родился не раньше</span><input type="date" min="1800-01-01" max={listRequest.bornBefore || undefined} value={listRequest.bornAfter} onChange={(event) => changeBirthFilter("bornAfter", event.target.value)} /></label>
+            <label><span>Родился не позже</span><input type="date" min={listRequest.bornAfter || "1800-01-01"} max={new Date().toISOString().slice(0, 10)} value={listRequest.bornBefore} onChange={(event) => changeBirthFilter("bornBefore", event.target.value)} /></label>
+            {(listRequest.bornAfter || listRequest.bornBefore) && <button type="button" className="button button-ghost" onClick={() => setListRequest((current) => ({ ...current, bornAfter: "", bornBefore: "", page: 0, refresh: current.refresh + 1 }))}>Сбросить даты</button>}
+            <small>Для актёров без точной даты учитывается год рождения.</small>
+          </div>
+          {actors.length === 0 ? <p className="actors-empty">{loading ? "Загружаем актёров…" : error ? "Не удалось загрузить актёров." : query.trim() ? "Актёры не найдены." : "Актёров пока нет."}</p> : (
             <div className="actor-list">{actors.map((actor) => (
-              <article className="actor-card" key={actor.id}>
-                <div className="actor-card-avatar">{actor.avatar_url ? <img src={actor.avatar_url} alt="" /> : <span>{initials(actor.full_name)}</span>}</div>
-                <div className="actor-card-info"><h3>{actor.full_name}</h3><p>{actor.country} · {actor.birth_year}</p><small>{actor.films_count} в фильмографии</small></div>
-                <div className="actor-card-actions"><button type="button" onClick={() => void edit(actor)} disabled={saving}>Редактировать</button><button type="button" onClick={() => void remove(actor)} disabled={saving}>Удалить</button></div>
-              </article>
+              managementMode ? (
+                <article className="actor-card" key={actor.id}>
+                  <div className="actor-card-avatar">{actor.avatar_url ? <img src={actor.avatar_url} alt="" /> : <span>{initials(actor.full_name)}</span>}</div>
+                  <div className="actor-card-info"><h3>{actor.full_name}</h3><p>{actor.country} · {actor.birth_year}</p><small>{actor.films_count} в фильмографии</small></div>
+                  <div className="actor-card-actions"><button type="button" onClick={() => void edit(actor)} disabled={saving}>Редактировать</button><button type="button" onClick={() => void remove(actor)} disabled={saving}>Удалить</button></div>
+                </article>
+              ) : (
+                <button className="actor-feature-card" key={actor.id} type="button" onClick={() => void showActor(actor)} aria-label={`Подробнее об актёре ${actor.full_name}`}>
+                  {actor.avatar_url ? <img src={actor.avatar_url} alt="" loading="lazy" /> : <span className="actor-feature-placeholder">{initials(actor.full_name)}</span>}
+                  <span className="actor-feature-shade" aria-hidden="true" />
+                  <span className="actor-feature-name">{actor.full_name}</span>
+                </button>
+              )
             ))}</div>
           )}
-          <nav className="pagination"><button type="button" onClick={() => setPage((v) => v - 1)} disabled={!page || loading}>← Назад</button><span>{page + 1}</span><button type="button" onClick={() => setPage((v) => v + 1)} disabled={!hasNext || loading}>Вперёд →</button></nav>
+          {hasMore && actors.length > 0 && <div className="actor-load-more" ref={loadMoreRef} aria-hidden="true" />}
+          {loading && actors.length > 0 && <p className="actor-list-status" role="status">Загружаем ещё актёров…</p>}
+          {error && <button className="button button-ghost actor-retry" type="button" onClick={() => setListRequest((current) => ({ ...current, refresh: current.refresh + 1 }))}>Повторить загрузку</button>}
         </section>
       </section>
+      {detailTarget && <ActorDetailsModal preview={detailTarget} actor={selectedActor} loading={detailsLoading} error={detailError} onClose={closeActor} onRetry={() => void showActor(detailTarget)} onWatchVideo={onWatchVideo} />}
+      {editor && <ActorEditorModal key={editor === "new" ? "new" : editor.id} actor={editor === "new" ? null : editor} onClose={() => setEditor(null)} onSave={saveActor} />}
     </main>
   );
 }

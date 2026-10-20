@@ -13,5 +13,9 @@ internal interface GenreRepository {
 
     fun findByName(name: String): Genre?
 
+    fun findVideoIds(genreId: UUID): List<UUID>
+
+    fun replaceVideoIds(genreId: UUID, videoIds: Collection<UUID>)
+
     fun delete(genre: Genre)
 }

@@ -5,11 +5,13 @@ import type { AuthSession } from "../lib/types";
 
 interface AuthPageProps {
   mode: "login" | "register";
+  themeMode: "system" | "light" | "dark";
+  onThemeModeChange: (mode: "system" | "light" | "dark") => void;
   onAuthenticated: (session: AuthSession) => void;
   onNavigate: (mode: "login" | "register") => void;
 }
 
-export function AuthPage({ mode, onAuthenticated, onNavigate }: AuthPageProps) {
+export function AuthPage({ mode, themeMode, onThemeModeChange, onAuthenticated, onNavigate }: AuthPageProps) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -61,18 +63,30 @@ export function AuthPage({ mode, onAuthenticated, onNavigate }: AuthPageProps) {
 
   return (
     <main className="auth-page">
+      <label className="theme-picker auth-theme-picker" title="Тема оформления">
+        <span aria-hidden="true">◐</span>
+        <select
+          value={themeMode}
+          onChange={(event) => onThemeModeChange(event.target.value as "system" | "light" | "dark")}
+          aria-label="Тема оформления"
+        >
+          <option value="system">Системная</option>
+          <option value="light">Светлая</option>
+          <option value="dark">Тёмная</option>
+        </select>
+      </label>
       <section className="auth-visual">
         <a className="brand auth-brand" href="#/login" aria-label="Velure">
           <span className="brand-mark" aria-hidden="true">V</span>
           <span>
             <strong>Velure</strong>
-            <small>Media console</small>
+            <small>Ваша медиатека</small>
           </span>
         </a>
         <div className="auth-statement">
-          <span className="eyebrow">Video operations</span>
-          <h1>Контроль над медиатекой.</h1>
-          <p>Загрузка, каталог и воспроизведение видео в одной рабочей панели.</p>
+          <span className="eyebrow">Фильмы всегда рядом</span>
+          <h1>Ваши истории начинаются здесь.</h1>
+          <p>Открывайте новое, продолжайте просмотр и собирайте свою коллекцию.</p>
         </div>
         <div className="auth-signal" aria-hidden="true">
           <span>01</span><span>02</span><span>03</span>
@@ -85,7 +99,7 @@ export function AuthPage({ mode, onAuthenticated, onNavigate }: AuthPageProps) {
           <h2>{isRegister ? "Регистрация" : "С возвращением"}</h2>
           <p>
             {isRegister
-              ? "Создайте учётную запись для доступа к управлению видео."
+              ? "Создайте учётную запись, чтобы сохранять фильмы и историю просмотра."
               : "Войдите, чтобы продолжить работу с медиатекой."}
           </p>
 

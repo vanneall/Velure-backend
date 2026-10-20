@@ -49,6 +49,13 @@ internal class ReviewService(
         return repository.findAllByVideoIdOrderByCreatedAtDesc(videoId, PageRequest.of(page, size)).content
     }
 
+    @Transactional(readOnly = true)
+    fun findAuthorNames(userIds: Collection<UUID>): Map<UUID, String> =
+        if (userIds.isEmpty()) emptyMap()
+        else repository.findAuthorNames(userIds).associate { author ->
+            author.userId to "${author.firstName} ${author.lastName}".trim()
+        }
+
     @Transactional
     fun remove(userId: UUID, videoId: UUID) {
         repository.deleteByUserIdAndVideoId(userId, videoId)

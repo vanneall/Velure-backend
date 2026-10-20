@@ -1,6 +1,7 @@
 package com.points.velurebackend.review.internal.domain
 
 import com.points.velurebackend.review.internal.data.ReviewEntity
+import com.points.velurebackend.review.internal.data.ReviewAuthorProjection
 import com.points.velurebackend.review.internal.data.ReviewRepository
 import com.points.velurebackend.video.VideoCatalog
 import org.junit.jupiter.api.Test
@@ -100,6 +101,24 @@ class ReviewServiceTest {
 
         assertEquals(ReviewErrorCode.VIDEO_NOT_FOUND, exception.errorCode)
         verify(repository, never()).save(any())
+    }
+
+    @Test
+    fun `resolves review authors in one lookup`() {
+        whenever(repository.findAuthorNames(setOf(USER_ID))).thenReturn(listOf(object : ReviewAuthorProjection {
+            override val userId = USER_ID
+            override val firstName = "Иван"
+            override val lastName = "Петров"
+        }))
+
+        assertEquals(mapOf(USER_ID to "Иван Петров"), service.findAuthorNames(setOf(USER_ID)))
+        verify(repository).findAuthorNames(setOf(USER_ID))
+    }
+
+    @Test
+    fun `does not query authors for an empty review page`() {
+        assertEquals(emptyMap(), service.findAuthorNames(emptySet()))
+        verify(repository, never()).findAuthorNames(any())
     }
 
     private companion object {

@@ -1,14 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { logout, updateProfile } from "../lib/api";
 import type { AuthSession, UserProfile } from "../lib/types";
+import type { AppPage } from "./Header";
 
 interface ProfilePageProps {
   session: AuthSession;
   onProfileUpdated: (profile: UserProfile) => void;
   onLoggedOut: () => void;
+  onNavigate: (page: AppPage) => void;
 }
 
-export function ProfilePage({ session, onProfileUpdated, onLoggedOut }: ProfilePageProps) {
+export function ProfilePage({ session, onProfileUpdated, onLoggedOut, onNavigate }: ProfilePageProps) {
   const [firstName, setFirstName] = useState(session.profile.firstName ?? "");
   const [lastName, setLastName] = useState(session.profile.lastName ?? "");
   const [email, setEmail] = useState(session.profile.email);
@@ -65,11 +67,17 @@ export function ProfilePage({ session, onProfileUpdated, onLoggedOut }: ProfileP
     <main className="page-shell profile-page">
       <section className="page-heading profile-heading">
         <div>
-          <span className="eyebrow">Account</span>
+          <span className="eyebrow">Ваше пространство</span>
           <h1>Профиль</h1>
         </div>
-        <p>Личные данные и текущая сессия административной панели.</p>
+        <p>Ваши данные, сохранённые фильмы и настройки просмотра.</p>
       </section>
+
+      <nav className="profile-shortcuts" aria-label="Разделы профиля">
+        <button type="button" onClick={() => onNavigate("watch-later")}><span>◌</span><strong>Смотреть позже</strong><small>Список сохранённых фильмов</small></button>
+        <button type="button" onClick={() => onNavigate("watch-history")}><span>◷</span><strong>История</strong><small>Продолжить с нужного места</small></button>
+        <button type="button" onClick={() => onNavigate("settings")}><span>◐</span><strong>Настройки</strong><small>Оформление и плеер</small></button>
+      </nav>
 
       <section className="profile-card profile-editor-card">
         <div className="profile-avatar-large" aria-label={`Аватар пользователя ${displayName}`}>
@@ -84,7 +92,7 @@ export function ProfilePage({ session, onProfileUpdated, onLoggedOut }: ProfileP
           <div className="profile-identity">
             <span className="panel-label">Данные пользователя</span>
             <h2>{displayName}</h2>
-            <p>{session.profile.id ? `ID ${session.profile.id}` : "Активный профиль"}</p>
+            <p>{session.profile.email}</p>
           </div>
 
           <div className="form-row">
@@ -120,7 +128,7 @@ export function ProfilePage({ session, onProfileUpdated, onLoggedOut }: ProfileP
           </label>
 
           <label>
-            <span>URL аватара</span>
+            <span>Ссылка на фото профиля</span>
             <input
               type="url"
               value={avatarUrl}

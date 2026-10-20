@@ -13,15 +13,17 @@ const biographies = [
 ];
 
 export function emptyActorInput(): ActorInput {
-  return { fullName: "", birthYear: 1985, country: "", biography: "", avatarUrl: "", videoIds: [] };
+  return { fullName: "", birthYear: 1985, birthDate: "", country: "", biography: "", avatarUrl: "", videoIds: [] };
 }
 
 export function generateActorInput(videoIds: string[]): ActorInput {
   const [fullName, country] = pick(people);
+  const birthYear = random(1950, 2002);
   return {
     fullName,
     country,
-    birthYear: random(1950, 2002),
+    birthYear,
+    birthDate: `${birthYear}-${String(random(1, 12)).padStart(2, "0")}-${String(random(1, 28)).padStart(2, "0")}`,
     biography: pick(biographies),
     avatarUrl: `https://i.pravatar.cc/600?img=${random(1, 70)}`,
     videoIds: [...videoIds].sort(() => Math.random() - 0.5).slice(0, Math.min(videoIds.length, random(1, 3))),

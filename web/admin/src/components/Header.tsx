@@ -1,52 +1,67 @@
+import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import type { UserProfile } from "../lib/types";
 
-export type AppPage = "videos" | "watch-later" | "watch-history" | "upload" | "genres" | "actors" | "watch" | "profile";
+export type AppPage = "home" | "watch-later" | "watch-history" | "upload" | "genres" | "actors" | "profile" | "manage" | "manage-videos" | "manage-genres" | "manage-actors" | "settings";
 
 interface HeaderProps {
   activePage: AppPage;
   profile: UserProfile;
   onNavigate: (page: AppPage) => void;
+  onSearch: (query: string) => void;
 }
 
-export function Header({ activePage, profile, onNavigate }: HeaderProps) {
+export function Header({ activePage, profile, onNavigate, onSearch }: HeaderProps) {
   const displayName = profile.firstName || profile.email.split("@")[0];
+  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    if (activePage !== "home") setQuery("");
+  }, [activePage]);
+
+  function search(event: FormEvent) {
+    event.preventDefault();
+    onSearch(query.trim());
+  }
 
   return (
     <header className="app-header">
-      <a
-        className="brand"
-        href="#/videos"
-        onClick={() => onNavigate("videos")}
-        aria-label="Velure Console"
-      >
-        <span className="brand-mark" aria-hidden="true">V</span>
-        <span>
-          <strong>Velure</strong>
-          <small>Media console</small>
-        </span>
-      </a>
-
-      <nav className="main-nav" aria-label="Основная навигация">
-        <NavLink page="videos" label="Видеотека" activePage={activePage} onNavigate={onNavigate} />
-        <NavLink page="watch-later" label="Смотреть позже" activePage={activePage} onNavigate={onNavigate} />
-        <NavLink page="watch-history" label="История" activePage={activePage} onNavigate={onNavigate} />
-        <NavLink page="upload" label="Загрузка" activePage={activePage} onNavigate={onNavigate} />
-        <NavLink page="genres" label="Жанры" activePage={activePage} onNavigate={onNavigate} />
-        <NavLink page="actors" label="Актёры" activePage={activePage} onNavigate={onNavigate} />
-        <NavLink page="watch" label="Просмотр" activePage={activePage} onNavigate={onNavigate} />
-      </nav>
-
-      <a className="profile-link" href="#/profile" onClick={() => onNavigate("profile")}>
-        <span>
-          <strong>{displayName}</strong>
-          <small>{profile.email}</small>
-        </span>
+      <a className="header-profile" href="#/profile" onClick={(event) => navigate(event, "profile", onNavigate)}>
         <span className="profile-avatar" aria-hidden="true">
           {profile.avatarUrl
             ? <img src={profile.avatarUrl} alt="" />
             : displayName[0]?.toUpperCase() ?? "V"}
         </span>
+        <span>
+          <strong>{displayName}</strong>
+          <small>Профиль</small>
+        </span>
       </a>
+
+      <a
+        className="brand"
+        href="#/home"
+        onClick={(event) => navigate(event, "home", onNavigate)}
+        aria-label="Velure"
+      >
+        <span className="brand-mark" aria-hidden="true">V</span>
+        <strong>Velure</strong>
+      </a>
+
+      <nav className="main-nav" aria-label="Основная навигация">
+        <NavLink page="home" label="Главная" activePage={activePage} onNavigate={onNavigate} />
+        <NavLink page="genres" label="Жанры" activePage={activePage} onNavigate={onNavigate} />
+        <NavLink page="actors" label="Актёры" activePage={activePage} onNavigate={onNavigate} />
+        <NavLink page="watch-later" label="Моё" activePage={activePage} onNavigate={onNavigate} />
+      </nav>
+
+      <div className="header-actions">
+        <form className="header-search" role="search" onSubmit={search}>
+          <span aria-hidden="true">⌕</span>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Найти фильм" aria-label="Поиск видео" />
+        </form>
+        <a className={`header-manage-link ${activePage.startsWith("manage") || activePage === "upload" ? "active" : ""}`} href="#/manage" onClick={(event) => navigate(event, "manage", onNavigate)}>Управление</a>
+        <a className="header-settings-link" href="#/settings" onClick={(event) => navigate(event, "settings", onNavigate)} aria-label="Настройки" title="Настройки">⚙</a>
+      </div>
     </header>
   );
 }
@@ -61,11 +76,16 @@ interface NavLinkProps {
 function NavLink({ page, label, activePage, onNavigate }: NavLinkProps) {
   return (
     <a
-      className={activePage === page ? "active" : ""}
+      className={activePage === page || (page === "watch-later" && activePage === "watch-history") ? "active" : ""}
       href={`#/${page}`}
-      onClick={() => onNavigate(page)}
+      onClick={(event) => navigate(event, page, onNavigate)}
     >
       {label}
     </a>
   );
+}
+
+function navigate(event: MouseEvent<HTMLAnchorElement>, page: AppPage, onNavigate: (page: AppPage) => void) {
+  event.preventDefault();
+  onNavigate(page);
 }

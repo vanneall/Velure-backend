@@ -17,6 +17,10 @@ interface VideoListPageProps {
   onWatchVideo: (videoId: string) => void;
   watchLaterOnly?: boolean;
   watchHistoryOnly?: boolean;
+  managementMode?: boolean;
+  confirmDelete?: boolean;
+  initialQuery?: string;
+  initialGenre?: string;
 }
 
 const PAGE_SIZE = 9;
@@ -25,13 +29,17 @@ export function VideoListPage({
   onWatchVideo,
   watchLaterOnly = false,
   watchHistoryOnly = false,
+  managementMode = false,
+  confirmDelete = true,
+  initialQuery = "",
+  initialGenre = "",
 }: VideoListPageProps) {
   const [page, setPage] = useState(0);
   const [items, setItems] = useState<VideoListItem[]>([]);
   const [hasNextPage, setHasNextPage] = useState(false);
-  const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [selectedGenre, setSelectedGenre] = useState("");
+  const [query, setQuery] = useState(initialQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery.trim().toLowerCase());
+  const [selectedGenre, setSelectedGenre] = useState(initialGenre);
   const [genres, setGenres] = useState<Genre[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -40,6 +48,13 @@ export function VideoListPage({
   const [refreshRevision, setRefreshRevision] = useState(0);
   const [error, setError] = useState("");
   const pageCache = useRef(new Map<string, VideoListItem[]>());
+
+  useEffect(() => {
+    setQuery(initialQuery);
+    setDebouncedQuery(initialQuery.trim().toLowerCase());
+    setSelectedGenre(initialGenre);
+    setPage(0);
+  }, [initialGenre, initialQuery]);
 
   useEffect(() => {
     getGenres()
@@ -135,7 +150,7 @@ export function VideoListPage({
   }
 
   async function removeVideo(video: VideoListItem) {
-    const confirmed = window.confirm(
+    const confirmed = !confirmDelete || window.confirm(
       `Удалить видео «${video.name}»?\n\nID: ${video.id}\n\nЭто действие нельзя отменить.`,
     );
     if (!confirmed) return;
@@ -207,9 +222,9 @@ export function VideoListPage({
     <main className="page-shell catalog-page">
       <section className="page-heading catalog-heading">
         <div>
-          <span className="eyebrow">Media library</span>
+          <span className="eyebrow">{managementMode ? "Управление медиатекой" : "Личная коллекция"}</span>
           <h1>
-            {watchLaterOnly ? "Смотреть позже" : watchHistoryOnly ? "История" : "Видео"}
+            {watchLaterOnly ? "Смотреть позже" : watchHistoryOnly ? "История" : "Все фильмы"}
           </h1>
         </div>
         <div className="catalog-tools">
@@ -255,6 +270,13 @@ export function VideoListPage({
           )}
         </div>
       </section>
+
+      {!managementMode && (watchLaterOnly || watchHistoryOnly) && (
+        <nav className="collection-tabs" aria-label="Моя коллекция">
+          <a href="#/watch-later" className={watchLaterOnly ? "active" : ""}>Смотреть позже</a>
+          <a href="#/watch-history" className={watchHistoryOnly ? "active" : ""}>История просмотров</a>
+        </nav>
+      )}
 
       {error && <div className="alert error wide-alert">{error}</div>}
 
@@ -318,13 +340,13 @@ export function VideoListPage({
                       </div>
                     </div>
                   )}
-                  <dl>
+                  {managementMode && <dl>
                     <div><dt>Размер</dt><dd>{formatBytes(video.size_bytes)}</dd></div>
-                    <div><dt>Duration</dt><dd>{formatDuration(video.duration_seconds)}</dd></div>
+                    <div><dt>Длительность</dt><dd>{formatDuration(video.duration_seconds)}</dd></div>
                     <div><dt>Год</dt><dd>{video.release_year}</dd></div>
                     <div><dt>Возрастной рейтинг</dt><dd>{video.age_rating}</dd></div>
-                  </dl>
-                  <code title={video.id}>{video.id}</code>
+                  </dl>}
+                  {managementMode && <code title={video.id}>{video.id}</code>}
                   <div className="card-actions">
                     <button className="card-open" type="button" onClick={() => onWatchVideo(video.id)}>
                       Открыть <span aria-hidden="true">↗</span>
@@ -350,7 +372,7 @@ export function VideoListPage({
                           >
                             {deletingId === video.id ? "Удаляем…" : "Убрать из истории"}
                           </button>
-                        ) : (
+                        ) : managementMode ? (
                         <button
                           className="card-delete"
                           type="button"
@@ -359,7 +381,7 @@ export function VideoListPage({
                         >
                           {deletingId === video.id ? "Удаляем…" : "Удалить"}
                         </button>
-                        )
+                        ) : null
                       )}
                     </div>
                   </div>

@@ -16,27 +16,34 @@ internal class GenreService(
 ) {
 
     @Transactional
-    fun create(name: String): Genre {
+    fun create(name: String, videoIds: Collection<UUID> = emptyList()): Genre {
         val normalizedName = validateName(name)
         if (repository.findByName(normalizedName) != null) {
             throw VideoException(VideoErrorCode.INVALID_REQUEST, "Genre already exists")
         }
         val now = Instant.now()
-        return saveUnique(Genre(UUID.randomUUID(), normalizedName, now, now))
+        val created = saveUnique(Genre(UUID.randomUUID(), normalizedName, now, now))
+        repository.replaceVideoIds(created.id, videoIds)
+        return created
     }
 
     @Transactional(readOnly = true)
     fun getAll(): List<Genre> = repository.findAll()
 
+    @Transactional(readOnly = true)
+    fun findVideoIds(genreId: UUID): List<UUID> = repository.findVideoIds(genreId)
+
     @Transactional
-    fun update(id: UUID, name: String): Genre {
+    fun update(id: UUID, name: String, videoIds: Collection<UUID>? = null): Genre {
         val genre = findById(id)
         val normalizedName = validateName(name)
         val duplicate = repository.findByName(normalizedName)
         if (duplicate != null && duplicate.id != id) {
             throw VideoException(VideoErrorCode.INVALID_REQUEST, "Genre already exists")
         }
-        return saveUnique(genre.copy(name = normalizedName, updatedAt = Instant.now()))
+        val updated = saveUnique(genre.copy(name = normalizedName, updatedAt = Instant.now()))
+        if (videoIds != null) repository.replaceVideoIds(id, videoIds)
+        return updated
     }
 
     @Transactional

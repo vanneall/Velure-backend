@@ -3,7 +3,11 @@ import { AuthPage } from "./components/AuthPage";
 import { ActorsPage } from "./components/ActorsPage";
 import { Header, type AppPage } from "./components/Header";
 import { GenresPage } from "./components/GenresPage";
+import { HomePage } from "./components/HomePage";
+import { ManagePage } from "./components/ManagePage";
+import { ManagementNav } from "./components/ManagementNav";
 import { ProfilePage } from "./components/ProfilePage";
+import { SettingsPage } from "./components/SettingsPage";
 import { UploadPage } from "./components/UploadPage";
 import { VideoListPage } from "./components/VideoListPage";
 import { WatchPage } from "./components/WatchPage";
@@ -15,23 +19,29 @@ import {
 } from "./lib/auth";
 import { getProfile } from "./lib/api";
 import type { AuthSession } from "./lib/types";
+import { defaultPreferences, loadPreferences, savePreferences, type Preferences } from "./lib/preferences";
 
-type RoutePage = AppPage | "login" | "register";
+type RoutePage = AppPage | "login" | "register" | "watch";
 
 interface Route {
   page: RoutePage;
   videoId: string;
+  query: string;
+  genre: string;
 }
 
 function routeFromHash(): Route {
   const [path, search = ""] = window.location.hash.slice(1).split("?");
   const parameters = new URLSearchParams(search);
-  const requestedPage = path.replace(/^\//, "") as RoutePage;
-  const knownPages: RoutePage[] = ["login", "register", "videos", "watch-later", "watch-history", "upload", "genres", "actors", "watch", "profile"];
+  const requestedPage = path.replace(/^\//, "");
+  const normalizedPage = (requestedPage === "videos" || requestedPage === "watch" ? "home" : requestedPage) as RoutePage;
+  const knownPages: RoutePage[] = ["login", "register", "home", "watch-later", "watch-history", "upload", "genres", "actors", "profile", "manage", "manage-videos", "manage-genres", "manage-actors", "settings"];
 
   return {
-    page: knownPages.includes(requestedPage) ? requestedPage : "videos",
+    page: knownPages.includes(normalizedPage) ? normalizedPage : "home",
     videoId: parameters.get("id") ?? "",
+    query: parameters.get("query") ?? "",
+    genre: parameters.get("genre") ?? "",
   };
 }
 
@@ -39,6 +49,32 @@ export default function App() {
   const initialRoute = routeFromHash();
   const [route, setRoute] = useState(initialRoute);
   const [session, setSession] = useState<AuthSession | null>(() => getAuthSession());
+  const [preferences, setPreferences] = useState<Preferences>(loadPreferences);
+
+  function changePreferences(patch: Partial<Preferences>) {
+    setPreferences((current) => ({ ...current, ...patch }));
+  }
+
+  useEffect(() => {
+    savePreferences(preferences);
+    document.documentElement.dataset.density = preferences.density;
+    document.documentElement.dataset.cardSize = preferences.cardSize;
+    document.documentElement.dataset.rounded = String(preferences.rounded);
+    document.documentElement.dataset.motion = preferences.animations ? "on" : "off";
+  }, [preferences]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const applyTheme = () => {
+      const resolvedTheme = preferences.theme === "system" ? (media.matches ? "dark" : "light") : preferences.theme;
+      document.documentElement.dataset.theme = resolvedTheme;
+      document.documentElement.dataset.themeMode = preferences.theme;
+    };
+
+    applyTheme();
+    if (preferences.theme === "system") media.addEventListener("change", applyTheme);
+    return () => media.removeEventListener("change", applyTheme);
+  }, [preferences.theme]);
 
   useEffect(() => {
     function handleHashChange() {
@@ -74,23 +110,39 @@ export default function App() {
     if (!session && !isAuthPage) {
       navigate("login");
     } else if (session && isAuthPage) {
-      navigate("videos");
+      navigate("home");
     }
   }, [route.page, session]);
 
   function navigate(page: RoutePage) {
     window.location.hash = `/${page}`;
-    setRoute({ page, videoId: "" });
+    setRoute({ page, videoId: "", query: "", genre: "" });
   }
 
   function watchVideo(videoId: string) {
-    window.location.hash = `/watch?id=${encodeURIComponent(videoId)}`;
-    setRoute({ page: "watch", videoId });
+    const nextRoute = { ...route, page: visiblePage(route.page), videoId };
+    window.location.hash = routeHash(nextRoute);
+    setRoute(nextRoute);
+  }
+
+  function closeVideo() {
+    const nextRoute = { ...route, page: visiblePage(route.page), videoId: "" };
+    window.location.hash = routeHash(nextRoute);
+    setRoute(nextRoute);
+  }
+
+  function openCatalog(query = "", genre = "") {
+    const parameters = new URLSearchParams();
+    if (query) parameters.set("query", query);
+    if (genre) parameters.set("genre", genre);
+    const suffix = parameters.size > 0 ? `?${parameters.toString()}` : "";
+    window.location.hash = `/home${suffix}`;
+    setRoute({ page: "home", videoId: "", query, genre });
   }
 
   function authenticated(nextSession: AuthSession) {
     setSession(nextSession);
-    navigate("videos");
+    navigate("home");
   }
 
   function loggedOut() {
@@ -111,15 +163,15 @@ export default function App() {
       <AuthPage
         key={mode}
         mode={mode}
+        themeMode={preferences.theme}
+        onThemeModeChange={(theme) => changePreferences({ theme })}
         onAuthenticated={authenticated}
         onNavigate={navigate}
       />
     );
   }
 
-  const activePage: AppPage = route.page === "login" || route.page === "register"
-    ? "videos"
-    : route.page;
+  const activePage = visiblePage(route.page);
 
   return (
     <div className="app-frame">
@@ -127,23 +179,49 @@ export default function App() {
         activePage={activePage}
         profile={session.profile}
         onNavigate={navigate}
+        onSearch={(query) => openCatalog(query)}
       />
-      {activePage === "videos" && <VideoListPage onWatchVideo={watchVideo} />}
+      {(activePage.startsWith("manage") || activePage === "upload") && <ManagementNav activePage={activePage} onNavigate={navigate} />}
+      <div className="persistent-home-route" hidden={activePage !== "home"}>
+        <HomePage
+          query={route.query}
+          selectedGenre={route.genre}
+          onWatchVideo={watchVideo}
+          onOpenCatalog={(genre) => openCatalog("", genre)}
+          preferences={preferences}
+        />
+      </div>
       {activePage === "watch-later" && (
         <VideoListPage onWatchVideo={watchVideo} watchLaterOnly />
       )}
       {activePage === "watch-history" && (
         <VideoListPage onWatchVideo={watchVideo} watchHistoryOnly />
       )}
+      {activePage === "manage" && <ManagePage onNavigate={navigate} />}
+      {activePage === "manage-videos" && <VideoListPage onWatchVideo={watchVideo} managementMode confirmDelete={preferences.confirmDelete} />}
+      {activePage === "manage-genres" && <GenresPage managementMode onWatchVideo={watchVideo} onOpenCatalog={(genre) => openCatalog("", genre)} confirmDelete={preferences.confirmDelete} onBrowse={() => navigate("genres")} />}
+      {activePage === "manage-actors" && <ActorsPage managementMode confirmDelete={preferences.confirmDelete} onWatchVideo={watchVideo} onBrowse={() => navigate("actors")} />}
+      {activePage === "settings" && <SettingsPage value={preferences} onChange={changePreferences} onReset={() => setPreferences({ ...defaultPreferences })} />}
       {activePage === "upload" && <UploadPage onWatchVideo={watchVideo} />}
-      {activePage === "genres" && <GenresPage />}
-      {activePage === "actors" && <ActorsPage />}
-      {activePage === "watch" && (
+      {activePage === "genres" && (
+        <GenresPage
+          onWatchVideo={watchVideo}
+          onOpenCatalog={(genre) => openCatalog("", genre)}
+          onManage={() => navigate("manage-genres")}
+          onBrowse={() => navigate("genres")}
+        />
+      )}
+      {activePage === "actors" && <ActorsPage onWatchVideo={watchVideo} onManage={() => navigate("manage-actors")} />}
+      {route.videoId && (
         <WatchPage
           key={route.videoId}
           initialVideoId={route.videoId}
           currentUserId={session.profile.id}
-          onDeleted={() => navigate("videos")}
+          onClose={closeVideo}
+          onDeleted={() => navigate(activePage === "manage-videos" ? "manage-videos" : "home")}
+          managementMode={activePage === "manage-videos"}
+          seekSeconds={preferences.seekSeconds}
+          confirmDelete={preferences.confirmDelete}
         />
       )}
       {activePage === "profile" && (
@@ -151,12 +229,27 @@ export default function App() {
           session={session}
           onProfileUpdated={profileUpdated}
           onLoggedOut={loggedOut}
+          onNavigate={navigate}
         />
       )}
       <footer className="app-footer">
-        <span>VELURE / LOCAL MEDIA OPERATIONS</span>
-        <span>API v1 · S3 multipart</span>
+        <span>Velure</span>
+        <span>Ваша медиатека, ваши истории</span>
       </footer>
     </div>
   );
+}
+
+function routeHash(route: Route): string {
+  const parameters = new URLSearchParams();
+  if (route.query) parameters.set("query", route.query);
+  if (route.genre) parameters.set("genre", route.genre);
+  if (route.videoId) parameters.set("id", route.videoId);
+  const suffix = parameters.size > 0 ? `?${parameters.toString()}` : "";
+  return `/${route.page}${suffix}`;
+}
+
+function visiblePage(page: RoutePage): AppPage {
+  if (page === "login" || page === "register" || page === "watch") return "home";
+  return page;
 }

@@ -115,12 +115,12 @@ export function UploadPage({ onWatchVideo }: UploadPageProps) {
     <main className="page-shell">
       <section className="page-heading">
         <div>
-          <span className="eyebrow">Media ingestion</span>
+          <span className="eyebrow">Управление медиатекой</span>
           <h1>Новое видео</h1>
         </div>
         <p>
-          Файл отправляется частями напрямую в объектное хранилище. Можно
-          покинуть зону выбора — загрузка продолжится в этой вкладке.
+          Выберите MP4, заполните данные фильма и начните загрузку.
+          Прогресс останется на этой странице.
         </p>
       </section>
 

@@ -11,6 +11,8 @@ paths:
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
         - { name: query, in: query, required: false, schema: { type: string, maxLength: 255 } }
+        - { name: born_after, in: query, required: false, description: Родился не раньше этой даты., schema: { type: string, format: date } }
+        - { name: born_before, in: query, required: false, description: Родился не позже этой даты., schema: { type: string, format: date } }
       responses:
         '200':
           description: Список актёров.
@@ -72,6 +74,7 @@ components:
       properties:
         full_name: { type: string, minLength: 1, maxLength: 255 }
         birth_year: { type: integer, minimum: 1800, maximum: 2100 }
+        birth_date: { type: string, format: date, nullable: true }
         country: { type: string, minLength: 1, maxLength: 100 }
         biography: { type: string, maxLength: 5000 }
         # OpenAPI Generator maps a URI-formatted string to java.net.URI. A maxLength here
@@ -90,6 +93,7 @@ components:
         id: { type: string, format: uuid }
         full_name: { type: string }
         birth_year: { type: integer }
+        birth_date: { type: string, format: date, nullable: true }
         country: { type: string }
         biography: { type: string }
         avatar_url: { type: string, format: uri, nullable: true }
@@ -101,6 +105,7 @@ components:
         id: { type: string, format: uuid }
         full_name: { type: string }
         birth_year: { type: integer }
+        birth_date: { type: string, format: date, nullable: true }
         country: { type: string }
         biography: { type: string }
         avatar_url: { type: string, format: uri, nullable: true }
@@ -109,12 +114,13 @@ components:
         updated_at: { type: string, format: date-time }
     ActorFilmResponse:
       type: object
-      required: [id, title, release_year]
+      required: [id, title, release_year, genres]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
         release_year: { type: integer }
         preview_url: { type: string, format: uri, nullable: true }
+        genres: { type: array, items: { type: string } }
     ErrorResponse:
       type: object
       required: [code, description, details, timestamp]

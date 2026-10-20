@@ -22,14 +22,14 @@ internal class GenreController(
 
     override fun postApiV1Genres(genreRequest: GenreRequest): ResponseEntity<GenreResponse> =
         ResponseEntity.status(HttpStatus.CREATED).body(
-            genreService.create(genreRequest.name).toResponse()
+            genreService.create(genreRequest.name, genreRequest.videoIds.orEmpty()).toResponse()
         )
 
     override fun putApiV1GenresByGenreId(
         genreId: UUID,
         genreRequest: GenreRequest
     ): ResponseEntity<GenreResponse> = ResponseEntity.ok(
-        genreService.update(genreId, genreRequest.name).toResponse()
+        genreService.update(genreId, genreRequest.name, genreRequest.videoIds).toResponse()
     )
 
     override fun deleteApiV1GenresByGenreId(genreId: UUID): ResponseEntity<Unit> {
@@ -37,5 +37,5 @@ internal class GenreController(
         return ResponseEntity.noContent().build()
     }
 
-    private fun Genre.toResponse() = GenreResponse(id = id, name = name)
+    private fun Genre.toResponse() = GenreResponse(id = id, name = name, videoIds = genreService.findVideoIds(id))
 }

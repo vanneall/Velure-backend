@@ -309,7 +309,7 @@ paths:
   /api/v1/genres/{genreId}:
     put:
       operationId: putApiV1GenresByGenreId
-      summary: Переименовать жанр
+      summary: Изменить название жанра и связанные фильмы
       tags: [Genre]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -376,12 +376,20 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+        video_ids:
+          type: array
+          uniqueItems: true
+          description: Фильмы жанра. Если поле не передано при изменении, текущие связи сохраняются.
+          items: { type: string, format: uuid }
     GenreResponse:
       type: object
-      required: [id, name]
+      required: [id, name, video_ids]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        video_ids:
+          type: array
+          items: { type: string, format: uuid }
     GenreListResponse:
       type: object
       required: [items]

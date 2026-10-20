@@ -20,12 +20,17 @@ import { VideoMetadataForm } from "./VideoMetadataForm";
 interface WatchPageProps {
   initialVideoId: string;
   currentUserId?: string;
+  onClose: () => void;
   onDeleted: () => void;
+  managementMode?: boolean;
+  seekSeconds?: 5 | 10 | 30;
+  confirmDelete?: boolean;
 }
 
-const REVIEW_PAGE_SIZE = 5;
+const REVIEW_PREVIEW_SIZE = 10;
+const REVIEW_BATCH_SIZE = 100;
 
-export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPageProps) {
+export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, managementMode = false, seekSeconds = 10, confirmDelete = true }: WatchPageProps) {
   const [video, setVideo] = useState<VideoMetadata | null>(null);
   const [playback, setPlayback] = useState<PlaybackUrlResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,14 +38,17 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [showPlayerTitle, setShowPlayerTitle] = useState(true);
+  const [editingMetadata, setEditingMetadata] = useState(false);
   const [idCopied, setIdCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [updatingWatchLater, setUpdatingWatchLater] = useState(false);
   const [metadataDraft, setMetadataDraft] = useState<VideoMetadataInput | null>(null);
   const [savingMetadata, setSavingMetadata] = useState(false);
   const [reviews, setReviews] = useState<VideoReview[]>([]);
-  const [reviewPage, setReviewPage] = useState(0);
-  const [hasNextReviewPage, setHasNextReviewPage] = useState(false);
+  const [hasMoreReviews, setHasMoreReviews] = useState(false);
+  const [showAllReviews, setShowAllReviews] = useState(false);
+  const [showReviewForm, setShowReviewForm] = useState(false);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [reviewRevision, setReviewRevision] = useState(0);
   const [reviewRating, setReviewRating] = useState(0);
@@ -52,6 +60,16 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastSavedPositionRef = useRef(0);
   const restoredPositionRef = useRef(false);
+  const titleTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      if (titleTimerRef.current !== null) window.clearTimeout(titleTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     void loadVideo(initialVideoId);
@@ -64,18 +82,15 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
     setReviewsLoading(true);
     setReviewError("");
 
-    void getVideoReviews(video.id, reviewPage, REVIEW_PAGE_SIZE)
-      .then(async (response) => {
+    const request = showAllReviews
+      ? loadAllReviews(video.id)
+      : getVideoReviews(video.id, 0, REVIEW_PREVIEW_SIZE + 1).then((response) => response.items);
+
+    void request
+      .then((items) => {
         if (!active) return;
-        setReviews(response.items);
-
-        if (response.items.length < REVIEW_PAGE_SIZE) {
-          setHasNextReviewPage(false);
-          return;
-        }
-
-        const nextPage = await getVideoReviews(video.id, reviewPage + 1, REVIEW_PAGE_SIZE);
-        if (active) setHasNextReviewPage(nextPage.items.length > 0);
+        setHasMoreReviews(!showAllReviews && items.length > REVIEW_PREVIEW_SIZE);
+        setReviews(showAllReviews ? items : items.slice(0, REVIEW_PREVIEW_SIZE));
       })
       .catch((loadError: unknown) => {
         if (active) {
@@ -89,7 +104,7 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
     return () => {
       active = false;
     };
-  }, [video?.id, reviewPage, reviewRevision]);
+  }, [video?.id, reviewRevision, showAllReviews]);
 
   useEffect(() => () => {
     const player = videoRef.current;
@@ -220,6 +235,12 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+
       const target = event.target as HTMLElement | null;
       if (
         target?.matches("input, textarea, button, [contenteditable='true']") ||
@@ -230,10 +251,10 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
 
       if (event.key === "ArrowLeft") {
         event.preventDefault();
-        seekBy(-10);
+        seekBy(-seekSeconds);
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
-        seekBy(10);
+        seekBy(seekSeconds);
       } else if (event.code === "Space") {
         event.preventDefault();
         void togglePlayback();
@@ -242,7 +263,27 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [onClose, seekSeconds]);
+
+  function handlePlaybackStarted() {
+    setIsPlaying(true);
+    setShowPlayerTitle(true);
+    if (titleTimerRef.current !== null) window.clearTimeout(titleTimerRef.current);
+    titleTimerRef.current = window.setTimeout(() => {
+      setShowPlayerTitle(false);
+      titleTimerRef.current = null;
+    }, 1800);
+  }
+
+  function handlePlaybackPaused(position: number) {
+    setIsPlaying(false);
+    setShowPlayerTitle(true);
+    if (titleTimerRef.current !== null) {
+      window.clearTimeout(titleTimerRef.current);
+      titleTimerRef.current = null;
+    }
+    void saveWatchPosition(position, true);
+  }
 
   async function togglePlayback() {
     const player = videoRef.current;
@@ -389,7 +430,8 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
       setMetadataDraft(metadataFromVideo(metadata));
       setReviewRating(metadata.user_rating ?? 0);
       setReviewComment(metadata.user_review_comment ?? "");
-      setReviewPage(0);
+      setShowAllReviews(false);
+      setShowReviewForm(false);
       setReviewNotice("");
       setReviewError("");
 
@@ -411,7 +453,7 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
   async function removeVideo() {
     if (!video) return;
 
-    const confirmed = window.confirm(
+    const confirmed = !confirmDelete || window.confirm(
       `Удалить видео «${video.original_name}»?\n\nID: ${video.id}\n\nЭто действие нельзя отменить.`,
     );
     if (!confirmed) return;
@@ -467,6 +509,7 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
       const updatedVideo = await updateVideoMetadata(video.id, metadataDraft);
       setVideo(updatedVideo);
       setMetadataDraft(metadataFromVideo(updatedVideo));
+      setEditingMetadata(false);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Не удалось сохранить метаданные");
     } finally {
@@ -491,7 +534,8 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
       setReviewComment(savedReview.comment ?? "");
       const refreshedVideo = await getVideo(video.id);
       setVideo(refreshedVideo);
-      setReviewPage(0);
+      setShowAllReviews(false);
+      setShowReviewForm(false);
       setReviewRevision((revision) => revision + 1);
       setReviewNotice(video.user_rating === null ? "Отзыв опубликован." : "Отзыв обновлён.");
     } catch (saveError) {
@@ -514,7 +558,8 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
       setVideo(refreshedVideo);
       setReviewRating(0);
       setReviewComment("");
-      setReviewPage(0);
+      setShowAllReviews(false);
+      setShowReviewForm(false);
       setReviewRevision((revision) => revision + 1);
       setReviewNotice("Отзыв удалён.");
     } catch (deleteError) {
@@ -525,87 +570,50 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
   }
 
   return (
-    <main className="page-shell">
-      <section className="page-heading watch-heading">
-        <div>
-          <span className="eyebrow">Playback inspection</span>
-          <h1>{video?.original_name ?? "Просмотр видео"}</h1>
-          {initialVideoId && (
-            <button
-              type="button"
-              className={`watch-video-id ${idCopied ? "copied" : ""}`}
-              onClick={() => void copyVideoId()}
-              title="Скопировать ID видео"
-            >
-              <span>ID видео</span>
-              <code>{initialVideoId}</code>
-              <strong aria-live="polite">{idCopied ? "Скопировано" : "Копировать"}</strong>
-            </button>
-          )}
-          {video && (
-            <div className="watch-rating-summary" aria-label={ratingSummaryLabel(video)}>
-              <span aria-hidden="true">★</span>
-              <strong>{video.average_rating?.toFixed(1) ?? "—"}</strong>
-              <small>{formatReviewCount(video.ratings_count)}</small>
-            </div>
-          )}
-        </div>
-        <div className="watch-heading-actions">
-          {loading && <span className="watch-loading">Загружаем видео…</span>}
-          {video && (
-            <>
-              <button
-                type="button"
-                className={`button watch-later-button ${video.watch_later ? "active" : ""}`}
-                onClick={() => void toggleWatchLater()}
-                disabled={updatingWatchLater || deleting}
-              >
-                {updatingWatchLater
-                  ? "Сохраняем…"
-                  : video.watch_later ? "✓ В списке" : "+ Смотреть позже"}
-              </button>
-              <button
-                type="button"
-                className="button watch-delete-button"
-                onClick={() => void removeVideo()}
-                disabled={deleting || video.status === "PROCESSING"}
-                title={video.status === "PROCESSING" ? "Дождитесь завершения HLS-обработки" : undefined}
-              >
-                {deleting ? "Удаляем…" : "Удалить видео"}
-              </button>
-            </>
-          )}
-        </div>
-      </section>
+    <main
+      className="watch-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={video?.title ?? "Просмотр фильма"}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <article className="watch-modal">
+        <button className="watch-close" type="button" onClick={onClose} aria-label="Закрыть страницу фильма" title="Закрыть (Esc)">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+            <path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
 
-      {error && <div className="alert error wide-alert">{error}</div>}
+        {error && <div className="alert error watch-overlay-error">{error}</div>}
 
       <section className={`player-shell ${playback ? "loaded" : ""}`}>
         {playback ? (
-          <video
-            ref={videoRef}
-            preload="metadata"
-            onClick={() => void togglePlayback()}
-            onLoadedMetadata={(event) => handleLoadedMetadata(event.currentTarget)}
-            onLoadedData={(event) => restoreSavedPosition(event.currentTarget)}
-            onCanPlay={(event) => restoreSavedPosition(event.currentTarget)}
-            onDurationChange={(event) => {
-              if (Number.isFinite(event.currentTarget.duration)) {
-                setDuration(event.currentTarget.duration);
-              }
-              restoreSavedPosition(event.currentTarget);
-            }}
-            onTimeUpdate={(event) => handleTimeUpdate(event.currentTarget)}
-            onPlay={() => setIsPlaying(true)}
-            onPause={(event) => {
-              setIsPlaying(false);
-              void saveWatchPosition(event.currentTarget.currentTime, true);
-            }}
-            onEnded={(event) => {
-              setIsPlaying(false);
-              void saveWatchPosition(event.currentTarget.duration, true);
-            }}
-          />
+          <>
+            <video
+              ref={videoRef}
+              preload="metadata"
+              onClick={() => void togglePlayback()}
+              onLoadedMetadata={(event) => handleLoadedMetadata(event.currentTarget)}
+              onLoadedData={(event) => restoreSavedPosition(event.currentTarget)}
+              onCanPlay={(event) => restoreSavedPosition(event.currentTarget)}
+              onDurationChange={(event) => {
+                if (Number.isFinite(event.currentTarget.duration)) {
+                  setDuration(event.currentTarget.duration);
+                }
+                restoreSavedPosition(event.currentTarget);
+              }}
+              onTimeUpdate={(event) => handleTimeUpdate(event.currentTarget)}
+              onPlay={handlePlaybackStarted}
+              onPause={(event) => handlePlaybackPaused(event.currentTarget.currentTime)}
+              onEnded={(event) => handlePlaybackPaused(event.currentTarget.duration)}
+            />
+            <div className={`player-title ${showPlayerTitle ? "visible" : ""}`} aria-hidden={!showPlayerTitle}>
+              <span>{isPlaying ? "Сейчас играет" : "Пауза"}</span>
+              <h1>{video?.title ?? "Фильм"}</h1>
+            </div>
+          </>
         ) : (
           <div className="player-empty">
             <span className="play-symbol" aria-hidden="true">▶</span>
@@ -619,6 +627,7 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
             </p>
           </div>
         )}
+        {loading && <span className="player-loading">Загружаем видео…</span>}
       </section>
 
       {playback && (
@@ -626,12 +635,12 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
           <button
             type="button"
             className="seek-button"
-            onClick={() => seekBy(-10)}
-            aria-label="Перемотать на 10 секунд назад"
-            title="Назад на 10 секунд (←)"
+            onClick={() => seekBy(-seekSeconds)}
+            aria-label={`Перемотать на ${seekSeconds} секунд назад`}
+            title={`Назад на ${seekSeconds} секунд (←)`}
           >
             <span aria-hidden="true">↶</span>
-            10 сек
+            {seekSeconds} сек
           </button>
           <button
             type="button"
@@ -646,11 +655,11 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
           <button
             type="button"
             className="seek-button"
-            onClick={() => seekBy(10)}
-            aria-label="Перемотать на 10 секунд вперёд"
-            title="Вперёд на 10 секунд (→)"
+            onClick={() => seekBy(seekSeconds)}
+            aria-label={`Перемотать на ${seekSeconds} секунд вперёд`}
+            title={`Вперёд на ${seekSeconds} секунд (→)`}
           >
-            10 сек
+            {seekSeconds} сек
             <span aria-hidden="true">↷</span>
           </button>
           <label className="seek-timeline">
@@ -672,118 +681,70 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
       )}
 
       {video && (
-        <section className="reviews-section">
-          <div className="review-editor">
-            <span className="panel-label">Ваша оценка</span>
-            <h2>{video.user_rating === null ? "Оценить фильм" : "Изменить отзыв"}</h2>
-            <form onSubmit={(event) => void submitReview(event)}>
-              <div className="review-stars" role="radiogroup" aria-label="Оценка от 1 до 5">
-                {[1, 2, 3, 4, 5].map((rating) => (
-                  <button
-                    key={rating}
-                    type="button"
-                    role="radio"
-                    aria-checked={reviewRating === rating}
-                    aria-label={`${rating} из 5`}
-                    className={rating <= reviewRating ? "active" : ""}
-                    onClick={() => setReviewRating(rating)}
-                    disabled={savingReview || deletingReview}
-                  >
-                    ★
-                  </button>
-                ))}
-                <output>{reviewRating > 0 ? `${reviewRating}/5` : "Не выбрано"}</output>
-              </div>
-              <label className="review-comment-field">
-                <span>Комментарий · необязательно</span>
-                <textarea
-                  value={reviewComment}
-                  onChange={(event) => setReviewComment(event.target.value)}
-                  maxLength={255}
-                  rows={4}
-                  placeholder="Что вам понравилось или не понравилось?"
-                  disabled={savingReview || deletingReview}
-                />
-                <small>{reviewComment.length}/255</small>
-              </label>
-              {reviewError && <div className="alert error review-alert">{reviewError}</div>}
-              {reviewNotice && <p className="review-notice">{reviewNotice}</p>}
-              <div className="review-form-actions">
-                <button
-                  type="submit"
-                  className="button button-primary"
-                  disabled={savingReview || deletingReview || reviewRating === 0}
-                >
-                  {savingReview ? "Сохраняем…" : video.user_rating === null ? "Опубликовать" : "Сохранить изменения"}
-                </button>
-                {video.user_rating !== null && (
-                  <button
-                    type="button"
-                    className="button button-danger"
-                    onClick={() => void removeOwnReview()}
-                    disabled={savingReview || deletingReview}
-                  >
-                    {deletingReview ? "Удаляем…" : "Удалить отзыв"}
-                  </button>
-                )}
-              </div>
-            </form>
-          </div>
+        <section className="movie-details">
+          <div className="movie-details-main">
+            <div className="movie-details-heading">
+              <span className="panel-label">О фильме</span>
+              <button className="button movie-edit-button" type="button" onClick={() => setEditingMetadata((value) => !value)}>
+                {editingMetadata ? "Закрыть редактор" : "Редактировать"}
+              </button>
+            </div>
 
-          <div className="reviews-list-panel">
-            <header>
-              <div>
-                <span className="panel-label">Отзывы зрителей</span>
-                <h2>{formatReviewCount(video.ratings_count)}</h2>
-              </div>
-              {video.average_rating !== null && (
-                <strong><span aria-hidden="true">★</span> {video.average_rating.toFixed(1)}</strong>
-              )}
-            </header>
+            <div className="movie-facts">
+              <span>{video.release_year}</span>
+              <span>{video.age_rating}+</span>
+              <span>{formatTime(video.duration_seconds ?? duration)}</span>
+              {video.average_rating !== null && <span className="movie-fact-rating">★ {video.average_rating.toFixed(1)}</span>}
+              {video.genres.map((genre) => <span key={genre}>{genre}</span>)}
+            </div>
 
-            {reviewsLoading ? (
-              <p className="reviews-placeholder">Загружаем отзывы…</p>
-            ) : reviews.length === 0 ? (
-              <p className="reviews-placeholder">Отзывов пока нет. Вы можете стать первым.</p>
-            ) : (
-              <div className="reviews-list">
-                {reviews.map((review) => (
-                  <article className="review-item" key={review.id}>
-                    <div className="review-item-heading">
-                      <div>
-                        <strong>{review.user_id === currentUserId ? "Ваш отзыв" : `Пользователь ${review.user_id.slice(0, 8)}`}</strong>
-                        <time dateTime={review.updated_at}>{formatReviewDate(review.updated_at)}</time>
-                      </div>
-                      <span aria-label={`Оценка ${review.rating} из 5`}>★ {review.rating}.0</span>
-                    </div>
-                    <p>{review.comment ?? "Пользователь оставил оценку без комментария."}</p>
-                  </article>
-                ))}
+            <p className="movie-description">{video.description || "Описание фильма пока не добавлено."}</p>
+
+            {(video.actors?.length ?? 0) > 0 && (
+              <div className="movie-cast">
+                <h3>В ролях</h3>
+                <div className="movie-cast-list">
+                  {(video.actors ?? []).map((actor) => (
+                    <a className="movie-cast-card" href="#/actors" key={actor.id}>
+                      <span className="movie-cast-photo">
+                        {actor.avatar_url ? <img src={actor.avatar_url} alt={actor.full_name} /> : actor.full_name[0]}
+                      </span>
+                      <strong>{actor.full_name}</strong>
+                    </a>
+                  ))}
+                </div>
               </div>
             )}
-
-            <nav className="review-pagination" aria-label="Пагинация отзывов">
-              <button
-                type="button"
-                onClick={() => setReviewPage((page) => page - 1)}
-                disabled={reviewPage === 0 || reviewsLoading}
-              >
-                ← Назад
-              </button>
-              <span>{reviewPage + 1}</span>
-              <button
-                type="button"
-                onClick={() => setReviewPage((page) => page + 1)}
-                disabled={!hasNextReviewPage || reviewsLoading}
-              >
-                Вперёд →
-              </button>
-            </nav>
           </div>
+
+          <aside className="movie-details-actions">
+            <div className="watch-rating-summary" aria-label={ratingSummaryLabel(video)}>
+              <span aria-hidden="true">★</span>
+              <strong>{video.average_rating?.toFixed(1) ?? "—"}</strong>
+              <small>{formatReviewCount(video.ratings_count)}</small>
+            </div>
+            <button
+              type="button"
+              className={`button watch-later-button ${video.watch_later ? "active" : ""}`}
+              onClick={() => void toggleWatchLater()}
+              disabled={updatingWatchLater || deleting}
+            >
+              {updatingWatchLater ? "Сохраняем…" : video.watch_later ? "✓ В списке" : "+ Смотреть позже"}
+            </button>
+            {managementMode && <button
+              type="button"
+              className="button watch-delete-button"
+              onClick={() => void removeVideo()}
+              disabled={deleting || video.status === "PROCESSING"}
+              title={video.status === "PROCESSING" ? "Дождитесь завершения HLS-обработки" : undefined}
+            >
+              {deleting ? "Удаляем…" : "Удалить видео"}
+            </button>}
+          </aside>
         </section>
       )}
 
-      {video && metadataDraft && (
+      {video && metadataDraft && editingMetadata && (
         <section className="watch-metadata-editor">
           <VideoMetadataForm
             value={metadataDraft}
@@ -804,40 +765,167 @@ export function WatchPage({ initialVideoId, currentUserId, onDeleted }: WatchPag
         </section>
       )}
 
-      <section className="metadata-strip">
-        <div>
-          <span>Файл</span>
-          <strong>{video?.original_name ?? "—"}</strong>
-        </div>
-        <div>
-          <span>Статус</span>
-          <strong className={video?.status === "READY" ? "success-text" : ""}>
-            {video?.status ?? "—"}
-          </strong>
-        </div>
-        <div>
-          <span>Размер</span>
-          <strong>{video ? formatBytes(video.size_bytes) : "—"}</strong>
-        </div>
-        <div>
-          <span>Загружено</span>
-          <strong>{video ? formatDate(video.created_at) : "—"}</strong>
-        </div>
-      </section>
+      {video && (
+        <section className="reviews-section">
+          <header className="reviews-overview-header">
+            <div>
+              <h2>Отзывы зрителей</h2>
+              <p className="reviews-count">{formatReviewCount(video.ratings_count)}</p>
+              {reviewNotice && <p className="review-notice">{reviewNotice}</p>}
+            </div>
+            <div className="reviews-overview-actions">
+              {video.average_rating !== null && (
+                <strong><span aria-hidden="true">★</span> {video.average_rating.toFixed(1)}</strong>
+              )}
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => setShowReviewForm((value) => !value)}
+              >
+                {showReviewForm
+                  ? "Закрыть форму"
+                  : video.user_rating === null ? "Оставить отзыв" : "Изменить свой отзыв"}
+              </button>
+            </div>
+          </header>
 
-      {video && (video.actors?.length ?? 0) > 0 && (
-        <section className="watch-cast">
-          <div><span className="panel-label">В ролях</span><h2>Актёрский состав</h2></div>
-          <div className="watch-cast-list">
-            {(video.actors ?? []).map((actor) => (
-              <a href="#/actors" key={actor.id}>
-                <span>{actor.avatar_url ? <img src={actor.avatar_url} alt="" /> : actor.full_name[0]}</span>
-                <strong>{actor.full_name}</strong>
-              </a>
-            ))}
+          {showReviewForm && (
+            <div className="review-editor">
+              <form onSubmit={(event) => void submitReview(event)}>
+                <div className="review-stars" role="radiogroup" aria-label="Оценка от 1 до 5">
+                  {[1, 2, 3, 4, 5].map((rating) => (
+                    <button
+                      key={rating}
+                      type="button"
+                      role="radio"
+                      aria-checked={reviewRating === rating}
+                      aria-label={`${rating} из 5`}
+                      className={rating <= reviewRating ? "active" : ""}
+                      onClick={() => setReviewRating(rating)}
+                      disabled={savingReview || deletingReview}
+                    >
+                      ★
+                    </button>
+                  ))}
+                  <output>{reviewRating > 0 ? `${reviewRating}/5` : "Не выбрано"}</output>
+                </div>
+                <label className="review-comment-field">
+                  <span>Комментарий · необязательно</span>
+                  <textarea
+                    value={reviewComment}
+                    onChange={(event) => setReviewComment(event.target.value)}
+                    maxLength={255}
+                    rows={4}
+                    placeholder="Что вам понравилось или не понравилось?"
+                    disabled={savingReview || deletingReview}
+                  />
+                  <small>{reviewComment.length}/255</small>
+                </label>
+                {reviewError && <div className="alert error review-alert">{reviewError}</div>}
+                <div className="review-form-actions">
+                  <button
+                    type="submit"
+                    className="button button-primary"
+                    disabled={savingReview || deletingReview || reviewRating === 0}
+                  >
+                    {savingReview ? "Сохраняем…" : video.user_rating === null ? "Опубликовать" : "Сохранить изменения"}
+                  </button>
+                  {video.user_rating !== null && (
+                    <button
+                      type="button"
+                      className="button button-danger"
+                      onClick={() => void removeOwnReview()}
+                      disabled={savingReview || deletingReview}
+                    >
+                      {deletingReview ? "Удаляем…" : "Удалить отзыв"}
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+          )}
+
+          <div className="reviews-list-panel">
+
+            {reviewsLoading ? (
+              <p className="reviews-placeholder">Загружаем отзывы…</p>
+            ) : reviewError && !showReviewForm ? (
+              <div className="alert error review-alert">{reviewError}</div>
+            ) : reviews.length === 0 ? (
+              <p className="reviews-placeholder">Отзывов пока нет. Вы можете стать первым.</p>
+            ) : (
+              <div className="reviews-list">
+                {reviews.map((review) => (
+                  <article className="review-item" key={review.id}>
+                    <div className="review-item-author">
+                      <span className="review-author-avatar" aria-hidden="true">{review.user_id === currentUserId ? "В" : (review.author_name?.trim()[0] ?? "З")}</span>
+                      <strong>{review.user_id === currentUserId ? "Ваш отзыв" : review.author_name?.trim() || "Зритель"}</strong>
+                    </div>
+                    <div className="review-item-rating" aria-label={`Оценка ${review.rating} из 5`}>
+                      <span aria-hidden="true">{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</span>
+                      <strong>{review.rating} из 5</strong>
+                    </div>
+                    <p>{review.comment ?? "Оценка без комментария."}</p>
+                    <time dateTime={review.updated_at}>{formatReviewDate(review.updated_at)}</time>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {(hasMoreReviews || showAllReviews) && (
+              <div className="reviews-more">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setShowAllReviews((value) => !value)}
+                  disabled={reviewsLoading}
+                >
+                  {showAllReviews ? "Свернуть отзывы" : "Посмотреть все отзывы"}
+                </button>
+              </div>
+            )}
           </div>
         </section>
       )}
+
+      {managementMode && <details className="technical-details">
+        <summary>
+          <span>Техническая информация</span>
+          <small>ID, файл, статус и параметры загрузки</small>
+          <span className="technical-details-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <section className="metadata-strip">
+          <button
+            type="button"
+            className={`technical-id ${idCopied ? "copied" : ""}`}
+            onClick={() => void copyVideoId()}
+            title="Скопировать ID видео"
+          >
+            <span>ID видео</span>
+            <strong>{initialVideoId}</strong>
+            <small aria-live="polite">{idCopied ? "Скопировано" : "Нажмите, чтобы скопировать"}</small>
+          </button>
+          <div>
+            <span>Файл</span>
+            <strong>{video?.original_name ?? "—"}</strong>
+          </div>
+          <div>
+            <span>Статус</span>
+            <strong className={video?.status === "READY" ? "success-text" : ""}>
+              {video?.status ?? "—"}
+            </strong>
+          </div>
+          <div>
+            <span>Размер</span>
+            <strong>{video ? formatBytes(video.size_bytes) : "—"}</strong>
+          </div>
+          <div>
+            <span>Загружено</span>
+            <strong>{video ? formatDate(video.created_at) : "—"}</strong>
+          </div>
+        </section>
+      </details>}
+      </article>
     </main>
   );
 }
@@ -859,6 +947,18 @@ function resumePosition(
     return null;
   }
   return savedPosition;
+}
+
+async function loadAllReviews(videoId: string): Promise<VideoReview[]> {
+  const reviews: VideoReview[] = [];
+  let page = 0;
+
+  while (true) {
+    const response = await getVideoReviews(videoId, page, REVIEW_BATCH_SIZE);
+    reviews.push(...response.items);
+    if (response.items.length < REVIEW_BATCH_SIZE) return reviews;
+    page += 1;
+  }
 }
 
 function isUuid(value: string): boolean {
@@ -938,9 +1038,7 @@ function formatReviewCount(count: number): string {
 function formatReviewDate(value: string): string {
   return new Intl.DateTimeFormat("ru-RU", {
     day: "2-digit",
-    month: "short",
+    month: "2-digit",
     year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
   }).format(new Date(value));
 }

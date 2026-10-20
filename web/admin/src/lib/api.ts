@@ -243,6 +243,16 @@ export function getVideos(
   );
 }
 
+export function getNewestVideos(page = 0, size = 20): Promise<VideoListResponse> {
+  const parameters = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  });
+  return apiRequest<VideoListResponse>(
+    `/api/v1/videos/new?${parameters.toString()}`,
+  );
+}
+
 export function getWatchLaterVideos(
   page: number,
   size: number,
@@ -322,17 +332,17 @@ export function getGenres(): Promise<GenreListResponse> {
   return apiRequest<GenreListResponse>("/api/v1/genres", {}, false);
 }
 
-export function createGenre(name: string): Promise<Genre> {
+export function createGenre(name: string, videoIds: string[] = []): Promise<Genre> {
   return apiRequest<Genre>("/api/v1/genres", {
     method: "POST",
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, video_ids: videoIds }),
   });
 }
 
-export function updateGenre(id: string, name: string): Promise<Genre> {
+export function updateGenre(id: string, name: string, videoIds?: string[]): Promise<Genre> {
   return apiRequest<Genre>(`/api/v1/genres/${id}`, {
     method: "PUT",
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, ...(videoIds ? { video_ids: videoIds } : {}) }),
   });
 }
 
@@ -344,9 +354,11 @@ export function getVideo(videoId: string): Promise<VideoMetadata> {
   return apiRequest<VideoMetadata>(`/api/v1/videos/${videoId}`);
 }
 
-export function getActors(page: number, size: number, query = ""): Promise<ActorListResponse> {
+export function getActors(page: number, size: number, query = "", bornAfter = "", bornBefore = ""): Promise<ActorListResponse> {
   const parameters = new URLSearchParams({ page: String(page), size: String(size) });
   if (query.trim()) parameters.set("query", query.trim());
+  if (bornAfter) parameters.set("born_after", bornAfter);
+  if (bornBefore) parameters.set("born_before", bornBefore);
   return apiRequest<ActorListResponse>(`/api/v1/actors?${parameters.toString()}`);
 }
 
@@ -376,6 +388,7 @@ function actorRequest(input: ActorInput) {
   return {
     full_name: input.fullName,
     birth_year: input.birthYear,
+    birth_date: input.birthDate || null,
     country: input.country,
     biography: input.biography,
     avatar_url: input.avatarUrl.trim() || null,
