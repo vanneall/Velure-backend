@@ -1,22 +1,23 @@
 import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import type { UserProfile } from "../lib/types";
 
-export type AppPage = "home" | "watch-later" | "watch-history" | "upload" | "genres" | "actors" | "profile" | "manage" | "manage-videos" | "manage-genres" | "manage-actors" | "settings";
+export type AppPage = "home" | "search" | "watch-later" | "watch-history" | "upload" | "genres" | "actors" | "profile" | "manage" | "manage-videos" | "manage-genres" | "manage-actors" | "settings";
 
 interface HeaderProps {
   activePage: AppPage;
   profile: UserProfile;
+  searchQuery: string;
   onNavigate: (page: AppPage) => void;
   onSearch: (query: string) => void;
 }
 
-export function Header({ activePage, profile, onNavigate, onSearch }: HeaderProps) {
+export function Header({ activePage, profile, searchQuery, onNavigate, onSearch }: HeaderProps) {
   const displayName = profile.firstName || profile.email.split("@")[0];
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    if (activePage !== "home") setQuery("");
-  }, [activePage]);
+    setQuery(activePage === "search" ? searchQuery : "");
+  }, [activePage, searchQuery]);
 
   function search(event: FormEvent) {
     event.preventDefault();
@@ -51,13 +52,14 @@ export function Header({ activePage, profile, onNavigate, onSearch }: HeaderProp
         <NavLink page="home" label="Главная" activePage={activePage} onNavigate={onNavigate} />
         <NavLink page="genres" label="Жанры" activePage={activePage} onNavigate={onNavigate} />
         <NavLink page="actors" label="Актёры" activePage={activePage} onNavigate={onNavigate} />
+        <NavLink page="search" label="Поиск" activePage={activePage} onNavigate={onNavigate} />
         <NavLink page="watch-later" label="Моё" activePage={activePage} onNavigate={onNavigate} />
       </nav>
 
       <div className="header-actions">
         <form className="header-search" role="search" onSubmit={search}>
           <span aria-hidden="true">⌕</span>
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Найти фильм" aria-label="Поиск видео" />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Фильм, актёр или жанр" aria-label="Поиск фильмов, актёров и жанров" maxLength={255} />
         </form>
         <a className={`header-manage-link ${activePage.startsWith("manage") || activePage === "upload" ? "active" : ""}`} href="#/manage" onClick={(event) => navigate(event, "manage", onNavigate)}>Управление</a>
         <a className="header-settings-link" href="#/settings" onClick={(event) => navigate(event, "settings", onNavigate)} aria-label="Настройки" title="Настройки">⚙</a>

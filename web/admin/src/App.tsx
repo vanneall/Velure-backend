@@ -7,6 +7,7 @@ import { HomePage } from "./components/HomePage";
 import { ManagePage } from "./components/ManagePage";
 import { ManagementNav } from "./components/ManagementNav";
 import { ProfilePage } from "./components/ProfilePage";
+import { SearchPage } from "./components/SearchPage";
 import { SettingsPage } from "./components/SettingsPage";
 import { UploadPage } from "./components/UploadPage";
 import { VideoListPage } from "./components/VideoListPage";
@@ -35,7 +36,7 @@ function routeFromHash(): Route {
   const parameters = new URLSearchParams(search);
   const requestedPage = path.replace(/^\//, "");
   const normalizedPage = (requestedPage === "videos" || requestedPage === "watch" ? "home" : requestedPage) as RoutePage;
-  const knownPages: RoutePage[] = ["login", "register", "home", "watch-later", "watch-history", "upload", "genres", "actors", "profile", "manage", "manage-videos", "manage-genres", "manage-actors", "settings"];
+  const knownPages: RoutePage[] = ["login", "register", "home", "search", "watch-later", "watch-history", "upload", "genres", "actors", "profile", "manage", "manage-videos", "manage-genres", "manage-actors", "settings"];
 
   return {
     page: knownPages.includes(normalizedPage) ? normalizedPage : "home",
@@ -140,6 +141,12 @@ export default function App() {
     setRoute({ page: "home", videoId: "", query, genre });
   }
 
+  function openSearch(query: string) {
+    const nextRoute = { page: "search" as const, videoId: "", query: query.trim(), genre: "" };
+    window.location.hash = routeHash(nextRoute);
+    setRoute(nextRoute);
+  }
+
   function authenticated(nextSession: AuthSession) {
     setSession(nextSession);
     navigate("home");
@@ -179,7 +186,8 @@ export default function App() {
         activePage={activePage}
         profile={session.profile}
         onNavigate={navigate}
-        onSearch={(query) => openCatalog(query)}
+        searchQuery={activePage === "search" ? route.query : ""}
+        onSearch={openSearch}
       />
       {(activePage.startsWith("manage") || activePage === "upload") && <ManagementNav activePage={activePage} onNavigate={navigate} />}
       <div className="persistent-home-route" hidden={activePage !== "home"}>
@@ -191,6 +199,14 @@ export default function App() {
           preferences={preferences}
         />
       </div>
+      {activePage === "search" && (
+        <SearchPage
+          query={route.query}
+          onSearch={openSearch}
+          onWatchVideo={watchVideo}
+          onOpenGenre={(genre) => openCatalog("", genre)}
+        />
+      )}
       {activePage === "watch-later" && (
         <VideoListPage onWatchVideo={watchVideo} watchLaterOnly />
       )}

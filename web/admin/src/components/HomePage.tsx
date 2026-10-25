@@ -150,7 +150,7 @@ export function VideoShelf({ shelf, onWatchVideo, onOpenCatalog }: {
   );
 }
 
-function MovieTile({ video, onOpen }: { video: VideoListItem; onOpen: () => void }) {
+export function MovieTile({ video, onOpen, label }: { video: VideoListItem; onOpen: () => void; label?: string }) {
   const progress = progressPercent(video);
   return (
     <button className="movie-tile" type="button" onClick={onOpen} aria-label={`Смотреть «${video.name}»`}>
@@ -159,6 +159,7 @@ function MovieTile({ video, onOpen }: { video: VideoListItem; onOpen: () => void
           ? <img src={video.preview_url} alt="" loading="lazy" />
           : <span className="movie-placeholder">V</span>}
         <span className="movie-shade" />
+        {label && <span className="movie-kind">{label}</span>}
         {video.average_rating != null && <strong className="movie-rating">★ {video.average_rating.toFixed(1)}</strong>}
         <span className="movie-play" aria-hidden="true">▶</span>
         <span className="movie-copy">
