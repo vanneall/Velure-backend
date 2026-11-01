@@ -1,0 +1,12 @@
+{
+  "code": "AUTH.VALIDATION_ERROR",
+  "description": "Request validation failed",
+  "details": [
+    {
+      "code": "AUTH.VALIDATION_ERROR",
+      "description": "size must be between 1 and 255",
+      "field_name": "fullName"
+    }
+  ],
+  "timestamp": "{{timestamp}}"
+}

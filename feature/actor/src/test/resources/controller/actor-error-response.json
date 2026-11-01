@@ -1,0 +1,6 @@
+{
+  "code": "AUTH.ILLEGAL_ARGUMENT",
+  "description": "Full name is invalid",
+  "details": [],
+  "timestamp": "{{timestamp}}"
+}

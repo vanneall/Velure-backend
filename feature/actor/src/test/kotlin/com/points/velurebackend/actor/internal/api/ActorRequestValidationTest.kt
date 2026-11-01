@@ -20,6 +20,8 @@ class ActorRequestValidationTest {
             avatarUrl = URI.create("https://example.com/actors/keanu-reeves.jpg")
         )
 
-        assertTrue(validator.validate(request).isEmpty())
+        val violations = validator.validate(request)
+
+        assertTrue(violations.isEmpty())
     }
 }

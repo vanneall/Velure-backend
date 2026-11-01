@@ -12,6 +12,7 @@ ffmpegPlatform = "8.1.2-1.5.14"
 isoparser = "1.9.56"
 awsSdk = "2.55.14"
 mockitoKotlin = "5.4.0"
+mockk = "1.13.13"
 kotlinLogging = "7.0.13"
 logstashLogbackEncoder = "8.1"
 kotlinCoroutines = "1.10.2"
@@ -45,6 +46,7 @@ ffmpeg-platform = { module = "org.bytedeco:ffmpeg-platform", version.ref = "ffmp
 isoparser = { module = "org.mp4parser:isoparser", version.ref = "isoparser" }
 aws-sdk-s3 = { module = "software.amazon.awssdk:s3", version.ref = "awsSdk" }
 mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockitoKotlin" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinCoroutines" }
 kotlinx-coroutines-slf4j = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-slf4j", version.ref = "kotlinCoroutines" }
 kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlinLogging" }

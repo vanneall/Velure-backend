@@ -1,0 +1,6 @@
+{
+  "code": "AUTH.NOT_FOUND",
+  "description": "Entity with id={{actorId}} was not found",
+  "details": [],
+  "timestamp": "{{timestamp}}"
+}

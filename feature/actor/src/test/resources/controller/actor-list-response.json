@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "id": "{{actorId}}",
+      "full_name": "Keanu Reeves",
+      "birth_year": 1964,
+      "country": "Canada",
+      "biography": "Actor",
+      "films_count": 3,
+      "birth_date": "1964-09-02",
+      "avatar_url": "https://example.com/avatar.jpg"
+    }
+  ]
+}

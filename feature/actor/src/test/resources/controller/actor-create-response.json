@@ -1,0 +1,12 @@
+{
+  "id": "{{actorId}}",
+  "full_name": "Keanu Reeves",
+  "birth_year": 1964,
+  "country": "Canada",
+  "biography": "Actor",
+  "films": [],
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-02T00:00:00Z",
+  "birth_date": "1964-09-02",
+  "avatar_url": "https://example.com/avatar.jpg"
+}

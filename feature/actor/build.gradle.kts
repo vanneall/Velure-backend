@@ -16,7 +16,9 @@ dependencies {
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.webmvc)
-    testImplementation(libs.mockito.kotlin)
+    testImplementation(libs.mockk)
+    testImplementation(libs.spring.boot.starter.webmvc.test)
+    testImplementation(libs.jackson.module.kotlin)
     testImplementation(libs.kotlin.test.junit5)
 }
 

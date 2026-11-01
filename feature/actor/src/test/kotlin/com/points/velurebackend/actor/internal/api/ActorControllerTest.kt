@@ -1,0 +1,317 @@
+package com.points.velurebackend.actor.internal.api
+
+import com.points.velurebackend.actor.internal.ActorTestHelper.actorDetails
+import com.points.velurebackend.actor.internal.ActorTestHelper.actorId
+import com.points.velurebackend.actor.internal.ActorTestHelper.actorListItem
+import com.points.velurebackend.actor.internal.ActorTestHelper.videoItem
+import com.points.velurebackend.actor.internal.domain.services.ActorService
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.MvcResult
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
+
+class ActorControllerTest {
+
+    private val service = mockk<ActorService>()
+    private val controller = ActorController(service)
+    private lateinit var mockMvc: MockMvc
+
+    @BeforeEach
+    fun setUp() {
+        val exceptionHandler = Class.forName(
+            "com.points.velurebackend.auth.internal.api.handlers.ApiExceptionHandler"
+        ).getDeclaredConstructor().apply {
+            isAccessible = true
+        }.newInstance()
+        mockMvc = MockMvcBuilders
+            .standaloneSetup(controller)
+            .setControllerAdvice(exceptionHandler)
+            .setMessageConverters(
+                JacksonJsonHttpMessageConverter(
+                    JsonMapper.builder()
+                        .addModule(KotlinModule.Builder().build())
+                        .build()
+                )
+            )
+            .build()
+    }
+
+    @Test
+    fun `get actors returns contract response`() {
+        every { service.list(any()) } returns listOf(actorListItem())
+
+        val result = mockMvc.perform(
+            get("/api/v1/actors")
+                .param("page", "0")
+                .param("size", "20")
+                .accept(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isOk)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andReturn()
+
+        assertJsonResponse(
+            result = result,
+            resource = "controller/actor-list-response.json",
+            replacements = mapOf("{{actorId}}" to actorId.toString()),
+        )
+
+        verify { service.list(any()) }
+    }
+
+    @Test
+    fun `get actor returns contract response`() {
+        val filmId = java.util.UUID.randomUUID()
+        every { service.get(actorId) } returns actorDetails(films = listOf(videoItem(filmId)))
+
+        val result = mockMvc.perform(
+            get("/api/v1/actors/{actorId}", actorId)
+                .accept(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isOk)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andReturn()
+
+        assertJsonResponse(
+            result = result,
+            resource = "controller/actor-details-response.json",
+            replacements = mapOf(
+                "{{actorId}}" to actorId.toString(),
+                "{{filmId}}" to filmId.toString(),
+            ),
+        )
+
+        verify { service.get(actorId) }
+    }
+
+    @Test
+    fun `post actor returns created contract response`() {
+        every { service.create(any()) } returns actorDetails()
+
+        val result = mockMvc.perform(
+            post("/api/v1/actors")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validActorRequest())
+                .accept(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isCreated)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andReturn()
+
+        assertJsonResponse(
+            result = result,
+            resource = "controller/actor-create-response.json",
+            replacements = mapOf("{{actorId}}" to actorId.toString()),
+        )
+
+        verify { service.create(any()) }
+    }
+
+    @Test
+    fun `put actor returns updated contract response`() {
+        every { service.update(actorId, any()) } returns actorDetails()
+
+        val result = mockMvc.perform(
+            put("/api/v1/actors/{actorId}", actorId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validActorRequest())
+                .accept(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isOk)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andReturn()
+
+        assertJsonResponse(
+            result = result,
+            resource = "controller/actor-update-response.json",
+            replacements = mapOf("{{actorId}}" to actorId.toString()),
+        )
+
+        verify { service.update(actorId, any()) }
+    }
+
+    @Test
+    fun `delete actor returns no content`() {
+        every { service.delete(actorId) } returns Unit
+
+        mockMvc.perform(delete("/api/v1/actors/{actorId}", actorId))
+            .andExpect(status().isNoContent)
+            .andExpect(content().string(""))
+
+        verify { service.delete(actorId) }
+    }
+
+    @Test
+    fun `invalid service argument returns typed error response`() {
+        every { service.create(any()) } throws IllegalArgumentException("Full name is invalid")
+
+        val result = mockMvc.perform(
+            post("/api/v1/actors")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validActorRequest())
+                .accept(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andReturn()
+
+        assertJsonResponseIgnoringTimestamp(
+            result = result,
+            resource = "controller/actor-error-response.json",
+        )
+    }
+
+    @Test
+    fun `missing actor returns typed not found response`() {
+        every { service.get(actorId) } throws NoSuchElementException(
+            "Entity with id=$actorId was not found"
+        )
+
+        val result = mockMvc.perform(
+            get("/api/v1/actors/{actorId}", actorId)
+                .accept(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isNotFound)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andReturn()
+
+        assertJsonResponseIgnoringTimestamp(
+            result = result,
+            resource = "controller/actor-not-found-response.json",
+            replacements = mapOf("{{actorId}}" to actorId.toString()),
+        )
+    }
+
+    @Test
+    fun `invalid body returns typed validation response`() {
+        every { service.create(any()) } returns actorDetails()
+
+        val result = mockMvc.perform(
+            post("/api/v1/actors")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validActorRequest().replace("Keanu Reeves", ""))
+                .accept(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andReturn()
+
+        assertJsonResponseIgnoringTimestamp(
+            result = result,
+            resource = "controller/actor-validation-error-response.json",
+        )
+        verify(exactly = 0) { service.create(any()) }
+    }
+
+    @Test
+    fun `invalid actor id returns typed type mismatch response`() {
+        val result = mockMvc.perform(
+            get("/api/v1/actors/{actorId}", "not-a-uuid")
+                .accept(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andReturn()
+
+        assertJsonResponseIgnoringTimestamp(
+            result = result,
+            resource = "controller/actor-type-mismatch-response.json",
+        )
+        verify(exactly = 0) { service.get(any()) }
+    }
+
+    @Test
+    fun `invalid model attribute returns typed validation response`() {
+        val result = mockMvc.perform(
+            get("/api/v1/actors")
+                .param("page", "-1")
+                .param("size", "20")
+                .accept(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andReturn()
+
+        assertJsonResponseIgnoringTimestamp(
+            result = result,
+            resource = "controller/actor-query-validation-error-response.json",
+        )
+        verify(exactly = 0) { service.list(any()) }
+    }
+
+    private fun validActorRequest() = """
+        {
+          "full_name": "Keanu Reeves",
+          "birth_year": 1964,
+          "birth_date": "1964-09-02",
+          "country": "Canada",
+          "biography": "Actor",
+          "avatar_url": "https://example.com/avatar.jpg",
+          "video_ids": []
+        }
+    """.trimIndent()
+
+    private fun assertJsonResponse(
+        result: MvcResult,
+        resource: String,
+        replacements: Map<String, String> = emptyMap(),
+    ) {
+        val expectedJson = readResource(resource, replacements)
+        assertEquals(
+            serializeJson(expectedJson),
+            serializeJson(result.response.contentAsString),
+        )
+    }
+
+    private fun assertJsonResponseIgnoringTimestamp(
+        result: MvcResult,
+        resource: String,
+        replacements: Map<String, String> = emptyMap(),
+    ) {
+        val expectedJson = readResource(resource, replacements)
+        val actualJson = result.response.contentAsString
+        val actualNode = objectMapper.readTree(actualJson)
+        val actualTimestamp = actualNode["timestamp"]?.toString()?.trim('"')
+
+        assertTrue(!actualTimestamp.isNullOrBlank())
+        assertEquals(
+            serializeJson(expectedJson),
+            serializeJson(actualJson.replace(TIMESTAMP_PATTERN, "\"timestamp\":\"{{timestamp}}\"")),
+        )
+    }
+
+    private fun readResource(
+        resource: String,
+        replacements: Map<String, String> = emptyMap(),
+    ): String = replacements.entries.fold(
+        initial = checkNotNull(javaClass.classLoader.getResource(resource)).readText(),
+    ) { json, (placeholder, value) ->
+        json.replace(placeholder, value)
+    }
+
+    private fun serializeJson(json: String): String =
+        objectMapper.writeValueAsString(objectMapper.readTree(json))
+
+    private companion object {
+        val TIMESTAMP_PATTERN = Regex("\"timestamp\"\\s*:\\s*\"[^\"]+\"")
+        val objectMapper = JsonMapper.builder()
+            .addModule(KotlinModule.Builder().build())
+            .build()
+    }
+}
