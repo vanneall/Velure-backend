@@ -1,5 +1,6 @@
-package com.points.velurebackend.actor.internal.data
+package com.points.velurebackend.actor.internal.data.repositories
 
+import com.points.velurebackend.actor.internal.data.entities.ActorEntity
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
@@ -23,7 +24,10 @@ internal interface ActorRepository : JpaRepository<ActorEntity, UUID> {
         """,
         nativeQuery = true
     )
-    fun searchByFullName(@Param("query") query: String, pageable: Pageable): Slice<ActorEntity>
+    fun searchByFullName(
+        @Param("query") query: String,
+        pageable: Pageable,
+    ): Slice<ActorEntity>
 
     @Query(
         value = """
@@ -48,13 +52,6 @@ internal interface ActorRepository : JpaRepository<ActorEntity, UUID> {
         @Param("query") query: String,
         @Param("bornAfter") bornAfter: String,
         @Param("bornBefore") bornBefore: String,
-        pageable: Pageable
+        pageable: Pageable,
     ): Slice<ActorEntity>
-}
-
-internal interface ActorVideoRepository : JpaRepository<ActorVideoEntity, ActorVideoId> {
-    fun findAllByIdActorId(actorId: UUID): List<ActorVideoEntity>
-    fun findAllByIdVideoIdIn(videoIds: Collection<UUID>): List<ActorVideoEntity>
-    fun countByIdActorId(actorId: UUID): Long
-    fun deleteAllByIdActorId(actorId: UUID)
 }

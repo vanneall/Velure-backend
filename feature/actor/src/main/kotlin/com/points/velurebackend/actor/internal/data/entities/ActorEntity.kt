@@ -1,4 +1,4 @@
-package com.points.velurebackend.actor.internal.data
+package com.points.velurebackend.actor.internal.data.entities
 
 import jakarta.persistence.Column
 import jakarta.persistence.Entity

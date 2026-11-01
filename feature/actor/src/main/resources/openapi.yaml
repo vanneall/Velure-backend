@@ -8,11 +8,12 @@ paths:
       summary: Получить актёров
       tags: [Actor]
       parameters:
-        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
-        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
-        - { name: query, in: query, required: false, schema: { type: string, maxLength: 255 } }
-        - { name: born_after, in: query, required: false, description: Родился не раньше этой даты., schema: { type: string, format: date } }
-        - { name: born_before, in: query, required: false, description: Родился не позже этой даты., schema: { type: string, format: date } }
+        - name: actorListQuery
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema: { $ref: '#/components/schemas/ActorListQuery' }
       responses:
         '200':
           description: Список актёров.
@@ -68,6 +69,15 @@ components:
   parameters:
     ActorId: { name: actorId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
+    ActorListQuery:
+      type: object
+      required: [page, size]
+      properties:
+        page: { type: integer, minimum: 0, default: 0 }
+        size: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        query: { type: string, maxLength: 255 }
+        born_after: { type: string, format: date, description: Родился не раньше этой даты. }
+        born_before: { type: string, format: date, description: Родился не позже этой даты. }
     ActorRequest:
       type: object
       required: [full_name, birth_year, country, biography, video_ids]

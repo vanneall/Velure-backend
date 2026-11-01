@@ -7,7 +7,9 @@ plugins {
 
 dependencies {
     implementation(project(":core:api"))
+    implementation(project(":core:db"))
     implementation(project(":core:logging"))
+    implementation(project(":core:uuid"))
     implementation(libs.kotlin.logging)
     implementation(project(":feature:auth"))
     implementation(project(":feature:video"))
@@ -22,6 +24,7 @@ openApiGenerate {
     generatorName.set("kotlin-spring")
     inputSpec.set("$projectDir/src/main/resources/openapi.yaml")
     outputDir.set("$buildDir/generated/openapi")
+    templateDir.set("$projectDir/src/main/openapi-templates")
     apiPackage.set("com.points.velurebackend.actor.internal.api.generated")
     modelPackage.set("com.points.velurebackend.actor.internal.api.generated.model")
     configOptions.set(mapOf(

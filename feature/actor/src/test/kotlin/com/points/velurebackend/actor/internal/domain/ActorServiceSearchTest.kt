@@ -1,7 +1,11 @@
 package com.points.velurebackend.actor.internal.domain
 
-import com.points.velurebackend.actor.internal.data.ActorRepository
-import com.points.velurebackend.actor.internal.data.ActorVideoRepository
+import com.points.velurebackend.actor.internal.data.repositories.ActorRepository
+import com.points.velurebackend.actor.internal.data.repositories.ActorVideoRepository
+import com.points.velurebackend.actor.internal.domain.models.ActorListInput
+import com.points.velurebackend.actor.internal.domain.services.ActorService
+import com.points.velurebackend.actor.internal.domain.services.ActorValidator
+import com.points.velurebackend.core.uuid.UuidGenerator
 import com.points.velurebackend.video.VideoCatalog
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -18,11 +22,22 @@ class ActorServiceSearchTest {
     @Test
     fun `search normalizes case and delegates typo tolerant lookup to repository`() {
         val actors = mock<ActorRepository>()
-        val service = ActorService(actors, mock<ActorVideoRepository>(), mock<VideoCatalog>())
+        val service = ActorService(
+            actors, mock<ActorVideoRepository>(), mock<VideoCatalog>(), ActorValidator(), UuidGenerator()
+        )
         val pageable = PageRequest.of(0, 12)
-        whenever(actors.searchByFullName("кеяну", pageable)).thenReturn(SliceImpl(emptyList()))
+        whenever(actors.searchByFullName("кеяну", pageable))
+            .thenReturn(SliceImpl(emptyList()))
 
-        assertTrue(service.list(0, 12, "  Кеяну  ").isEmpty())
+        assertTrue(
+            service.list(
+                ActorListInput(
+                    page = 0,
+                    size = 12,
+                    query = "  Кеяну  ",
+                )
+            ).isEmpty()
+        )
 
         verify(actors).searchByFullName("кеяну", pageable)
     }
@@ -30,22 +45,57 @@ class ActorServiceSearchTest {
     @Test
     fun `search combines name with birth date range`() {
         val actors = mock<ActorRepository>()
-        val service = ActorService(actors, mock<ActorVideoRepository>(), mock<VideoCatalog>())
+        val service = ActorService(
+            actors, mock<ActorVideoRepository>(), mock<VideoCatalog>(), ActorValidator(), UuidGenerator()
+        )
         val pageable = PageRequest.of(0, 12)
-        whenever(actors.filterByNameAndBirthDate("кеяну", "1960-01-01", "1970-12-31", pageable))
+        whenever(
+            actors.filterByNameAndBirthDate(
+                query = "кеяну",
+                bornAfter = "1960-01-01",
+                bornBefore = "1970-12-31",
+                pageable = pageable,
+            )
+        )
             .thenReturn(SliceImpl(emptyList()))
 
-        assertTrue(service.list(0, 12, "Кеяну", LocalDate.parse("1960-01-01"), LocalDate.parse("1970-12-31")).isEmpty())
+        assertTrue(
+            service.list(
+                ActorListInput(
+                    page = 0,
+                    size = 12,
+                    query = "Кеяну",
+                    bornAfter = LocalDate.parse("1960-01-01"),
+                    bornBefore = LocalDate.parse("1970-12-31"),
+                )
+            ).isEmpty()
+        )
 
-        verify(actors).filterByNameAndBirthDate("кеяну", "1960-01-01", "1970-12-31", pageable)
+        verify(actors).filterByNameAndBirthDate(
+            query = "кеяну",
+            bornAfter = "1960-01-01",
+            bornBefore = "1970-12-31",
+            pageable = pageable,
+        )
     }
 
     @Test
     fun `birth date range cannot be reversed`() {
-        val service = ActorService(mock<ActorRepository>(), mock<ActorVideoRepository>(), mock<VideoCatalog>())
+        val service = ActorService(
+            mock<ActorRepository>(), mock<ActorVideoRepository>(), mock<VideoCatalog>(), ActorValidator(),
+            UuidGenerator()
+        )
 
-        assertFailsWith<ActorException> {
-            service.list(0, 12, null, LocalDate.parse("1970-01-01"), LocalDate.parse("1960-12-31"))
+        assertFailsWith<IllegalArgumentException> {
+            service.list(
+                ActorListInput(
+                    page = 0,
+                    size = 12,
+                    query = null,
+                    bornAfter = LocalDate.parse("1970-01-01"),
+                    bornBefore = LocalDate.parse("1960-12-31"),
+                )
+            )
         }
     }
 }
