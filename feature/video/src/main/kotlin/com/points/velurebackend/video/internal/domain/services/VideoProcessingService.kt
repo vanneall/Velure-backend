@@ -8,7 +8,7 @@ import com.points.velurebackend.video.internal.domain.preview.VideoPreviewGenera
 import com.points.velurebackend.video.internal.domain.probe.VideoMetadataProbe
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
-import org.slf4j.LoggerFactory
+import com.points.velurebackend.core.logging.Loggable
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
 import org.springframework.transaction.event.TransactionPhase
@@ -23,11 +23,12 @@ internal class VideoProcessingService(
     private val metadataProbe: VideoMetadataProbe,
     private val previewGenerator: VideoPreviewGenerator,
     private val hlsGenerator: HlsVideoGenerator
-) {
+) : Loggable() {
 
     @Async("videoProcessingExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     fun process(event: VideoProcessingRequested) {
+        logger.info { "Video processing started: video_id=${event.videoId}" }
         val video = repository.findById(event.videoId)
             ?.takeIf { it.status == VideoStatus.PROCESSING }
             ?: return
@@ -45,7 +46,7 @@ internal class VideoProcessingService(
                 storage.putObject(previewObjectKey, PREVIEW_CONTENT_TYPE, preview)
                 VideoPreviewStatus.READY
             } catch (exception: Exception) {
-                logger.warn("Preview generation failed for video {}", video.id, exception)
+                logger.warn(exception) { "Preview generation failed: video_id=${video.id}" }
                 VideoPreviewStatus.FAILED
             }
 
@@ -92,8 +93,9 @@ internal class VideoProcessingService(
                     updatedAt = Instant.now()
                 )
             )
+            logger.info { "Video processing completed: video_id=${video.id}" }
         } catch (exception: Exception) {
-            logger.error("HLS processing failed for video {}", video.id, exception)
+            logger.error(exception) { "HLS processing failed: video_id=${video.id}" }
             runCatching { storage.deleteObjectsByPrefix(hlsPrefix) }
             repository.findById(video.id)
                 ?.takeIf { it.status == VideoStatus.PROCESSING }
@@ -117,7 +119,6 @@ internal class VideoProcessingService(
     private fun hlsPrefix(videoId: String) = "hls/$videoId/"
 
     private companion object {
-        val logger = LoggerFactory.getLogger(VideoProcessingService::class.java)
         const val PREVIEW_CONTENT_TYPE = "image/jpeg"
         const val MAX_PREVIEW_TIMESTAMP_SECONDS = 10L
     }

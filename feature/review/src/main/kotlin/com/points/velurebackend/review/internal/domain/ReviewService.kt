@@ -6,6 +6,7 @@ import com.points.velurebackend.core.api.review.VideoRatingSummary
 import com.points.velurebackend.review.internal.data.ReviewEntity
 import com.points.velurebackend.review.internal.data.ReviewRepository
 import com.points.velurebackend.video.VideoCatalog
+import com.points.velurebackend.core.logging.Loggable
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -16,7 +17,8 @@ import java.util.UUID
 internal class ReviewService(
     private val repository: ReviewRepository,
     private val videos: VideoCatalog
-) : ReviewRegistry {
+) : ReviewRegistry, Loggable() {
+
 
     @Transactional
     fun upsert(userId: UUID, videoId: UUID, rating: Int, comment: String?): ReviewEntity {
@@ -25,7 +27,8 @@ internal class ReviewService(
         requireVideo(videoId)
 
         val now = Instant.now()
-        val review = repository.findByUserIdAndVideoId(userId, videoId)?.apply {
+        val existingReview = repository.findByUserIdAndVideoId(userId, videoId)
+        val review = existingReview?.apply {
             this.rating = rating.toShort()
             this.comment = normalizedComment
             updatedAt = now
@@ -39,41 +42,61 @@ internal class ReviewService(
             updatedAt = now
         )
 
-        return repository.save(review)
+        val savedReview = repository.save(review)
+        logger.info {
+            "Review upserted: user_id=$userId, video_id=$videoId, " +
+                "review_id=${savedReview.id}, created=${existingReview == null}"
+        }
+        return savedReview
     }
 
     @Transactional(readOnly = true)
     fun getByVideo(videoId: UUID, page: Int, size: Int): List<ReviewEntity> {
         validatePage(page, size)
         requireVideo(videoId)
-        return repository.findAllByVideoIdOrderByCreatedAtDesc(videoId, PageRequest.of(page, size)).content
+        val reviews = repository.findAllByVideoIdOrderByCreatedAtDesc(videoId, PageRequest.of(page, size)).content
+        logger.debug { "Reviews listed: video_id=$videoId, page=$page, size=$size, result_count=${reviews.size}" }
+        return reviews
     }
 
     @Transactional(readOnly = true)
-    fun findAuthorNames(userIds: Collection<UUID>): Map<UUID, String> =
-        if (userIds.isEmpty()) emptyMap()
-        else repository.findAuthorNames(userIds).associate { author ->
+    fun findAuthorNames(userIds: Collection<UUID>): Map<UUID, String> {
+        if (userIds.isEmpty()) return emptyMap()
+
+        val authorNames = repository.findAuthorNames(userIds).associate { author ->
             author.userId to "${author.firstName} ${author.lastName}".trim()
         }
+        logger.debug { "Review authors loaded: requested_count=${userIds.size}, result_count=${authorNames.size}" }
+        return authorNames
+    }
 
     @Transactional
     fun remove(userId: UUID, videoId: UUID) {
-        repository.deleteByUserIdAndVideoId(userId, videoId)
+        val deletedCount = repository.deleteByUserIdAndVideoId(userId, videoId)
+        logger.info { "Review removed: user_id=$userId, video_id=$videoId, deleted_count=$deletedCount" }
     }
 
     @Transactional(readOnly = true)
-    override fun findSummaries(videoIds: Collection<UUID>): Map<UUID, VideoRatingSummary> =
-        if (videoIds.isEmpty()) emptyMap()
-        else repository.findRatingSummaries(videoIds).associate { row ->
+    override fun findSummaries(videoIds: Collection<UUID>): Map<UUID, VideoRatingSummary> {
+        if (videoIds.isEmpty()) return emptyMap()
+
+        val summaries = repository.findRatingSummaries(videoIds).associate { row ->
             row.videoId to VideoRatingSummary(row.averageRating, row.ratingsCount)
         }
+        logger.debug { "Review summaries loaded: videos_count=${videoIds.size}, result_count=${summaries.size}" }
+        return summaries
+    }
 
     @Transactional(readOnly = true)
-    override fun findUserReviews(userId: UUID, videoIds: Collection<UUID>): Map<UUID, UserVideoReview> =
-        if (videoIds.isEmpty()) emptyMap()
-        else repository.findAllByUserIdAndVideoIdIn(userId, videoIds).associate { review ->
+    override fun findUserReviews(userId: UUID, videoIds: Collection<UUID>): Map<UUID, UserVideoReview> {
+        if (videoIds.isEmpty()) return emptyMap()
+
+        val reviews = repository.findAllByUserIdAndVideoIdIn(userId, videoIds).associate { review ->
             review.videoId to UserVideoReview(review.rating.toInt(), review.comment)
         }
+        logger.debug { "User reviews loaded: user_id=$userId, videos_count=${videoIds.size}, result_count=${reviews.size}" }
+        return reviews
+    }
 
     private fun validateRating(rating: Int) {
         if (rating !in MIN_RATING..MAX_RATING) invalid("Rating must be between $MIN_RATING and $MAX_RATING")

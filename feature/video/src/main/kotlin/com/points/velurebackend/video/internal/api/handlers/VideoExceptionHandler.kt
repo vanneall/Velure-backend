@@ -4,7 +4,7 @@ import com.points.velurebackend.video.internal.api.generated.model.ErrorResponse
 import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
 import com.points.velurebackend.video.internal.domain.errors.VideoErrorHost
 import com.points.velurebackend.video.internal.domain.errors.VideoException
-import org.slf4j.LoggerFactory
+import com.points.velurebackend.core.logging.Loggable
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
@@ -16,12 +16,12 @@ import java.time.ZoneOffset
 
 @RestControllerAdvice(basePackages = ["com.points.velurebackend.video"])
 @Order(Ordered.HIGHEST_PRECEDENCE)
-internal class VideoExceptionHandler {
+internal class VideoExceptionHandler : Loggable() {
 
     @ExceptionHandler(VideoException::class)
     fun handleVideoException(exception: VideoException): ResponseEntity<ErrorResponse> {
         if (exception.errorCode == VideoErrorCode.STORAGE_UNAVAILABLE) {
-            logger.error("Video storage operation failed", exception)
+            logger.error(exception) { "Video storage operation failed" }
         }
 
         return ResponseEntity.status(exception.errorCode.toHttpStatus()).body(
@@ -43,7 +43,4 @@ internal class VideoExceptionHandler {
         VideoErrorCode.STORAGE_UNAVAILABLE -> HttpStatus.BAD_GATEWAY
     }
 
-    private companion object {
-        val logger = LoggerFactory.getLogger(VideoExceptionHandler::class.java)
-    }
 }

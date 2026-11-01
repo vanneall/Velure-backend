@@ -9,6 +9,7 @@ import com.points.velurebackend.core.api.actor.ActorRegistry
 import com.points.velurebackend.core.api.actor.ActorSummary
 import com.points.velurebackend.video.VideoCatalog
 import com.points.velurebackend.video.VideoCatalogItem
+import com.points.velurebackend.core.logging.Loggable
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -26,6 +27,8 @@ internal class ActorService(
     private val videos: VideoCatalog
 ) : ActorRegistry {
 
+    companion object : Loggable()
+
     @Transactional
     fun create(input: ActorInput): ActorDetails {
         val normalized = validate(input)
@@ -37,6 +40,7 @@ internal class ActorService(
             createdAt = now, updatedAt = now
         ))
         syncVideos(actor.id, normalized.videoIds)
+        logger.info { "Actor created: actor_id=${actor.id}, videos_count=${normalized.videoIds.size}" }
         return details(actor)
     }
 
@@ -53,11 +57,16 @@ internal class ActorService(
         actor.updatedAt = Instant.now()
         actors.save(actor)
         syncVideos(id, normalized.videoIds)
+        logger.info { "Actor updated: actor_id=$id, videos_count=${normalized.videoIds.size}" }
         return details(actor)
     }
 
     @Transactional(readOnly = true)
-    fun get(id: UUID): ActorDetails = details(requireActor(id))
+    fun get(id: UUID): ActorDetails {
+        val details = details(requireActor(id))
+        logger.debug { "Actor details loaded: actor_id=$id, films_count=${details.films.size}" }
+        return details
+    }
 
     @Transactional(readOnly = true)
     fun list(page: Int, size: Int, query: String?, bornAfter: LocalDate? = null, bornBefore: LocalDate? = null): List<ActorListItem> {
@@ -73,12 +82,17 @@ internal class ActorService(
             normalizedQuery == null -> actors.findAllByOrderByFullNameAsc(pageable)
             else -> actors.searchByFullName(normalizedQuery, pageable)
         }
-        return result.content.map { ActorListItem(it, actorVideos.countByIdActorId(it.id)) }
+        val actors = result.content.map { ActorListItem(it, actorVideos.countByIdActorId(it.id)) }
+        logger.debug {
+            "Actors listed: page=$page, size=$size, query=${normalizedQuery ?: "-"}, result_count=${actors.size}"
+        }
+        return actors
     }
 
     @Transactional
     fun delete(id: UUID) {
         actors.delete(requireActor(id))
+        logger.info { "Actor deleted: actor_id=$id" }
     }
 
     @Transactional(readOnly = true)
@@ -86,11 +100,13 @@ internal class ActorService(
         if (videoIds.isEmpty()) return emptyMap()
         val links = actorVideos.findAllByIdVideoIdIn(videoIds)
         val byId = actors.findAllById(links.map { it.id.actorId }.distinct()).associateBy { it.id }
-        return links.groupBy { it.id.videoId }.mapValues { (_, videoLinks) ->
+        val actorsByVideo = links.groupBy { it.id.videoId }.mapValues { (_, videoLinks) ->
             videoLinks.mapNotNull { byId[it.id.actorId] }
                 .sortedBy { it.fullName }
                 .map { ActorSummary(it.id, it.fullName, it.avatarUrl) }
         }
+        logger.debug { "Actors loaded for videos: videos_count=${videoIds.size}, links_count=${links.size}" }
+        return actorsByVideo
     }
 
     private fun details(actor: ActorEntity): ActorDetails {

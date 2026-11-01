@@ -4,6 +4,7 @@ import com.points.velurebackend.core.api.watchlater.WatchLaterRegistry
 import com.points.velurebackend.video.VideoCatalog
 import com.points.velurebackend.video.VideoCatalogItem
 import com.points.velurebackend.watchlater.internal.data.WatchLaterRepository
+import com.points.velurebackend.core.logging.Loggable
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -14,7 +15,7 @@ import java.util.UUID
 internal class WatchLaterService(
     private val repository: WatchLaterRepository,
     private val videos: VideoCatalog
-) : WatchLaterRegistry {
+) : WatchLaterRegistry, Loggable() {
 
     @Transactional
     fun add(userId: UUID, videoId: UUID) {
@@ -22,16 +23,19 @@ internal class WatchLaterService(
             throw WatchLaterException(WatchLaterErrorCode.VIDEO_NOT_FOUND, "Video was not found")
         }
         repository.add(userId, videoId)
+        logger.info { "Video added to watch later: user_id=$userId, video_id=$videoId" }
     }
 
     @Transactional
     fun remove(userId: UUID, videoId: UUID) {
         repository.remove(userId, videoId)
+        logger.info { "Video removed from watch later: user_id=$userId, video_id=$videoId" }
     }
 
     @Transactional
     fun clear(userId: UUID) {
         repository.clear(userId)
+        logger.info { "Watch later cleared: user_id=$userId" }
     }
 
     @Transactional(readOnly = true)
@@ -61,13 +65,19 @@ internal class WatchLaterService(
             normalizedGenre != null -> repository.findVideoIdsByGenre(userId, normalizedGenre, pageable)
             else -> repository.findVideoIds(userId, pageable)
         }
-        return videos.findByIds(videoIds)
+        val result = videos.findByIds(videoIds)
+        logger.debug { "Watch later listed: user_id=$userId, page=$page, size=$size, result_count=${result.size}" }
+        return result
     }
 
     @Transactional(readOnly = true)
-    override fun findContainedVideoIds(userId: UUID, videoIds: Collection<UUID>): Set<UUID> =
-        if (videoIds.isEmpty()) emptySet()
-        else repository.findContainedVideoIds(userId, videoIds).toSet()
+    override fun findContainedVideoIds(userId: UUID, videoIds: Collection<UUID>): Set<UUID> {
+        if (videoIds.isEmpty()) return emptySet()
+
+        val containedIds = repository.findContainedVideoIds(userId, videoIds).toSet()
+        logger.debug { "Watch later membership loaded: user_id=$userId, videos_count=${videoIds.size}, result_count=${containedIds.size}" }
+        return containedIds
+    }
 
     private fun validatePage(page: Int, size: Int) {
         if (page < 0 || size !in 1..MAX_PAGE_SIZE) {

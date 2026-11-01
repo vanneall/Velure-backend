@@ -8,6 +8,8 @@ plugins {
 dependencies {
     implementation(project(":core:api"))
     implementation(project(":feature:auth"))
+    implementation(project(":core:logging"))
+    implementation(libs.kotlin.logging)
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.validation)

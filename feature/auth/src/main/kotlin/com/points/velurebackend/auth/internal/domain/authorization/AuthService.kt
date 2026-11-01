@@ -9,6 +9,7 @@ import com.points.velurebackend.auth.internal.domain.errors.AuthException
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtTokenData
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtTokenType
 import com.points.velurebackend.auth.internal.domain.jwt.service.TokenPair
+import com.points.velurebackend.core.logging.Loggable
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -23,6 +24,8 @@ internal class AuthService(
     private val jwtService: JwtService,
     private val passwordProperties: PasswordProperties
 ) {
+
+    companion object : Loggable()
 
     @Transactional
     fun register(
@@ -60,13 +63,17 @@ internal class AuthService(
             )
         )
 
+        logger.info { "User registered: user_id=${user.id}" }
+
         return issueTokens(user)
     }
 
     @Transactional(noRollbackFor = [IllegalArgumentException::class])
     fun login(email: String, password: String): TokenPair {
         val user = usersRepository.findByEmail(email.trim().lowercase())
-            ?: throw AuthException(AuthErrorCode.INVALID_CREDENTIALS, "Invalid credentials")
+            ?: run {
+                throw AuthException(AuthErrorCode.INVALID_CREDENTIALS, "Invalid credentials")
+            }
 
         if (user.lockedUntil?.isAfter(Instant.now()) == true) {
             throw AuthException(AuthErrorCode.INVALID_CREDENTIALS, "Account is temporarily locked")
@@ -88,6 +95,8 @@ internal class AuthService(
         user.lockedUntil = null
         usersRepository.save(user)
 
+        logger.info { "User logged in: user_id=${user.id}" }
+
         return issueTokens(user)
     }
 
@@ -105,6 +114,8 @@ internal class AuthService(
             throw AuthException(AuthErrorCode.TOKEN_REVOKED, "Token has been revoked")
         }
 
+        logger.info { "Token refreshed: user_id=${user.id}" }
+
         return issueTokens(user)
     }
 
@@ -113,6 +124,7 @@ internal class AuthService(
         val user = findUser(userId.toString())
         user.tokenVersion++
         usersRepository.save(user)
+        logger.info { "User logged out: user_id=$userId" }
     }
 
     @Transactional
@@ -124,6 +136,7 @@ internal class AuthService(
         }
 
         usersRepository.delete(user)
+        logger.info { "User account deleted: user_id=$userId" }
     }
 
     private fun findUser(userId: String): UserEntity = usersRepository

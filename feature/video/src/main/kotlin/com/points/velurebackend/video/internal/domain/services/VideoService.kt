@@ -13,6 +13,7 @@ import com.points.velurebackend.video.internal.domain.models.VideoPreviewStatus
 import com.points.velurebackend.video.internal.domain.models.VideoUpload
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
+import com.points.velurebackend.core.logging.Loggable
 import org.springframework.stereotype.Service
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.transaction.annotation.Transactional
@@ -29,7 +30,7 @@ internal class VideoService(
     private val storage: VideoStorage,
     private val genreService: GenreService,
     private val eventPublisher: ApplicationEventPublisher
-) {
+) : Loggable() {
 
     @Transactional
     fun createUpload(
@@ -82,7 +83,7 @@ internal class VideoService(
             status = VideoStatus.UPLOADING
         )
 
-        return try {
+        val result = try {
             VideoUpload(
                 video = repository.save(uploadingVideo),
                 partSizeBytes = calculatePartSize(sizeBytes)
@@ -91,6 +92,8 @@ internal class VideoService(
             runCatching { storage.abortUpload(video.objectKey, uploadId) }
             throw exception
         }
+        logger.info { "Video upload created: video_id=${result.video.id}, size_bytes=$sizeBytes" }
+        return result
     }
 
     @Transactional(readOnly = true)
@@ -105,11 +108,13 @@ internal class VideoService(
             )
         }
 
-        return storage.createUploadPartUrl(
+        val result = storage.createUploadPartUrl(
             objectKey = video.objectKey,
             uploadId = requireNotNull(video.s3UploadId),
             partNumber = partNumber
         )
+        logger.debug { "Upload part URL created: video_id=$videoId, part_number=$partNumber" }
+        return result
     }
 
     @Transactional
@@ -130,6 +135,7 @@ internal class VideoService(
             updatedAt = Instant.now()
         ))
         eventPublisher.publishEvent(VideoProcessingRequested(videoId))
+        logger.info { "Video upload completed: video_id=$videoId, parts_count=${parts.size}" }
         return processingVideo
     }
 
@@ -145,6 +151,7 @@ internal class VideoService(
                 updatedAt = Instant.now()
             )
         )
+        logger.info { "Video upload aborted: video_id=$videoId" }
     }
 
     @Transactional
@@ -166,6 +173,7 @@ internal class VideoService(
         }
 
         repository.delete(video)
+        logger.info { "Video deleted: video_id=$videoId" }
     }
 
     @Transactional
@@ -181,7 +189,7 @@ internal class VideoService(
         val video = getVideo(videoId)
         val metadata = normalizeMetadata(title, description, releaseYear, ageRating, genres, tags)
 
-        return repository.save(
+        val updated = repository.save(
             video.copy(
                 title = metadata.title,
                 description = metadata.description,
@@ -192,11 +200,17 @@ internal class VideoService(
                 updatedAt = Instant.now()
             )
         )
+        logger.info { "Video metadata updated: video_id=$videoId" }
+        return updated
     }
 
     @Transactional(readOnly = true)
-    fun getVideo(videoId: UUID): Video = repository.findById(videoId)
-        ?: throw VideoException(VideoErrorCode.NOT_FOUND, "Video was not found")
+    fun getVideo(videoId: UUID): Video {
+        val video = repository.findById(videoId)
+            ?: throw VideoException(VideoErrorCode.NOT_FOUND, "Video was not found")
+        logger.debug { "Video loaded: video_id=$videoId, status=${video.status}" }
+        return video
+    }
 
     @Transactional(readOnly = true)
     fun exists(videoId: UUID): Boolean = repository.existsById(videoId)
@@ -226,13 +240,17 @@ internal class VideoService(
             throw VideoException(VideoErrorCode.INVALID_REQUEST, "Search query is too long")
         }
 
-        return repository.findPage(page, size, normalizedQuery, normalizedGenre)
+        val videos = repository.findPage(page, size, normalizedQuery, normalizedGenre)
+        logger.debug { "Videos listed: page=$page, size=$size, result_count=${videos.size}" }
+        return videos
     }
 
     @Transactional(readOnly = true)
     fun getNewestVideos(page: Int, size: Int): List<Video> {
         validatePage(page, size)
-        return repository.findNewestReady(page, size)
+        val videos = repository.findNewestReady(page, size)
+        logger.debug { "Newest videos listed: page=$page, size=$size, result_count=${videos.size}" }
+        return videos
     }
 
     @Transactional(readOnly = true)
@@ -249,15 +267,19 @@ internal class VideoService(
         val manifestObjectKey = video.hlsManifestObjectKey
         if (manifestObjectKey == null) {
             val original = storage.createPlaybackUrl(video.objectKey)
-            return VideoPlayback(
+            val playback = VideoPlayback(
                 type = VideoPlaybackType.MP4,
                 url = original.url,
                 playlist = null,
                 expiresAt = original.expiresAt
             )
+            logger.debug { "Playback URL created: video_id=$videoId, type=MP4" }
+            return playback
         }
 
-        return createSignedHlsPlayback(manifestObjectKey, video.objectKey)
+        return createSignedHlsPlayback(manifestObjectKey, video.objectKey).also {
+            logger.debug { "Playback URL created: video_id=$videoId, type=HLS" }
+        }
     }
 
     fun createPreviewUrl(video: Video): PresignedUrl? {

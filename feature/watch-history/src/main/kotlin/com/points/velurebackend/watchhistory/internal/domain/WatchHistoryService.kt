@@ -6,6 +6,7 @@ import com.points.velurebackend.video.VideoCatalog
 import com.points.velurebackend.video.VideoCatalogItem
 import com.points.velurebackend.watchhistory.internal.data.WatchHistoryId
 import com.points.velurebackend.watchhistory.internal.data.WatchHistoryRepository
+import com.points.velurebackend.core.logging.Loggable
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -16,7 +17,7 @@ import java.util.UUID
 internal class WatchHistoryService(
     private val repository: WatchHistoryRepository,
     private val videos: VideoCatalog
-) : WatchHistoryRegistry {
+) : WatchHistoryRegistry, Loggable() {
 
     @Transactional
     fun update(userId: UUID, videoId: UUID, requestedPositionSeconds: Long): WatchProgress {
@@ -41,17 +42,21 @@ internal class WatchHistoryService(
         val completed = duration?.let { position >= completionThreshold(it) } ?: false
 
         repository.upsert(userId, videoId, position, completed)
-        return requireNotNull(repository.findById(WatchHistoryId(userId, videoId)).orElse(null)).toProgress()
+        val progress = requireNotNull(repository.findById(WatchHistoryId(userId, videoId)).orElse(null)).toProgress()
+        logger.debug { "Watch progress updated: user_id=$userId, video_id=$videoId, position_seconds=$position, completed=$completed" }
+        return progress
     }
 
     @Transactional
     fun remove(userId: UUID, videoId: UUID) {
         repository.remove(userId, videoId)
+        logger.info { "Watch history entry removed: user_id=$userId, video_id=$videoId" }
     }
 
     @Transactional
     fun clear(userId: UUID) {
         repository.clear(userId)
+        logger.info { "Watch history cleared: user_id=$userId" }
     }
 
     @Transactional(readOnly = true)
@@ -77,15 +82,21 @@ internal class WatchHistoryService(
             else -> repository.findVideoIds(userId, pageable)
         }
         val progress = findProgress(userId, videoIds)
-        return videos.findByIds(videoIds).mapNotNull { video ->
+        val items = videos.findByIds(videoIds).mapNotNull { video ->
             progress[video.id]?.let { WatchHistoryItem(video, it) }
         }
+        logger.debug { "Watch history listed: user_id=$userId, page=$page, size=$size, result_count=${items.size}" }
+        return items
     }
 
     @Transactional(readOnly = true)
-    override fun findProgress(userId: UUID, videoIds: Collection<UUID>): Map<UUID, WatchProgress> =
-        if (videoIds.isEmpty()) emptyMap()
-        else repository.findProgress(userId, videoIds).associate { it.id.videoId to it.toProgress() }
+    override fun findProgress(userId: UUID, videoIds: Collection<UUID>): Map<UUID, WatchProgress> {
+        if (videoIds.isEmpty()) return emptyMap()
+
+        val progress = repository.findProgress(userId, videoIds).associate { it.id.videoId to it.toProgress() }
+        logger.debug { "Watch progress loaded: user_id=$userId, videos_count=${videoIds.size}, result_count=${progress.size}" }
+        return progress
+    }
 
     private fun com.points.velurebackend.watchhistory.internal.data.WatchHistoryEntity.toProgress() =
         WatchProgress(positionSeconds, completed, updatedAt)

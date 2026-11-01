@@ -5,6 +5,7 @@ import com.points.velurebackend.auth.internal.data.UserRepository
 import com.points.velurebackend.user.internal.domain.errors.UserErrorCode
 import com.points.velurebackend.user.internal.domain.errors.UserException
 import com.points.velurebackend.user.internal.domain.models.UserProfile
+import com.points.velurebackend.core.logging.Loggable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.net.URI
@@ -14,10 +15,13 @@ import java.util.UUID
 @Service
 internal class UserProfileService(
     private val users: UserRepository
-) {
+) : Loggable() {
 
     @Transactional(readOnly = true)
-    fun get(userId: UUID): UserProfile = findUser(userId).toProfile()
+    fun get(userId: UUID): UserProfile {
+        logger.debug { "User profile loaded: user_id=$userId" }
+        return findUser(userId).toProfile()
+    }
 
     @Transactional
     fun update(
@@ -47,7 +51,9 @@ internal class UserProfileService(
         user.avatarUrl = normalizedAvatarUrl?.toASCIIString()
         user.updatedAt = Instant.now()
 
-        return users.save(user).toProfile()
+        val profile = users.save(user).toProfile()
+        logger.info { "User profile updated: user_id=$userId" }
+        return profile
     }
 
     private fun findUser(userId: UUID): UserEntity = users.findById(userId).orElseThrow {

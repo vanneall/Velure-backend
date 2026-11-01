@@ -7,7 +7,9 @@ plugins {
 
 dependencies {
     implementation(project(":core:api"))
+    implementation(project(":core:logging"))
     implementation(project(":feature:auth"))
+    implementation(libs.kotlin.logging)
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.webmvc)

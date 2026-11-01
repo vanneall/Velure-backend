@@ -5,12 +5,14 @@ import com.points.velurebackend.auth.internal.domain.jwt.service.JwtTokenScheme
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtTokenType
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtService
 import com.points.velurebackend.core.api.ApiHeaders
+import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.filter.OncePerRequestFilter
+import org.slf4j.MDC
 import java.util.UUID
 
 internal class JwtFilter(
@@ -37,13 +39,29 @@ internal class JwtFilter(
                     if (user != null && user.tokenVersion == parsedToken.version) {
                         SecurityContextHolder.getContext().authentication =
                             UsernamePasswordAuthenticationToken(user, null, emptyList())
+                        jwtLogger.debug { "JWT authentication succeeded: user_id=${user.id}" }
+                        MDC.put(USER_ID_MDC_KEY, requireNotNull(user.id).toString())
+                    } else {
+                        jwtLogger.warn { "JWT authentication failed: reason=revoked_or_unknown_user" }
                     }
                 }
             }.onFailure {
+                jwtLogger.warn {
+                    "JWT authentication failed: reason=invalid_token, exception=${it::class.simpleName}"
+                }
                 SecurityContextHolder.clearContext()
             }
         }
 
-        filterChain.doFilter(request, response)
+        try {
+            filterChain.doFilter(request, response)
+        } finally {
+            MDC.remove(USER_ID_MDC_KEY)
+        }
+    }
+
+    private companion object {
+        const val USER_ID_MDC_KEY = "user_id"
+        val jwtLogger = KotlinLogging.logger {}
     }
 }

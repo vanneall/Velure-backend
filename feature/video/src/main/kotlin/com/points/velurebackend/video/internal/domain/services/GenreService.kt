@@ -4,6 +4,7 @@ import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
 import com.points.velurebackend.video.internal.domain.errors.VideoException
 import com.points.velurebackend.video.internal.domain.models.Genre
 import com.points.velurebackend.video.internal.domain.repositories.GenreRepository
+import com.points.velurebackend.core.logging.Loggable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.dao.DataIntegrityViolationException
@@ -13,7 +14,7 @@ import java.util.UUID
 @Service
 internal class GenreService(
     private val repository: GenreRepository
-) {
+) : Loggable() {
 
     @Transactional
     fun create(name: String, videoIds: Collection<UUID> = emptyList()): Genre {
@@ -24,11 +25,14 @@ internal class GenreService(
         val now = Instant.now()
         val created = saveUnique(Genre(UUID.randomUUID(), normalizedName, now, now))
         repository.replaceVideoIds(created.id, videoIds)
+        logger.info { "Genre created: genre_id=${created.id}, videos_count=${videoIds.size}" }
         return created
     }
 
     @Transactional(readOnly = true)
-    fun getAll(): List<Genre> = repository.findAll()
+    fun getAll(): List<Genre> = repository.findAll().also {
+        logger.debug { "Genres listed: result_count=${it.size}" }
+    }
 
     @Transactional(readOnly = true)
     fun findVideoIds(genreId: UUID): List<UUID> = repository.findVideoIds(genreId)
@@ -43,12 +47,14 @@ internal class GenreService(
         }
         val updated = saveUnique(genre.copy(name = normalizedName, updatedAt = Instant.now()))
         if (videoIds != null) repository.replaceVideoIds(id, videoIds)
+        logger.info { "Genre updated: genre_id=$id, videos_count=${videoIds?.size ?: 0}" }
         return updated
     }
 
     @Transactional
     fun delete(id: UUID) {
         repository.delete(findById(id))
+        logger.info { "Genre deleted: genre_id=$id" }
     }
 
     @Transactional(readOnly = true)
