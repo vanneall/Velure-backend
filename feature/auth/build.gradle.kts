@@ -2,20 +2,20 @@ plugins {
     kotlin("jvm")
     kotlin("plugin.spring")
     kotlin("plugin.jpa")
-    id("org.openapi.generator") version "7.17.0"
+    id("org.openapi.generator") version libs.versions.openapiGenerator.get()
 }
 
 dependencies {
     implementation(project(":core:api"))
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa:4.1.1")
-    implementation("org.springframework.boot:spring-boot-starter-security:4.1.1")
-    implementation("org.springframework.boot:spring-boot-starter-validation:4.1.1")
-    implementation("org.springframework.boot:spring-boot-starter-webmvc:4.1.1")
-    implementation("io.jsonwebtoken:jjwt-api:0.13.0")
-    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.13.0")
-    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.13.0")
-    testImplementation("org.mockito.kotlin:mockito-kotlin:5.4.0")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    implementation(libs.spring.boot.starter.data.jpa)
+    implementation(libs.spring.boot.starter.security)
+    implementation(libs.spring.boot.starter.validation)
+    implementation(libs.spring.boot.starter.webmvc)
+    implementation(libs.jjwt.api)
+    runtimeOnly(libs.jjwt.impl)
+    runtimeOnly(libs.jjwt.jackson)
+    testImplementation(libs.mockito.kotlin)
+    testImplementation(libs.kotlin.test.junit5)
 }
 
 openApiGenerate {

@@ -2,19 +2,19 @@ plugins {
     kotlin("jvm")
     kotlin("plugin.spring")
     kotlin("plugin.jpa")
-    id("org.openapi.generator") version "7.17.0"
+    id("org.openapi.generator") version libs.versions.openapiGenerator.get()
 }
 
 dependencies {
     implementation(project(":core:api"))
     implementation(project(":feature:auth"))
     implementation(project(":feature:video"))
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa:4.1.1")
-    implementation("org.springframework.boot:spring-boot-starter-security:4.1.1")
-    implementation("org.springframework.boot:spring-boot-starter-validation:4.1.1")
-    implementation("org.springframework.boot:spring-boot-starter-webmvc:4.1.1")
-    testImplementation("org.mockito.kotlin:mockito-kotlin:5.4.0")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    implementation(libs.spring.boot.starter.data.jpa)
+    implementation(libs.spring.boot.starter.security)
+    implementation(libs.spring.boot.starter.validation)
+    implementation(libs.spring.boot.starter.webmvc)
+    testImplementation(libs.mockito.kotlin)
+    testImplementation(libs.kotlin.test.junit5)
 }
 
 openApiGenerate {
