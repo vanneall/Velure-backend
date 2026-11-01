@@ -1,15 +1,17 @@
 package com.points.velurebackend.review.internal.api
 
 import com.points.velurebackend.auth.CurrentUserProvider
+import com.points.velurebackend.core.logging.runBlockingWithLoggingContext
 import com.points.velurebackend.review.internal.api.generated.ReviewApi
+import com.points.velurebackend.review.internal.api.extensions.toInput
+import com.points.velurebackend.review.internal.api.extensions.toResponse
+import com.points.velurebackend.review.internal.api.generated.model.ReviewListQuery
 import com.points.velurebackend.review.internal.api.generated.model.ReviewListResponse
 import com.points.velurebackend.review.internal.api.generated.model.ReviewResponse
 import com.points.velurebackend.review.internal.api.generated.model.UpsertReviewRequest
-import com.points.velurebackend.review.internal.data.ReviewEntity
-import com.points.velurebackend.review.internal.domain.ReviewService
+import com.points.velurebackend.review.internal.domain.services.ReviewService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RestController
-import java.time.ZoneOffset
 import java.util.UUID
 
 @RestController
@@ -20,13 +22,19 @@ internal class ReviewController(
 
     override fun getApiV1VideosByVideoIdReviews(
         videoId: UUID,
-        page: Int,
-        size: Int
+        reviewListQuery: ReviewListQuery,
     ): ResponseEntity<ReviewListResponse> {
-        val items = reviews.getByVideo(videoId, page, size)
-        val authorNames = reviews.findAuthorNames(items.map { it.userId }.toSet())
+        val result = runBlockingWithLoggingContext(
+            values = mapOf("video_id" to videoId),
+        ) {
+            reviews.getByVideoWithAuthors(reviewListQuery.toInput(videoId))
+        }
         return ResponseEntity.ok(
-            ReviewListResponse(items = items.map { it.toResponse(authorNames[it.userId]) })
+            ReviewListResponse(
+                items = result.reviews.map { review ->
+                    review.toResponse(result.authorNames[review.userId])
+                }
+            )
         )
     }
 
@@ -35,13 +43,10 @@ internal class ReviewController(
         upsertReviewRequest: UpsertReviewRequest
     ): ResponseEntity<ReviewResponse> {
         val userId = currentUser.requireId()
-        val review = reviews.upsert(
-            userId = userId,
-            videoId = videoId,
-            rating = upsertReviewRequest.rating,
-            comment = upsertReviewRequest.comment
+        val review = reviews.upsert(upsertReviewRequest.toInput(userId, videoId))
+        return ResponseEntity.ok(
+            review.toResponse(reviews.findAuthorNames(listOf(userId))[userId])
         )
-        return ResponseEntity.ok(review.toResponse(reviews.findAuthorNames(listOf(userId))[userId]))
     }
 
     override fun deleteApiV1VideosByVideoIdReviews(videoId: UUID): ResponseEntity<Unit> {
@@ -49,14 +54,4 @@ internal class ReviewController(
         return ResponseEntity.noContent().build()
     }
 
-    private fun ReviewEntity.toResponse(authorName: String?) = ReviewResponse(
-        id = id,
-        videoId = videoId,
-        userId = userId,
-        authorName = authorName,
-        rating = rating.toInt(),
-        comment = comment,
-        createdAt = createdAt.atOffset(ZoneOffset.UTC),
-        updatedAt = updatedAt.atOffset(ZoneOffset.UTC)
-    )
 }

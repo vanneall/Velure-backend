@@ -1,5 +1,6 @@
-package com.points.velurebackend.review.internal.data
+package com.points.velurebackend.review.internal.data.repositories
 
+import com.points.velurebackend.review.internal.data.entities.ReviewEntity
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
@@ -46,14 +47,3 @@ internal interface ReviewRepository : JpaRepository<ReviewEntity, UUID> {
     fun findRatingSummaries(@Param("videoIds") videoIds: Collection<UUID>): List<RatingSummaryProjection>
 }
 
-internal interface RatingSummaryProjection {
-    val videoId: UUID
-    val averageRating: Double
-    val ratingsCount: Long
-}
-
-internal interface ReviewAuthorProjection {
-    val userId: UUID
-    val firstName: String
-    val lastName: String
-}

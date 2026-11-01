@@ -15,14 +15,12 @@ paths:
       tags: [Review]
       parameters:
         - $ref: '#/components/parameters/VideoId'
-        - name: page
+        - name: reviewListQuery
           in: query
-          required: false
-          schema: { type: integer, minimum: 0, default: 0 }
-        - name: size
-          in: query
-          required: false
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+          required: true
+          style: form
+          explode: true
+          schema: { $ref: '#/components/schemas/ReviewListQuery' }
       responses:
         '200':
           description: Отзывы от новых к старым.
@@ -75,6 +73,12 @@ components:
       required: true
       schema: { type: string, format: uuid }
   schemas:
+    ReviewListQuery:
+      type: object
+      required: [page, size]
+      properties:
+        page: { type: integer, minimum: 0, default: 0 }
+        size: { type: integer, minimum: 1, maximum: 100, default: 20 }
     UpsertReviewRequest:
       type: object
       required: [rating]

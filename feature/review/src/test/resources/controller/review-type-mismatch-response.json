@@ -1,0 +1,6 @@
+{
+  "code": "AUTH.TYPE_MISMATCH",
+  "description": "Request parameter videoId has an invalid type",
+  "details": [],
+  "timestamp": "{{timestamp}}"
+}

@@ -10,13 +10,19 @@ dependencies {
     implementation(project(":feature:auth"))
     implementation(project(":feature:video"))
     implementation(project(":core:logging"))
+    implementation(project(":core:uuid"))
+    implementation(project(":core:db"))
     implementation(libs.kotlin.logging)
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.webmvc)
-    testImplementation(libs.mockito.kotlin)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.coroutines.slf4j)
+    testImplementation(libs.mockk)
     testImplementation(libs.kotlin.test.junit5)
+    testImplementation(libs.spring.boot.starter.webmvc.test)
+    testImplementation(libs.jackson.module.kotlin)
 }
 
 openApiGenerate {
@@ -25,6 +31,7 @@ openApiGenerate {
     outputDir.set("$buildDir/generated/openapi")
     apiPackage.set("com.points.velurebackend.review.internal.api.generated")
     modelPackage.set("com.points.velurebackend.review.internal.api.generated.model")
+    templateDir.set("$projectDir/src/main/openapi-templates")
     configOptions.set(mapOf(
         "library" to "spring-boot",
         "interfaceOnly" to "true",

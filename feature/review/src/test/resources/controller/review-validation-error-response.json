@@ -1,0 +1,12 @@
+{
+  "code": "AUTH.VALIDATION_ERROR",
+  "description": "Request validation failed",
+  "details": [
+    {
+      "code": "AUTH.VALIDATION_ERROR",
+      "description": "must be less than or equal to 5",
+      "field_name": "rating"
+    }
+  ],
+  "timestamp": "{{timestamp}}"
+}

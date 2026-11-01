@@ -1,8 +1,8 @@
 package com.points.velurebackend.review.internal.api
 
 import com.points.velurebackend.review.internal.api.generated.model.ErrorResponse
-import com.points.velurebackend.review.internal.domain.ReviewErrorCode
-import com.points.velurebackend.review.internal.domain.ReviewException
+import com.points.velurebackend.review.internal.domain.errors.ReviewErrorCode
+import com.points.velurebackend.review.internal.domain.errors.ReviewException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -25,7 +25,6 @@ internal class ReviewExceptionHandler {
         )
 
     private fun ReviewErrorCode.httpStatus(): HttpStatus = when (this) {
-        ReviewErrorCode.INVALID_REQUEST -> HttpStatus.BAD_REQUEST
         ReviewErrorCode.VIDEO_NOT_FOUND -> HttpStatus.NOT_FOUND
     }
 }
