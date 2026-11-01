@@ -16,8 +16,10 @@ dependencies {
     implementation(libs.jjwt.api)
     runtimeOnly(libs.jjwt.impl)
     runtimeOnly(libs.jjwt.jackson)
-    testImplementation(libs.mockito.kotlin)
+    testImplementation(libs.mockk)
     testImplementation(libs.kotlin.test.junit5)
+    testImplementation(libs.spring.boot.starter.webmvc.test)
+    testImplementation(libs.jackson.module.kotlin)
 }
 
 openApiGenerate {

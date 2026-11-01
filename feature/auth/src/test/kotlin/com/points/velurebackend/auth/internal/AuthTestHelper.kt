@@ -1,0 +1,26 @@
+package com.points.velurebackend.auth.internal
+
+import com.points.velurebackend.auth.internal.data.UserEntity
+import java.time.Instant
+import java.util.UUID
+
+internal object AuthTestHelper {
+
+    val userId: UUID = UUID.fromString("8f6d1d7d-4ef5-4c9d-b2ba-4d9c3ef6b7e3")
+
+    fun user(
+        id: UUID? = userId,
+        failedLoginAttempts: Int = 0,
+        lockedUntil: Instant? = null,
+        tokenVersion: Long = 0,
+    ) = UserEntity(
+        id = id,
+        firstName = "John",
+        lastName = "Doe",
+        email = "john@example.com",
+        passwordHash = "password-hash",
+        failedLoginAttempts = failedLoginAttempts,
+        lockedUntil = lockedUntil,
+        tokenVersion = tokenVersion,
+    )
+}
