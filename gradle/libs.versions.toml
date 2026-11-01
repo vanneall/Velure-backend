@@ -1,6 +1,9 @@
 [versions]
 kotlin = "2.3.21"
 springBoot = "4.1.1"
+springFramework = "7.0.9"
+jakartaServlet = "6.1.0"
+slf4j = "2.0.18"
 dependencyManagement = "1.1.7"
 openapiGenerator = "7.17.0"
 jjwt = "0.13.0"
@@ -11,6 +14,7 @@ awsSdk = "2.55.14"
 mockitoKotlin = "5.4.0"
 kotlinLogging = "7.0.13"
 logstashLogbackEncoder = "8.1"
+kotlinCoroutines = "1.10.2"
 
 [libraries]
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
@@ -19,6 +23,10 @@ spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-
 spring-boot-starter-security = { module = "org.springframework.boot:spring-boot-starter-security", version.ref = "springBoot" }
 spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation", version.ref = "springBoot" }
 spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc", version.ref = "springBoot" }
+spring-web = { module = "org.springframework:spring-web", version.ref = "springFramework" }
+spring-context = { module = "org.springframework:spring-context", version.ref = "springFramework" }
+jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api", version.ref = "jakartaServlet" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway", version.ref = "springBoot" }
 spring-boot-docker-compose = { module = "org.springframework.boot:spring-boot-docker-compose", version.ref = "springBoot" }
 spring-boot-starter-data-jpa-test = { module = "org.springframework.boot:spring-boot-starter-data-jpa-test", version.ref = "springBoot" }
@@ -37,5 +45,7 @@ ffmpeg-platform = { module = "org.bytedeco:ffmpeg-platform", version.ref = "ffmp
 isoparser = { module = "org.mp4parser:isoparser", version.ref = "isoparser" }
 aws-sdk-s3 = { module = "software.amazon.awssdk:s3", version.ref = "awsSdk" }
 mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockitoKotlin" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinCoroutines" }
+kotlinx-coroutines-slf4j = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-slf4j", version.ref = "kotlinCoroutines" }
 kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlinLogging" }
 logstash-logback-encoder = { module = "net.logstash.logback:logstash-logback-encoder", version.ref = "logstashLogbackEncoder" }

@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":feature:review"))
     implementation(project(":feature:actor"))
     implementation(project(":core:api"))
+    implementation(project(":core:logging"))
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.validation)
@@ -82,7 +83,7 @@ subprojects {
     }
 
     dependencies {
-        add("implementation", libs.kotlin.reflect)
+        add("implementation", rootProject.libs.kotlin.reflect)
     }
 
     extensions.configure<JavaPluginExtension> {
