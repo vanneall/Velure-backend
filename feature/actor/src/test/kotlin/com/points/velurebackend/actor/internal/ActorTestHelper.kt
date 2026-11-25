@@ -3,7 +3,11 @@ package com.points.velurebackend.actor.internal
 import com.points.velurebackend.actor.internal.data.entities.ActorEntity
 import com.points.velurebackend.actor.internal.domain.models.ActorDetails
 import com.points.velurebackend.actor.internal.domain.models.ActorInput
+import com.points.velurebackend.actor.internal.domain.models.ActorBirthInput
+import com.points.velurebackend.actor.internal.domain.models.ActorFilmographyInput
 import com.points.velurebackend.actor.internal.domain.models.ActorListItem
+import com.points.velurebackend.actor.internal.domain.models.ActorFilmography
+import com.points.velurebackend.actor.internal.domain.models.ActorBirthInfo
 import com.points.velurebackend.video.VideoCatalogItem
 import java.net.URI
 import java.time.Instant
@@ -21,7 +25,8 @@ internal object ActorTestHelper {
         fullName = "Keanu Reeves",
         birthYear = 1964,
         birthDate = LocalDate.of(1964, 9, 2),
-        country = "Canada",
+        birthCountry = "Canada",
+        birthCity = null,
         biography = "Actor",
         avatarUrl = "https://example.com/avatar.jpg",
         createdAt = Instant.parse("2024-01-01T00:00:00Z"),
@@ -32,12 +37,10 @@ internal object ActorTestHelper {
         videoIds: List<UUID> = emptyList(),
     ) = ActorInput(
         fullName = "Keanu Reeves",
-        birthYear = 1964,
-        country = "Canada",
+        birthInfo = ActorBirthInput(date = LocalDate.of(1964, 9, 2), country = "Canada", city = null),
+        filmography = ActorFilmographyInput(videoIds = videoIds, startedYear = null, endedYear = null),
         biography = "Actor",
         avatarUrl = "https://example.com/avatar.jpg",
-        videoIds = videoIds,
-        birthDate = LocalDate.of(1964, 9, 2),
     )
 
     fun videoItem(
@@ -63,27 +66,37 @@ internal object ActorTestHelper {
     ) = ActorDetails(
         id = id,
         fullName = "Keanu Reeves",
-        birthYear = 1964,
-        birthDate = LocalDate.of(1964, 9, 2),
-        country = "Canada",
+        birthInfo = ActorBirthInfo(
+            year = 1964,
+            date = LocalDate.of(1964, 9, 2),
+            country = "Canada",
+            city = null,
+        ),
         biography = "Actor",
         avatarUrl = "https://example.com/avatar.jpg",
         createdAt = Instant.parse("2024-01-01T00:00:00Z"),
         updatedAt = Instant.parse("2024-01-02T00:00:00Z"),
-        films = films,
+        filmography = ActorFilmography.from(films),
     )
 
     fun actorListItem(
         id: UUID = actorId,
-        filmsCount: Long = 3,
+        filmography: ActorFilmography = ActorFilmography(
+            filmsCount = 3,
+            startedYear = 1999,
+            endedYear = 2003,
+        ),
     ) = ActorListItem(
         id = id,
         fullName = "Keanu Reeves",
-        birthYear = 1964,
-        birthDate = LocalDate.of(1964, 9, 2),
-        country = "Canada",
+        birthInfo = ActorBirthInfo(
+            year = 1964,
+            date = LocalDate.of(1964, 9, 2),
+            country = "Canada",
+            city = null,
+        ),
         biography = "Actor",
         avatarUrl = "https://example.com/avatar.jpg",
-        filmsCount = filmsCount,
+        filmography = filmography,
     )
 }

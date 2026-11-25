@@ -33,7 +33,7 @@ paths:
   /api/v1/actors/{actorId}:
     get:
       operationId: getApiV1ActorsByActorId
-      summary: Получить актёра и его фильмы
+      summary: Получить актёра и сводку его фильмографии
       tags: [Actor]
       parameters: [{ $ref: '#/components/parameters/ActorId' }]
       responses:
@@ -80,57 +80,72 @@ components:
         born_before: { type: string, format: date, description: Родился не позже этой даты. }
     ActorRequest:
       type: object
-      required: [full_name, birth_year, country, biography, video_ids]
+      required: [full_name, birth_info, filmography, biography]
       properties:
         full_name: { type: string, minLength: 1, maxLength: 255 }
-        birth_year: { type: integer, minimum: 1800, maximum: 2100 }
-        birth_date: { type: string, format: date, nullable: true }
-        country: { type: string, minLength: 1, maxLength: 100 }
+        birth_info: { $ref: '#/components/schemas/ActorBirthInfoRequest' }
+        filmography: { $ref: '#/components/schemas/ActorFilmographyRequest' }
         biography: { type: string, maxLength: 5000 }
         # OpenAPI Generator maps a URI-formatted string to java.net.URI. A maxLength here
         # generates @Size on URI, which Jakarta Validation cannot handle. The 2048-character
         # limit is enforced by ActorService after converting the URI to a string.
         avatar_url: { type: string, format: uri, nullable: true }
+    ActorBirthInfoRequest:
+      type: object
+      required: [date]
+      properties:
+        date: { type: string, format: date }
+        country: { type: string, minLength: 1, maxLength: 100, nullable: true }
+        city: { type: string, minLength: 1, maxLength: 100, nullable: true, description: Допустим только вместе со страной. }
+    ActorFilmographyRequest:
+      type: object
+      required: [video_ids]
+      properties:
         video_ids: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+        started_year: { type: integer, minimum: 1800, maximum: 2100, nullable: true, description: Год начала фильмографии; при отсутствии определяется по фильмам. }
+        ended_year: { type: integer, minimum: 1800, maximum: 2100, nullable: true, description: Год последнего фильма; при отсутствии определяется по фильмам. }
+    ActorBirthInfoResponse:
+      type: object
+      required: [year]
+      properties:
+        date: { type: string, format: date, nullable: true }
+        year: { type: integer }
+        age: { type: integer, minimum: 0, nullable: true, description: Неизвестен, если дата рождения не указана. }
+        country: { type: string, nullable: true }
+        city: { type: string, nullable: true }
     ActorListResponse:
       type: object
       required: [items]
       properties: { items: { type: array, items: { $ref: '#/components/schemas/ActorListItemResponse' } } }
     ActorListItemResponse:
       type: object
-      required: [id, full_name, birth_year, country, biography, films_count]
+      required: [id, full_name, birth_info, biography, filmography]
       properties:
         id: { type: string, format: uuid }
         full_name: { type: string }
-        birth_year: { type: integer }
-        birth_date: { type: string, format: date, nullable: true }
-        country: { type: string }
+        birth_info: { $ref: '#/components/schemas/ActorBirthInfoResponse' }
         biography: { type: string }
         avatar_url: { type: string, format: uri, nullable: true }
-        films_count: { type: integer, minimum: 0 }
+        filmography: { $ref: '#/components/schemas/ActorFilmographyResponse' }
     ActorResponse:
       type: object
-      required: [id, full_name, birth_year, country, biography, films, created_at, updated_at]
+      required: [id, full_name, birth_info, biography, filmography, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         full_name: { type: string }
-        birth_year: { type: integer }
-        birth_date: { type: string, format: date, nullable: true }
-        country: { type: string }
+        birth_info: { $ref: '#/components/schemas/ActorBirthInfoResponse' }
         biography: { type: string }
         avatar_url: { type: string, format: uri, nullable: true }
-        films: { type: array, items: { $ref: '#/components/schemas/ActorFilmResponse' } }
+        filmography: { $ref: '#/components/schemas/ActorFilmographyResponse' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
-    ActorFilmResponse:
+    ActorFilmographyResponse:
       type: object
-      required: [id, title, release_year, genres]
+      required: [films_count]
       properties:
-        id: { type: string, format: uuid }
-        title: { type: string }
-        release_year: { type: integer }
-        preview_url: { type: string, format: uri, nullable: true }
-        genres: { type: array, items: { type: string } }
+        films_count: { type: integer, minimum: 0 }
+        started_year: { type: integer, nullable: true, description: Заданный год начала фильмографии или самый ранний год выхода связанного фильма. }
+        ended_year: { type: integer, nullable: true, description: Заданный год окончания фильмографии или самый поздний год выхода связанного фильма. }
     ErrorResponse:
       type: object
       required: [code, description, details, timestamp]

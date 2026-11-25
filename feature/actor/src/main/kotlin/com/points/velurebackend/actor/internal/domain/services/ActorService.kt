@@ -18,8 +18,11 @@ import com.points.velurebackend.core.logging.Loggable
 import com.points.velurebackend.core.uuid.UuidGenerator
 import com.points.velurebackend.actor.internal.domain.models.ActorDetails
 import com.points.velurebackend.actor.internal.domain.models.ActorInput
+import com.points.velurebackend.actor.internal.domain.models.ActorUpdateInput
 import com.points.velurebackend.actor.internal.domain.models.ActorListInput
 import com.points.velurebackend.actor.internal.domain.models.ActorListItem
+import com.points.velurebackend.actor.internal.domain.models.ActorFilmography
+import com.points.velurebackend.actor.internal.domain.models.ActorBirthInfo
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -46,15 +49,17 @@ internal class ActorService(
                 now = now,
             )
         )
-        syncVideos(actor.id, input.videoIds)
+        syncVideos(actor.id, input.filmography.videoIds)
         logger.info {
-            "Actor created: actor_id=${actor.id}, videos_count=${input.videoIds.size}"
+            "Actor created: actor_id=${actor.id}, videos_count=${input.filmography.videoIds.size}"
         }
         return details(actor)
     }
 
     @Transactional
-    fun update(id: UUID, input: ActorInput): ActorDetails {
+    fun update(updateInput: ActorUpdateInput): ActorDetails {
+        val id = updateInput.id
+        val input = updateInput.actor
         actorValidator.validate(input)
         return actors.withEntity(id) { actor ->
             actor.updateFrom(
@@ -63,9 +68,9 @@ internal class ActorService(
             )
             actors.save(actor)
 
-            syncVideos(id, input.videoIds)
+            syncVideos(id, input.filmography.videoIds)
             logger.info {
-                "Actor updated: actor_id=$id, videos_count=${input.videoIds.size}"
+                "Actor updated: actor_id=$id, videos_count=${input.filmography.videoIds.size}"
             }
             details(actor)
         }
@@ -76,7 +81,7 @@ internal class ActorService(
         return actors.withEntity(id) { actor ->
             val details = details(actor)
             logger.debug {
-                "Actor details loaded: actor_id=$id, films_count=${details.films.size}"
+                "Actor details loaded: actor_id=$id, films_count=${details.filmography.filmsCount}"
             }
             details
         }
@@ -87,17 +92,29 @@ internal class ActorService(
         val normalizedQuery = validateListInput(input)
         val pageable = PageRequest.of(input.page, input.size)
         val actorEntities = findActors(input, normalizedQuery, pageable).content
-        val filmsCountByActorId = actorVideoCounts(actorEntities.map(ActorEntity::id))
+        val actorIds = actorEntities.map(ActorEntity::id)
+        val linksByActorId = (if (actorIds.isEmpty()) emptyList() else actorVideos.findAllByIdActorIdIn(actorIds))
+            .groupBy { link -> link.id.actorId }
+        val videosById = findVideosByIds(
+            linksByActorId.values.flatten().map { link -> link.id.videoId }
+        ).associateBy(VideoCatalogItem::id)
         val items = actorEntities.map { actor ->
             ActorListItem(
                 id = actor.id,
                 fullName = actor.fullName,
-                birthYear = actor.birthYear,
-                birthDate = actor.birthDate,
-                country = actor.country,
+                birthInfo = ActorBirthInfo(
+                    year = actor.birthYear,
+                    date = actor.birthDate,
+                    country = actor.birthCountry,
+                    city = actor.birthCity,
+                ),
                 biography = actor.biography,
                 avatarUrl = actor.avatarUrl,
-                filmsCount = filmsCountByActorId[actor.id] ?: 0,
+                filmography = ActorFilmography.from(
+                    linksByActorId[actor.id].orEmpty().mapNotNull { link -> videosById[link.id.videoId] },
+                    startedYear = actor.filmographyStartedYear,
+                    endedYear = actor.filmographyEndedYear,
+                ),
             )
         }
         logger.debug {
@@ -156,18 +173,25 @@ internal class ActorService(
 
     private fun details(actor: ActorEntity): ActorDetails {
         val ids = actorVideos.findAllByIdActorId(actor.id).map { it.id.videoId }
+        val films = findVideosByIds(ids)
         return ActorDetails(
             id = actor.id,
             fullName = actor.fullName,
-            birthYear = actor.birthYear,
-            birthDate = actor.birthDate,
-            country = actor.country,
+            birthInfo = ActorBirthInfo(
+                year = actor.birthYear,
+                date = actor.birthDate,
+                country = actor.birthCountry,
+                city = actor.birthCity,
+            ),
             biography = actor.biography,
             avatarUrl = actor.avatarUrl,
             createdAt = actor.createdAt,
             updatedAt = actor.updatedAt,
-            films = findVideosByIds(ids)
-                .sortedWith(compareByDescending<VideoCatalogItem> { it.releaseYear }.thenBy { it.name })
+            filmography = ActorFilmography.from(
+                films,
+                startedYear = actor.filmographyStartedYear,
+                endedYear = actor.filmographyEndedYear,
+            ),
         )
     }
 
@@ -227,11 +251,6 @@ internal class ActorService(
                 actors.searchByFullName(normalizedQuery, pageable)
             }
         }
-
-    private fun actorVideoCounts(actorIds: List<UUID>): Map<UUID, Long> {
-        if (actorIds.isEmpty()) return emptyMap()
-        return actorVideos.countByIdActorIdIn(actorIds).associate { it.actorId to it.count }
-    }
 
     private fun findVideosByIds(videoIds: Collection<UUID>): List<VideoCatalogItem> =
         videoIds

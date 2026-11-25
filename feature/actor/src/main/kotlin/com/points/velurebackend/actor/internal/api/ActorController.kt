@@ -6,8 +6,11 @@ import com.points.velurebackend.actor.internal.api.generated.model.ActorListQuer
 import com.points.velurebackend.actor.internal.api.generated.model.ActorRequest
 import com.points.velurebackend.actor.internal.api.generated.model.ActorResponse
 import com.points.velurebackend.actor.internal.api.extensions.toInput
+import com.points.velurebackend.actor.internal.api.extensions.toUpdateInput
 import com.points.velurebackend.actor.internal.api.extensions.toResponse
 import com.points.velurebackend.actor.internal.domain.services.ActorService
+import com.points.velurebackend.core.logging.handle
+import com.points.velurebackend.core.logging.runBlockingWithLoggingContext
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.validation.annotation.Validated
@@ -16,29 +19,51 @@ import java.util.UUID
 
 @RestController
 @Validated
-internal class ActorController(private val service: ActorService) : ActorApi {
+internal class ActorController(private val actorService: ActorService) : ActorApi {
 
     override fun getApiV1Actors(actorListQuery: ActorListQuery): ResponseEntity<ActorListResponse> =
-        ResponseEntity.ok(
-            ActorListResponse(
-                service.list(actorListQuery.toInput())
-                    .map { it.toResponse() }
+        runBlockingWithLoggingContext {
+            handle(
+                map = { actorListQuery.toInput() },
+                process = { actorListInput -> actorService.list(input = actorListInput) },
+                respond = { actors ->
+                    ResponseEntity.ok(ActorListResponse(items = actors.map { actor -> actor.toResponse() }))
+                },
             )
-        )
+        }
 
     override fun getApiV1ActorsByActorId(actorId: UUID): ResponseEntity<ActorResponse> =
-        ResponseEntity.ok(service.get(actorId).toResponse())
+        runBlockingWithLoggingContext {
+            handle(
+                process = { actorService.get(id = actorId) },
+                respond = { actor -> ResponseEntity.ok(actor.toResponse()) },
+            )
+        }
 
     override fun postApiV1Actors(actorRequest: ActorRequest): ResponseEntity<ActorResponse> =
-        ResponseEntity.status(HttpStatus.CREATED).body(service.create(actorRequest.toInput()).toResponse())
+        runBlockingWithLoggingContext {
+            handle(
+                map = { actorRequest.toInput() },
+                process = { actorInput -> actorService.create(input = actorInput) },
+                respond = { actor -> ResponseEntity.status(HttpStatus.CREATED).body(actor.toResponse()) },
+            )
+        }
 
     override fun putApiV1ActorsByActorId(
         actorId: UUID,
         actorRequest: ActorRequest
-    ): ResponseEntity<ActorResponse> = ResponseEntity.ok(service.update(actorId, actorRequest.toInput()).toResponse())
+    ): ResponseEntity<ActorResponse> = runBlockingWithLoggingContext {
+        handle(
+            map = { actorRequest.toUpdateInput(actorId = actorId) },
+            process = { updateInput -> actorService.update(updateInput = updateInput) },
+            respond = { actor -> ResponseEntity.ok(actor.toResponse()) },
+        )
+    }
 
-    override fun deleteApiV1ActorsByActorId(actorId: UUID): ResponseEntity<Unit> {
-        service.delete(actorId)
-        return ResponseEntity.noContent().build()
+    override fun deleteApiV1ActorsByActorId(actorId: UUID): ResponseEntity<Unit> = runBlockingWithLoggingContext {
+        handle(
+            process = { actorService.delete(id = actorId) },
+            respond = { ResponseEntity.noContent().build() },
+        )
     }
 }

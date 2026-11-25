@@ -17,6 +17,16 @@ class ActorValidatorTest {
     }
 
     @Test
+    fun `birth country and city are optional`() {
+        assertSame(
+            Unit,
+            runCatching {
+                validator.validate(actorInput().copy(birthInfo = actorInput().birthInfo.copy(country = null, city = null)))
+            }.getOrThrow(),
+        )
+    }
+
+    @Test
     fun `blank full name is rejected`() {
         val exception = assertFailsWith<IllegalArgumentException> {
             validator.validate(actorInput().copy(fullName = "   "))
@@ -35,12 +45,12 @@ class ActorValidatorTest {
     }
 
     @Test
-    fun `blank country is rejected`() {
+    fun `city without country is rejected`() {
         val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(actorInput().copy(country = " "))
+            validator.validate(actorInput().copy(birthInfo = actorInput().birthInfo.copy(country = null, city = "Toronto")))
         }
 
-        assertEquals("Country is invalid", exception.message)
+        assertEquals("Birth city requires a valid country", exception.message)
     }
 
     @Test
@@ -55,24 +65,19 @@ class ActorValidatorTest {
     @Test
     fun `birth year outside allowed range is rejected`() {
         val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(actorInput().copy(birthYear = 1899))
-        }
-
-        assertEquals("Birth year is invalid", exception.message)
-    }
-
-    @Test
-    fun `birth date with another year is rejected`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(
-                actorInput().copy(
-                    birthYear = 1980,
-                    birthDate = LocalDate.of(1981, 1, 1),
-                )
-            )
+            validator.validate(actorInput().copy(birthInfo = actorInput().birthInfo.copy(date = LocalDate.of(1899, 1, 1))))
         }
 
         assertEquals("Birth date is invalid", exception.message)
+    }
+
+    @Test
+    fun `blank birth country is rejected`() {
+        val exception = assertFailsWith<IllegalArgumentException> {
+            validator.validate(actorInput().copy(birthInfo = actorInput().birthInfo.copy(country = " ")))
+        }
+
+        assertEquals("Birth country is invalid", exception.message)
     }
 
     @Test
@@ -80,13 +85,24 @@ class ActorValidatorTest {
         val exception = assertFailsWith<IllegalArgumentException> {
             validator.validate(
                 actorInput().copy(
-                    birthYear = LocalDate.now().year,
-                    birthDate = LocalDate.now().plusDays(1),
+                    birthInfo = actorInput().birthInfo.copy(date = LocalDate.now().plusDays(1)),
                 )
             )
         }
 
         assertEquals("Birth date is invalid", exception.message)
+    }
+
+    @Test
+    fun `filmography end cannot precede start`() {
+        val input = actorInput()
+        val exception = assertFailsWith<IllegalArgumentException> {
+            validator.validate(
+                input.copy(filmography = input.filmography.copy(startedYear = 2020, endedYear = 2010))
+            )
+        }
+
+        assertEquals("Filmography years are invalid", exception.message)
     }
 
     @Test

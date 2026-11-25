@@ -14,15 +14,20 @@ class ActorEntityExtensionsTest {
     fun `input is mapped to entity`() {
         val id = UUID.randomUUID()
         val now = Instant.parse("2025-01-01T00:00:00Z")
-        val input = actorInput()
+        val input = actorInput().copy(
+            filmography = actorInput().filmography.copy(startedYear = 1985, endedYear = 2020),
+        )
 
         val entity = input.toEntity(id = id, now = now)
 
         assertEquals(id, entity.id)
         assertEquals(input.fullName, entity.fullName)
-        assertEquals(input.birthYear, entity.birthYear)
-        assertEquals(input.birthDate, entity.birthDate)
-        assertEquals(input.country, entity.country)
+        assertEquals(input.birthInfo.date.year, entity.birthYear)
+        assertEquals(input.birthInfo.date, entity.birthDate)
+        assertEquals(input.birthInfo.country, entity.birthCountry)
+        assertEquals(input.birthInfo.city, entity.birthCity)
+        assertEquals(input.filmography.startedYear, entity.filmographyStartedYear)
+        assertEquals(input.filmography.endedYear, entity.filmographyEndedYear)
         assertEquals(input.biography, entity.biography)
         assertEquals(input.avatarUrl, entity.avatarUrl)
         assertEquals(now, entity.createdAt)
@@ -37,9 +42,8 @@ class ActorEntityExtensionsTest {
         }
         val input = actorInput().copy(
             fullName = "Updated Actor",
-            birthYear = 1965,
-            birthDate = LocalDate.of(1965, 1, 1),
-            country = "USA",
+            birthInfo = actorInput().birthInfo.copy(date = LocalDate.of(1965, 1, 1), country = "USA", city = "New York"),
+            filmography = actorInput().filmography.copy(startedYear = 1980, endedYear = 2010),
             biography = "Updated biography",
             avatarUrl = null,
         )
@@ -48,9 +52,12 @@ class ActorEntityExtensionsTest {
         entity.updateFrom(input = input, now = now)
 
         assertEquals(input.fullName, entity.fullName)
-        assertEquals(input.birthYear, entity.birthYear)
-        assertEquals(input.birthDate, entity.birthDate)
-        assertEquals(input.country, entity.country)
+        assertEquals(input.birthInfo.date.year, entity.birthYear)
+        assertEquals(input.birthInfo.date, entity.birthDate)
+        assertEquals(input.birthInfo.country, entity.birthCountry)
+        assertEquals(input.birthInfo.city, entity.birthCity)
+        assertEquals(input.filmography.startedYear, entity.filmographyStartedYear)
+        assertEquals(input.filmography.endedYear, entity.filmographyEndedYear)
         assertEquals(input.biography, entity.biography)
         assertEquals(input.avatarUrl, entity.avatarUrl)
         assertEquals(createdAt, entity.createdAt)

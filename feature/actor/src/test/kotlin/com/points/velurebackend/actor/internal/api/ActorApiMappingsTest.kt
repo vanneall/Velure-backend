@@ -1,8 +1,11 @@
 package com.points.velurebackend.actor.internal.api
 
 import com.points.velurebackend.actor.internal.api.extensions.toInput
+import com.points.velurebackend.actor.internal.api.extensions.toUpdateInput
 import com.points.velurebackend.actor.internal.api.generated.model.ActorListQuery
 import com.points.velurebackend.actor.internal.api.generated.model.ActorRequest
+import com.points.velurebackend.actor.internal.api.generated.model.ActorBirthInfoRequest
+import com.points.velurebackend.actor.internal.api.generated.model.ActorFilmographyRequest
 import java.net.URI
 import java.time.LocalDate
 import java.util.UUID
@@ -17,23 +20,32 @@ class ActorApiMappingsTest {
         val secondVideoId = UUID.randomUUID()
         val request = ActorRequest(
             fullName = "Keanu Reeves",
-            birthYear = 1964,
-            country = "Canada",
+            birthInfo = ActorBirthInfoRequest(date = LocalDate.of(1964, 9, 2), country = "Canada"),
             biography = "Actor",
-            videoIds = linkedSetOf(firstVideoId, secondVideoId),
-            birthDate = LocalDate.of(1964, 9, 2),
+            filmography = ActorFilmographyRequest(
+                videoIds = linkedSetOf(firstVideoId, secondVideoId),
+                startedYear = 1985,
+                endedYear = 2020,
+            ),
             avatarUrl = URI.create("https://example.com/avatar.jpg"),
         )
 
         val input = request.toInput()
 
         assertEquals(request.fullName, input.fullName)
-        assertEquals(request.birthYear, input.birthYear)
-        assertEquals(request.country, input.country)
+        assertEquals(request.birthInfo.date, input.birthInfo.date)
+        assertEquals(request.birthInfo.country, input.birthInfo.country)
+        assertEquals(request.birthInfo.city, input.birthInfo.city)
         assertEquals(request.biography, input.biography)
-        assertEquals(request.videoIds.toList(), input.videoIds)
-        assertEquals(request.birthDate, input.birthDate)
+        assertEquals(request.filmography.videoIds.toList(), input.filmography.videoIds)
+        assertEquals(request.filmography.startedYear, input.filmography.startedYear)
+        assertEquals(request.filmography.endedYear, input.filmography.endedYear)
         assertEquals(request.avatarUrl.toString(), input.avatarUrl)
+
+        val actorId = UUID.randomUUID()
+        val updateInput = request.toUpdateInput(actorId = actorId)
+        assertEquals(actorId, updateInput.id)
+        assertEquals(input, updateInput.actor)
     }
 
     @Test

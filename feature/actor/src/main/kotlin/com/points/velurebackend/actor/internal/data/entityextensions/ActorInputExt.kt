@@ -8,9 +8,12 @@ import java.util.UUID
 internal fun ActorInput.toEntity(id: UUID, now: Instant) = ActorEntity(
     id = id,
     fullName = fullName,
-    birthYear = birthYear,
-    birthDate = birthDate,
-    country = country,
+    birthYear = birthInfo.date.year,
+    birthDate = birthInfo.date,
+    birthCountry = birthInfo.country,
+    birthCity = birthInfo.city,
+    filmographyStartedYear = filmography.startedYear,
+    filmographyEndedYear = filmography.endedYear,
     biography = biography,
     avatarUrl = avatarUrl,
     createdAt = now,
@@ -22,9 +25,12 @@ internal fun ActorEntity.updateFrom(
     now: Instant,
 ) {
     fullName = input.fullName
-    birthYear = input.birthYear
-    birthDate = input.birthDate
-    country = input.country
+    birthYear = input.birthInfo.date.year
+    birthDate = input.birthInfo.date
+    birthCountry = input.birthInfo.country
+    birthCity = input.birthInfo.city
+    filmographyStartedYear = input.filmography.startedYear
+    filmographyEndedYear = input.filmography.endedYear
     biography = input.biography
     avatarUrl = input.avatarUrl
     updatedAt = now

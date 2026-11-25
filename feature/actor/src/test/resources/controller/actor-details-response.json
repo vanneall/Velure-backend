@@ -1,20 +1,10 @@
 {
   "id": "{{actorId}}",
   "full_name": "Keanu Reeves",
-  "birth_year": 1964,
-  "country": "Canada",
+  "birth_info": {"date": "1964-09-02", "year": 1964, "age": {{actorAge}}, "country": "Canada", "city": null},
   "biography": "Actor",
-  "films": [
-    {
-      "id": "{{filmId}}",
-      "title": "The Matrix",
-      "release_year": 1999,
-      "genres": ["Action"],
-      "preview_url": "https://example.com/preview.mp4"
-    }
-  ],
+  "filmography": {"films_count": 1, "started_year": 1999, "ended_year": 1999},
   "created_at": "2024-01-01T00:00:00Z",
   "updated_at": "2024-01-02T00:00:00Z",
-  "birth_date": "1964-09-02",
   "avatar_url": "https://example.com/avatar.jpg"
 }

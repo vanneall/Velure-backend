@@ -7,9 +7,9 @@ import com.points.velurebackend.actor.internal.ActorTestHelper.videoItem
 import com.points.velurebackend.actor.internal.data.entities.ActorVideoEntity
 import com.points.velurebackend.actor.internal.data.entities.ActorVideoId
 import com.points.velurebackend.actor.internal.data.repositories.ActorRepository
-import com.points.velurebackend.actor.internal.data.repositories.ActorVideoCount
 import com.points.velurebackend.actor.internal.data.repositories.ActorVideoRepository
 import com.points.velurebackend.actor.internal.domain.models.ActorListInput
+import com.points.velurebackend.actor.internal.domain.models.ActorUpdateInput
 import com.points.velurebackend.core.uuid.UuidGenerator
 import com.points.velurebackend.video.VideoCatalog
 import io.mockk.every
@@ -141,7 +141,7 @@ class ActorServiceTest {
         val result = service.get(actor.id)
 
         assertEquals(actor.id, result.id)
-        assertEquals(listOf("Newer film", "Older film"), result.films.map { film -> film.name })
+        assertEquals(2, result.filmography.filmsCount)
     }
 
     @Test
@@ -155,10 +155,15 @@ class ActorServiceTest {
         every { actorVideos.deleteAllByIdActorId(actor.id) } just runs
         every { actorVideos.saveAll(any<Iterable<ActorVideoEntity>>()) } returns emptyList()
 
-        val result = service.update(actor.id, actorInput(listOf(videoId)))
+        val input = actorInput(listOf(videoId)).let { actorInput ->
+            actorInput.copy(filmography = actorInput.filmography.copy(startedYear = 1980, endedYear = 2020))
+        }
+        val result = service.update(ActorUpdateInput(id = actor.id, actor = input))
 
         assertEquals(actorInput(listOf(videoId)).fullName, actor.fullName)
         assertEquals(actor.id, result.id)
+        assertEquals(1980, result.filmography.startedYear)
+        assertEquals(2020, result.filmography.endedYear)
         verify { actors.save(actor) }
         verify { actorVideos.deleteAllByIdActorId(actor.id) }
         verify { actorVideos.saveAll(any<Iterable<ActorVideoEntity>>()) }
@@ -191,27 +196,29 @@ class ActorServiceTest {
         every { actors.findById(actorId) } returns Optional.empty()
 
         val exception = assertFailsWith<NoSuchElementException> {
-            service.update(actorId, actorInput())
+            service.update(ActorUpdateInput(id = actorId, actor = actorInput()))
         }
 
         assertTrue(exception.message!!.contains("Entity with id=$actorId was not found"))
     }
 
     @Test
-    fun `list returns actors with aggregated video counts`() {
+    fun `list returns actors with aggregated filmography`() {
         val actor = actorEntity()
-        val count = mockk<ActorVideoCount>()
+        val videoId = UUID.randomUUID()
+        val link = ActorVideoEntity(id = ActorVideoId(actorId = actor.id, videoId = videoId))
         every { actors.findAllByOrderByFullNameAsc(any()) } returns SliceImpl(listOf(actor))
-        every { actorVideos.countByIdActorIdIn(listOf(actor.id)) } returns listOf(count)
-        every { count.actorId } returns actor.id
-        every { count.count } returns 3L
+        every { actorVideos.findAllByIdActorIdIn(listOf(actor.id)) } returns listOf(link)
+        every { videos.findByIds(listOf(videoId)) } returns listOf(videoItem(videoId))
 
         val result = service.list(ActorListInput(page = 0, size = 10, query = null))
 
         assertEquals(1, result.size)
         assertEquals(actor.id, result.single().id)
-        assertEquals(3L, result.single().filmsCount)
-        verify { actorVideos.countByIdActorIdIn(listOf(actor.id)) }
+        assertEquals(1, result.single().filmography.filmsCount)
+        assertEquals(1999, result.single().filmography.startedYear)
+        assertEquals(1999, result.single().filmography.endedYear)
+        verify { actorVideos.findAllByIdActorIdIn(listOf(actor.id)) }
     }
 
     @Test

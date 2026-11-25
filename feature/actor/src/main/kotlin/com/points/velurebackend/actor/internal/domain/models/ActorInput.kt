@@ -5,10 +5,20 @@ import java.util.UUID
 
 internal data class ActorInput(
     val fullName: String,
-    val birthYear: Int,
-    val country: String,
+    val birthInfo: ActorBirthInput,
+    val filmography: ActorFilmographyInput,
     val biography: String,
     val avatarUrl: String?,
+)
+
+internal data class ActorBirthInput(
+    val date: LocalDate,
+    val country: String?,
+    val city: String?,
+)
+
+internal data class ActorFilmographyInput(
     val videoIds: List<UUID>,
-    val birthDate: LocalDate? = null
+    val startedYear: Int?,
+    val endedYear: Int?,
 )

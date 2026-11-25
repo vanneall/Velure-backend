@@ -125,7 +125,7 @@ class ActorControllerTest {
 
     @Test
     fun `put actor returns updated contract response`() {
-        every { service.update(actorId, any()) } returns actorDetails()
+        every { service.update(any()) } returns actorDetails()
 
         val result = mockMvc.perform(
             put("/api/v1/actors/{actorId}", actorId)
@@ -143,7 +143,7 @@ class ActorControllerTest {
             replacements = mapOf("{{actorId}}" to actorId.toString()),
         )
 
-        verify { service.update(actorId, any()) }
+        verify { service.update(match { updateInput -> updateInput.id == actorId }) }
     }
 
     @Test
@@ -258,12 +258,10 @@ class ActorControllerTest {
     private fun validActorRequest() = """
         {
           "full_name": "Keanu Reeves",
-          "birth_year": 1964,
-          "birth_date": "1964-09-02",
-          "country": "Canada",
+          "birth_info": {"date": "1964-09-02", "country": "Canada"},
           "biography": "Actor",
           "avatar_url": "https://example.com/avatar.jpg",
-          "video_ids": []
+          "filmography": {"video_ids": []}
         }
     """.trimIndent()
 
@@ -272,7 +270,7 @@ class ActorControllerTest {
         resource: String,
         replacements: Map<String, String> = emptyMap(),
     ) {
-        val expectedJson = readResource(resource, replacements)
+        val expectedJson = readResource(resource, replacements + ("{{actorAge}}" to java.time.Period.between(java.time.LocalDate.of(1964, 9, 2), java.time.LocalDate.now(java.time.ZoneOffset.UTC)).years.toString()))
         assertEquals(
             serializeJson(expectedJson),
             serializeJson(result.response.contentAsString),
