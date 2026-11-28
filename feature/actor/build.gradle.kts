@@ -7,6 +7,7 @@ plugins {
 
 dependencies {
     implementation(project(":core:api"))
+    implementation(project(":core:coroutines"))
     implementation(project(":core:db"))
     implementation(project(":core:logging"))
     implementation(project(":core:uuid"))
@@ -16,6 +17,7 @@ dependencies {
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.webmvc)
+    implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.mockk)
     testImplementation(libs.spring.boot.starter.webmvc.test)
     testImplementation(libs.jackson.module.kotlin)

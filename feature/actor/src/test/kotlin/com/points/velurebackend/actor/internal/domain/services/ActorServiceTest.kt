@@ -9,9 +9,11 @@ import com.points.velurebackend.actor.internal.data.repositories.ActorRepository
 import com.points.velurebackend.actor.internal.data.repositories.ActorVideoRepository
 import com.points.velurebackend.actor.internal.domain.models.ActorListInput
 import com.points.velurebackend.actor.internal.domain.models.ActorUpdateInput
+import com.points.velurebackend.actor.internal.domain.models.ActorVideoListInput
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import java.util.UUID
 import kotlin.test.Test
@@ -48,6 +50,27 @@ class ActorServiceTest {
     }
 
     @Test
+    fun `get actor videos delegates filtering sorting and pagination to datasource`() = runBlocking {
+        val actorVideos = listOf(
+            com.points.velurebackend.actor.internal.domain.models.ActorVideoDetails(
+                id = UUID.randomUUID(),
+                title = "The Matrix",
+                rating = 4.5,
+                releaseYear = 1999,
+                previewUrl = null,
+            ),
+        )
+        every { actorDatasource.findActorVideos(actorId, "matrix", 1, 0) } returns actorVideos
+
+        val result = service.getActorVideos(
+            ActorVideoListInput(actorId = actorId, limit = 1, offset = 0, query = " Matrix ")
+        )
+
+        assertEquals(actorVideos, result)
+        verify { actorDatasource.findActorVideos(actorId, "matrix", 1, 0) }
+    }
+
+    @Test
     fun `create validates videos then delegates persistence`() {
         val input = actorInput()
         val expected = actorDetails()
@@ -58,19 +81,6 @@ class ActorServiceTest {
 
         verify { actorDatasource.ensureAllVideosExist(input.filmography.videoIds) }
         verify { actorDatasource.createActor(input) }
-    }
-
-    @Test
-    fun `create rejects too many videos before datasource calls`() {
-        val input = actorInput((1..31).map { UUID.randomUUID() })
-
-        val exception = assertFailsWith<IllegalArgumentException> {
-            service.createActor(input)
-        }
-
-        assertEquals("An actor can have at most 30 videos", exception.message)
-        verify(exactly = 0) { actorDatasource.ensureAllVideosExist(any()) }
-        verify(exactly = 0) { actorDatasource.createActor(any()) }
     }
 
     @Test

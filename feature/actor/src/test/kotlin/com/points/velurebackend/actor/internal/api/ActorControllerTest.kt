@@ -5,7 +5,11 @@ import com.points.velurebackend.actor.internal.ActorTestHelper.actorId
 import com.points.velurebackend.actor.internal.ActorTestHelper.actorListItem
 import com.points.velurebackend.actor.internal.ActorTestHelper.videoItem
 import com.points.velurebackend.actor.internal.domain.models.ActorListInput
+import com.points.velurebackend.actor.internal.domain.models.ActorVideoDetails
+import com.points.velurebackend.actor.internal.domain.models.ActorVideoListInput
 import com.points.velurebackend.actor.internal.domain.services.ActorService
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -99,6 +103,43 @@ class ActorControllerTest {
         )
 
         verify { service.getActorDetailsById(actorId) }
+    }
+
+    @Test
+    fun `get actor videos includes video metadata and rating summary`() {
+        val filmId = java.util.UUID.randomUUID()
+        coEvery {
+            service.getActorVideos(ActorVideoListInput(actorId = actorId, limit = 10, offset = 0, query = "matrix"))
+        } returns listOf(
+            ActorVideoDetails(
+                id = filmId,
+                title = "The Matrix",
+                rating = 4.5,
+                releaseYear = 1999,
+                previewUrl = java.net.URI.create("https://example.com/preview.mp4"),
+            )
+        )
+
+        val result = mockMvc.perform(
+            get("/api/v1/actors/{actorId}/videos", actorId)
+                .param("limit", "10")
+                .param("offset", "0")
+                .param("query", "matrix")
+                .accept(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isOk)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andReturn()
+
+        val responseJson = result.response.contentAsString
+        assertTrue(responseJson.contains("\"preview_url\":\"https://example.com/preview.mp4\""))
+        assertTrue(responseJson.contains("\"rating\":4.5"))
+        assertTrue(responseJson.contains("\"release_year\":1999"))
+        assertTrue(!responseJson.contains("description"))
+        assertTrue(!responseJson.contains("genres"))
+        coVerify {
+            service.getActorVideos(ActorVideoListInput(actorId = actorId, limit = 10, offset = 0, query = "matrix"))
+        }
     }
 
     @Test

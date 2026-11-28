@@ -10,6 +10,8 @@ interface VideoCatalog {
     fun findExistingIds(videoIds: Collection<UUID>): Set<UUID>
 
     fun findByIds(videoIds: List<UUID>): List<VideoCatalogItem>
+
+    fun createPreviewUrl(previewObjectKey: String?): URI?
 }
 
 data class VideoCatalogItem(

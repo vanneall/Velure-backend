@@ -11,6 +11,7 @@ import com.points.velurebackend.actor.internal.domain.models.ActorFilmography
 import com.points.velurebackend.actor.internal.domain.models.ActorInput
 import com.points.velurebackend.actor.internal.domain.models.ActorListItem
 import com.points.velurebackend.actor.internal.domain.models.ActorUpdateInput
+import com.points.velurebackend.actor.internal.domain.models.ActorVideoDetails
 import com.points.velurebackend.core.db.withEntity
 import com.points.velurebackend.core.uuid.UuidGenerator
 import com.points.velurebackend.video.VideoCatalog
@@ -47,6 +48,28 @@ internal class ActorDatasource(
         }
 
         return distinctIds.map { actorId -> requireNotNull(actorsById[actorId]).toActorDetails() }
+    }
+
+    @Transactional(readOnly = true)
+    fun findActorVideos(actorId: UUID, query: String, limit: Int, offset: Int): List<ActorVideoDetails> {
+        if (!actorRepository.existsById(actorId)) {
+            throw NoSuchElementException("Entity with id=$actorId was not found")
+        }
+
+        return actorRepository.findActorVideos(
+            actorId = actorId,
+            query = query,
+            limit = limit,
+            offset = offset,
+        ).map { video ->
+            ActorVideoDetails(
+                id = video.videoId,
+                title = video.title,
+                rating = video.rating,
+                releaseYear = video.releaseYear,
+                previewUrl = videoCatalog.createPreviewUrl(video.previewObjectKey),
+            )
+        }
     }
 
     @Transactional(readOnly = true)

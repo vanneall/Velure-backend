@@ -81,6 +81,24 @@ paths:
       parameters: [{ $ref: '#/components/parameters/ActorId' }]
       responses:
         '204': { description: Актёр удалён. }
+  /api/v1/actors/{actorId}/videos:
+    get:
+      operationId: getApiV1ActorsByActorIdVideos
+      summary: Получить фильмы с участием актёра
+      tags: [Actor]
+      parameters:
+        - { $ref: '#/components/parameters/ActorId' }
+        - name: actorVideoQuery
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema: { $ref: '#/components/schemas/ActorVideoQuery' }
+      responses:
+        '200':
+          description: Фильмы актёра.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ActorVideoListResponse' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/actors/by-ids:
     get:
       operationId: getApiV1ActorsByIds
@@ -116,6 +134,24 @@ components:
         query: { type: string, maxLength: 255 }
         born_after: { type: string, format: date, description: Родился не раньше этой даты. }
         born_before: { type: string, format: date, description: Родился не позже этой даты. }
+    ActorVideoQuery:
+      type: object
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+          description: Максимальное количество фильмов в ответе.
+        offset:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Количество фильмов, которое нужно пропустить.
+        query:
+          type: string
+          maxLength: 255
+          description: Поиск по названию фильма; пустая строка отключает фильтр.
     ActorRequest:
       type: object
       required: [full_name, birth_info, filmography, biography]
@@ -161,6 +197,19 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         avatar_url: { type: string, format: uri, nullable: true }
+    ActorVideoListResponse:
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/ActorVideoResponse' } } }
+    ActorVideoResponse:
+      type: object
+      required: [id, title, release_year]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        rating: { type: number, format: double, nullable: true, description: "Средний пользовательский рейтинг; null, если оценок нет." }
+        release_year: { type: integer }
+        preview_url: { type: string, format: uri, nullable: true }
     ActorResponse:
       type: object
       required: [id, full_name, birth_info, biography, filmography, created_at, updated_at]

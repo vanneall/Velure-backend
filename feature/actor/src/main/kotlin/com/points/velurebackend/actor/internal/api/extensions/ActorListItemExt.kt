@@ -5,6 +5,6 @@ import com.points.velurebackend.actor.internal.domain.models.ActorListItem
 
 internal fun ActorListItem.toResponse() = ActorListItemResponse(
     id = id,
-    name = name,
+    name = fullName,
     avatarUrl = avatarUrl?.let { url -> java.net.URI.create(url) },
 )

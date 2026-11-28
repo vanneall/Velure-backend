@@ -9,6 +9,8 @@ import com.points.velurebackend.core.api.actor.ActorSummary
 import com.points.velurebackend.core.db.DEFAULT_DB_BATCH_SIZE
 import com.points.velurebackend.core.db.findAllByIdInBatches
 import com.points.velurebackend.core.logging.Loggable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -32,6 +34,25 @@ internal class ActorService(
         actorDatasource.getActorDetails(ids = ids).also { actors ->
             logger.debug { "Actors loaded by ids: requested_count=${ids.size}, result_count=${actors.size}" }
         }
+
+    suspend fun getActorVideos(input: ActorVideoListInput): List<ActorVideoDetails> {
+        validatePageableBorders(input.offset, input.limit)
+        val normalizedQuery = normalizedAndValidateQuery(input.query)
+
+        val videos = withContext(Dispatchers.IO) {
+            actorDatasource.findActorVideos(
+                actorId = input.actorId,
+                query = normalizedQuery,
+                limit = input.limit,
+                offset = input.offset,
+            )
+        }
+        logger.debug {
+            "Actor videos loaded: actor_id=${input.actorId}, limit=${input.limit}, offset=${input.offset}, " +
+                    "query=${normalizedQuery.ifEmpty { "{null}" }}, result_count=${videos.size}"
+        }
+        return videos
+    }
 
     fun getActorDetails(input: ActorListInput): List<ActorListItem> {
         val validatedQuery = validateListInput(input)
@@ -116,24 +137,35 @@ internal class ActorService(
     }
 
     private fun validateListInput(input: ActorListInput): String {
-        require(input.page >= MIN_PAGE && input.size in MIN_PAGE_SIZE..MAX_PAGE_SIZE) {
-            "Page must be non-negative and size must be between 1 and 100"
-        }
+        validatePageableBorders(input.page, input.size)
+        val normalizedQuery = normalizedAndValidateQuery(input.query)
 
-        val normalizedQuery = input.query
-            ?.trim()
-            ?.lowercase(Locale.ROOT)
-            .orEmpty()
-
-        require(normalizedQuery.length <= MAX_QUERY_LENGTH) {
-            "Search query is too long"
-        }
         require(
-            input.bornAfter == null || input.bornBefore == null || !input.bornAfter.isAfter(input.bornBefore)
+            input.bornAfter == null ||
+                    input.bornBefore == null ||
+                    !input.bornAfter.isAfter(input.bornBefore)
         ) {
             "Birth date range is invalid"
         }
         return normalizedQuery
+    }
+
+    private fun validatePageableBorders(page: Int, pageSize: Int) {
+        require(page >= MIN_PAGE && pageSize in MIN_PAGE_SIZE..MAX_PAGE_SIZE) {
+            "Page must be non-negative and size must be between $MIN_PAGE_SIZE and $MAX_PAGE_SIZE"
+        }
+    }
+
+    private fun normalizedAndValidateQuery(query: String?): String {
+        return query
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+            .orEmpty()
+            .also { normalizedQuery ->
+                require(normalizedQuery.length <= MAX_QUERY_LENGTH) {
+                    "Max query length is $MAX_QUERY_LENGTH"
+                }
+            }
     }
 
     private companion object : Loggable() {
@@ -141,5 +173,9 @@ internal class ActorService(
         const val MIN_PAGE_SIZE = 1
         const val MAX_PAGE_SIZE = 100
         const val MAX_QUERY_LENGTH = 255
+        const val MAX_VIDEO_QUERY_LENGTH = 255
+        const val MIN_ACTOR_VIDEO_LIMIT = 1
+        const val MAX_ACTOR_VIDEO_LIMIT = 100
+        const val MIN_OFFSET = 0
     }
 }

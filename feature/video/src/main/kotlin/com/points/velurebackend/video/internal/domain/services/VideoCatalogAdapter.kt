@@ -33,4 +33,6 @@ internal class VideoCatalogAdapter(
                 sizeBytes = video.sizeBytes
             )
         }
+
+    override fun createPreviewUrl(previewObjectKey: String?) = videos.createPreviewUrl(previewObjectKey)?.url
 }

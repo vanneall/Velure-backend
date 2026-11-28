@@ -293,6 +293,9 @@ internal class VideoService(
         return storage.createPlaybackUrl(objectKey)
     }
 
+    fun createPreviewUrl(previewObjectKey: String?): PresignedUrl? =
+        previewObjectKey?.let(storage::createPlaybackUrl)
+
     private fun validatePage(page: Int, size: Int) {
         if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
             throw VideoException(

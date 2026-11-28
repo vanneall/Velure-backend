@@ -1,6 +1,7 @@
 package com.points.velurebackend.actor.internal.api.extensions
 
 import com.points.velurebackend.actor.internal.api.generated.model.ActorResponse
+import com.points.velurebackend.actor.internal.api.generated.model.ActorListItemResponse
 import com.points.velurebackend.actor.internal.api.generated.model.ActorBirthInfoResponse
 import com.points.velurebackend.actor.internal.api.generated.model.ActorFilmographyResponse
 import com.points.velurebackend.actor.internal.domain.models.ActorDetails
@@ -19,6 +20,12 @@ internal fun ActorDetails.toResponse() = ActorResponse(
     filmography = filmography.toResponse(),
     createdAt = createdAt.atOffset(ZoneOffset.UTC),
     updatedAt = updatedAt.atOffset(ZoneOffset.UTC),
+)
+
+internal fun ActorDetails.toListItemResponse() = ActorListItemResponse(
+    id = id,
+    name = fullName,
+    avatarUrl = avatarUrl?.let { url -> java.net.URI.create(url) },
 )
 
 internal fun ActorBirthInfo.toResponse(): ActorBirthInfoResponse = ActorBirthInfoResponse(

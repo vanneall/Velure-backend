@@ -5,9 +5,12 @@ import com.points.velurebackend.actor.internal.api.generated.model.ActorListResp
 import com.points.velurebackend.actor.internal.api.generated.model.ActorListQuery
 import com.points.velurebackend.actor.internal.api.generated.model.ActorRequest
 import com.points.velurebackend.actor.internal.api.generated.model.ActorResponse
+import com.points.velurebackend.actor.internal.api.generated.model.ActorVideoListResponse
+import com.points.velurebackend.actor.internal.api.generated.model.ActorVideoQuery
 import com.points.velurebackend.actor.internal.api.extensions.toInput
 import com.points.velurebackend.actor.internal.api.extensions.toUpdateInput
 import com.points.velurebackend.actor.internal.api.extensions.toResponse
+import com.points.velurebackend.actor.internal.api.extensions.toListItemResponse
 import com.points.velurebackend.actor.internal.domain.services.ActorService
 import com.points.velurebackend.core.logging.handle
 import com.points.velurebackend.core.logging.runBlockingWithLoggingContext
@@ -19,7 +22,9 @@ import java.util.UUID
 
 @RestController
 @Validated
-internal class ActorController(private val actorService: ActorService) : ActorApi {
+internal class ActorController(
+    private val actorService: ActorService,
+) : ActorApi {
 
     override fun getApiV1ActorsByActorId(actorId: UUID): ResponseEntity<ActorResponse> =
         runBlockingWithLoggingContext {
@@ -29,12 +34,32 @@ internal class ActorController(private val actorService: ActorService) : ActorAp
             )
         }
 
-    override fun getApiV1ActorsByIds(ids: List<UUID>): ResponseEntity<ActorListResponse> =
+    override fun getApiV1ActorsByActorIdVideos(
+        actorId: UUID,
+        actorVideoQuery: ActorVideoQuery,
+    ): ResponseEntity<ActorVideoListResponse> =
         runBlockingWithLoggingContext {
             handle(
-                process = { actorService.getActorDetailsByIds(ids = ids) },
+                map = { actorVideoQuery.toInput(actorId = actorId) },
+                process = { actorVideoInput -> actorService.getActorVideos(input = actorVideoInput) },
+                respond = { videos ->
+                    ResponseEntity.ok(
+                        ActorVideoListResponse(
+                            items = videos.map { video -> video.toResponse() },
+                        )
+                    )
+                },
+            )
+        }
+
+    override fun getApiV1ActorsByIds(ids: Set<UUID>): ResponseEntity<ActorListResponse> =
+        runBlockingWithLoggingContext {
+            handle(
+                process = { actorService.getActorDetailsByIds(ids = ids.toList()) },
                 respond = { actors ->
-                    ResponseEntity.ok(ActorListResponse(items = actors.map { actor -> actor.toResponse() }))
+                    ResponseEntity.ok(
+                        ActorListResponse(items = actors.map { actor -> actor.toListItemResponse() })
+                    )
                 },
             )
         }
@@ -77,9 +102,9 @@ internal class ActorController(private val actorService: ActorService) : ActorAp
         )
     }
 
-    override fun deleteApiV1Actors(ids: List<UUID>): ResponseEntity<Unit> = runBlockingWithLoggingContext {
+    override fun deleteApiV1Actors(ids: Set<UUID>): ResponseEntity<Unit> = runBlockingWithLoggingContext {
         handle(
-            process = { actorService.deleteActorsByIds(ids = ids) },
+            process = { actorService.deleteActorsByIds(ids = ids.toList()) },
             respond = { ResponseEntity.noContent().build() },
         )
     }
