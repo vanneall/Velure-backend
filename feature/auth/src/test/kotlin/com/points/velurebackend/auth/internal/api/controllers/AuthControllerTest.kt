@@ -1,7 +1,10 @@
 package com.points.velurebackend.auth.internal.api.controllers
 
-import com.points.velurebackend.auth.internal.data.UserEntity
+import com.points.velurebackend.auth.CurrentUserProvider
 import com.points.velurebackend.auth.internal.domain.authorization.AuthService
+import com.points.velurebackend.auth.internal.domain.authorization.DeleteAccountInput
+import com.points.velurebackend.auth.internal.domain.authorization.LoginInput
+import com.points.velurebackend.auth.internal.domain.authorization.RegistrationInput
 import com.points.velurebackend.auth.internal.domain.errors.AuthErrorCode
 import com.points.velurebackend.auth.internal.domain.errors.AuthException
 import com.points.velurebackend.auth.internal.domain.jwt.service.TokenPair
@@ -25,15 +28,8 @@ import org.springframework.security.core.context.SecurityContextHolder
 class AuthControllerTest {
 
     private val authService = mockk<AuthService>()
-    private val controller = AuthController(authService)
+    private val controller = AuthController(authService, CurrentUserProvider())
     private val userId = UUID.randomUUID()
-    private val user = UserEntity(
-        id = userId,
-        firstName = "John",
-        lastName = "Doe",
-        email = "john@example.com",
-        passwordHash = "password-hash",
-    )
 
     @AfterTest
     fun tearDown() {
@@ -42,7 +38,7 @@ class AuthControllerTest {
 
     @Test
     fun `register returns created token response`() {
-        every { authService.register("John", "Doe", "john@example.com", "Strong1Pass") } returns tokenPair()
+        every { authService.register(RegistrationInput("John", "Doe", "john@example.com", "Strong1Pass")) } returns tokenPair()
 
         val response = controller.postApiAuthRegister(
             RegisterRequest(
@@ -57,7 +53,7 @@ class AuthControllerTest {
         assertEquals(201, response.statusCode.value())
         assertEquals("access-token", response.body?.accessToken)
         assertEquals("refresh-token", response.body?.refreshToken)
-        verify { authService.register("John", "Doe", "john@example.com", "Strong1Pass") }
+        verify { authService.register(RegistrationInput("John", "Doe", "john@example.com", "Strong1Pass")) }
     }
 
     @Test
@@ -75,12 +71,12 @@ class AuthControllerTest {
         }
 
         assertEquals(AuthErrorCode.PASSWORDS_DO_NOT_MATCH, exception.errorCode)
-        verify(exactly = 0) { authService.register(any(), any(), any(), any()) }
+        verify(exactly = 0) { authService.register(any()) }
     }
 
     @Test
     fun `login returns token response`() {
-        every { authService.login("john@example.com", "Strong1Pass") } returns tokenPair()
+        every { authService.login(LoginInput("john@example.com", "Strong1Pass")) } returns tokenPair()
 
         val response = controller.postApiAuthLogin(
             LoginRequest(email = "john@example.com", password = "Strong1Pass")
@@ -103,7 +99,7 @@ class AuthControllerTest {
     @Test
     fun `logout delegates current user`() {
         SecurityContextHolder.getContext().authentication =
-            UsernamePasswordAuthenticationToken(user, null, emptyList())
+            UsernamePasswordAuthenticationToken(userId, null, emptyList())
         every { authService.logout(userId) } just runs
 
         val response = controller.postApiAuthLogout()
@@ -115,22 +111,22 @@ class AuthControllerTest {
     @Test
     fun `delete delegates current user and password`() {
         SecurityContextHolder.getContext().authentication =
-            UsernamePasswordAuthenticationToken(user, null, emptyList())
-        every { authService.delete(userId, "Strong1Pass") } just runs
+            UsernamePasswordAuthenticationToken(userId, null, emptyList())
+        every { authService.delete(DeleteAccountInput(userId, "Strong1Pass")) } just runs
 
         val response = controller.deleteApiAuthAccount(
             DeleteAccountRequest(password = "Strong1Pass")
         )
 
         assertEquals(204, response.statusCode.value())
-        verify { authService.delete(userId, "Strong1Pass") }
+        verify { authService.delete(DeleteAccountInput(userId, "Strong1Pass")) }
     }
 
     @Test
     fun `logout rejects missing authentication`() {
         SecurityContextHolder.clearContext()
 
-        val exception = assertFailsWith<IllegalStateException> {
+        val exception = assertFailsWith<IllegalArgumentException> {
             controller.postApiAuthLogout()
         }
 

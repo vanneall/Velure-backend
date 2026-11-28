@@ -1,6 +1,6 @@
 package com.points.velurebackend.auth.internal.api.configuration
 
-import com.points.velurebackend.auth.internal.data.UserRepository
+import com.points.velurebackend.auth.internal.data.UserDatasource
 import com.points.velurebackend.auth.internal.domain.jwt.configuration.JwtProperties
 import com.points.velurebackend.auth.internal.domain.jwt.configuration.PasswordProperties
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtService
@@ -25,7 +25,7 @@ internal class AuthConfiguration {
     fun passwordEncoder(): PasswordEncoder = BCryptPasswordEncoder()
 
     @Bean
-    fun securityFilterChain(http: HttpSecurity, jwt: JwtService, users: UserRepository) =
+    fun securityFilterChain(http: HttpSecurity, jwt: JwtService, userDatasource: UserDatasource) =
         http.csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .exceptionHandling {
@@ -41,7 +41,7 @@ internal class AuthConfiguration {
                     .anyRequest().authenticated()
             }
             .addFilterBefore(
-                JwtFilter(jwt, users),
+                JwtFilter(jwt, userDatasource),
                 UsernamePasswordAuthenticationFilter::class.java
             )
             .build()

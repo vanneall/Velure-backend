@@ -1,9 +1,8 @@
 package com.points.velurebackend.auth
 
-import com.points.velurebackend.auth.internal.AuthTestHelper.user
+import com.points.velurebackend.auth.internal.AuthTestHelper.userId
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
-import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,12 +20,11 @@ class CurrentUserProviderTest {
 
     @Test
     fun `id is returned for authenticated user`() {
-        val authenticatedUser = user()
         SecurityContextHolder.getContext().authentication =
-            UsernamePasswordAuthenticationToken(authenticatedUser, null, emptyList())
+            UsernamePasswordAuthenticationToken(userId, null, emptyList())
 
-        assertEquals(authenticatedUser.id, provider.idOrNull())
-        assertEquals(authenticatedUser.id, provider.requireId())
+        assertEquals(userId, provider.idOrNull())
+        assertEquals(userId, provider.requireId())
     }
 
     @Test
@@ -48,10 +46,9 @@ class CurrentUserProviderTest {
     }
 
     @Test
-    fun `null user id is returned as null`() {
-        val authenticatedUser = user(id = null)
+    fun `non UUID principal is returned as null`() {
         SecurityContextHolder.getContext().authentication =
-            UsernamePasswordAuthenticationToken(authenticatedUser, null, emptyList())
+            UsernamePasswordAuthenticationToken("anonymous", null, emptyList())
 
         assertNull(provider.idOrNull())
     }

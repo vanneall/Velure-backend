@@ -1,6 +1,6 @@
 package com.points.velurebackend.auth.internal.api.filters
 
-import com.points.velurebackend.auth.internal.data.UserRepository
+import com.points.velurebackend.auth.internal.data.UserDatasource
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtTokenScheme
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtTokenType
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtService
@@ -17,7 +17,7 @@ import java.util.UUID
 
 internal class JwtFilter(
     private val jwt: JwtService,
-    private val users: UserRepository
+    private val userDatasource: UserDatasource
 ) : OncePerRequestFilter() {
 
     override fun doFilterInternal(
@@ -34,13 +34,14 @@ internal class JwtFilter(
                 )
 
                 if (parsedToken.type == JwtTokenType.ACCESS) {
-                    val user = users.findById(UUID.fromString(parsedToken.userId)).orElse(null)
+                    val userId = UUID.fromString(parsedToken.userId)
+                    val tokenVersion = userDatasource.findTokenVersionById(id = userId)
 
-                    if (user != null && user.tokenVersion == parsedToken.version) {
+                    if (tokenVersion == parsedToken.version) {
                         SecurityContextHolder.getContext().authentication =
-                            UsernamePasswordAuthenticationToken(user, null, emptyList())
-                        jwtLogger.debug { "JWT authentication succeeded: user_id=${user.id}" }
-                        MDC.put(USER_ID_MDC_KEY, requireNotNull(user.id).toString())
+                            UsernamePasswordAuthenticationToken(userId, null, emptyList())
+                        jwtLogger.debug { "JWT authentication succeeded: user_id=$userId" }
+                        MDC.put(USER_ID_MDC_KEY, userId.toString())
                     } else {
                         jwtLogger.warn { "JWT authentication failed: reason=revoked_or_unknown_user" }
                     }

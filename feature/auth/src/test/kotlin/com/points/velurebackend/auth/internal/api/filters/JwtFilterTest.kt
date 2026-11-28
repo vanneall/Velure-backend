@@ -1,7 +1,7 @@
 package com.points.velurebackend.auth.internal.api.filters
 
 import com.points.velurebackend.auth.internal.AuthTestHelper.user
-import com.points.velurebackend.auth.internal.data.UserRepository
+import com.points.velurebackend.auth.internal.data.UserDatasource
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtService
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtTokenType
 import com.points.velurebackend.auth.internal.domain.jwt.service.ParsedToken
@@ -15,7 +15,6 @@ import jakarta.servlet.FilterChain
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.core.context.SecurityContextHolder
-import java.util.Optional
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,9 +23,9 @@ import kotlin.test.assertNull
 class JwtFilterTest {
 
     private val jwt = mockk<JwtService>()
-    private val users = mockk<UserRepository>()
+    private val userDatasource = mockk<UserDatasource>()
     private val chain = mockk<FilterChain>()
-    private val filter = JwtFilter(jwt, users)
+    private val filter = JwtFilter(jwt, userDatasource)
     private val user = user()
 
     @AfterTest
@@ -43,12 +42,12 @@ class JwtFilterTest {
             type = JwtTokenType.ACCESS,
             version = user.tokenVersion,
         )
-        every { users.findById(requireNotNull(user.id)) } returns Optional.of(user)
+        every { userDatasource.findTokenVersionById(requireNotNull(user.id)) } returns user.tokenVersion
         every { chain.doFilter(request, response) } just runs
 
         filter.doFilter(request, response, chain)
 
-        assertEquals(user, SecurityContextHolder.getContext().authentication?.principal)
+        assertEquals(user.id, SecurityContextHolder.getContext().authentication?.principal)
         verify { chain.doFilter(request, response) }
     }
 
@@ -66,7 +65,7 @@ class JwtFilterTest {
         filter.doFilter(request, response, chain)
 
         assertNull(SecurityContextHolder.getContext().authentication)
-        verify(exactly = 0) { users.findById(any()) }
+        verify(exactly = 0) { userDatasource.findTokenVersionById(any()) }
         verify { chain.doFilter(request, response) }
     }
 
@@ -79,7 +78,7 @@ class JwtFilterTest {
             type = JwtTokenType.ACCESS,
             version = user.tokenVersion + 1,
         )
-        every { users.findById(requireNotNull(user.id)) } returns Optional.of(user)
+        every { userDatasource.findTokenVersionById(requireNotNull(user.id)) } returns user.tokenVersion
         every { chain.doFilter(request, response) } just runs
 
         filter.doFilter(request, response, chain)

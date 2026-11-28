@@ -1,155 +1,132 @@
 package com.points.velurebackend.auth.internal.domain.authorization
 
-import com.points.velurebackend.auth.internal.data.UserRepository
-import com.points.velurebackend.auth.internal.domain.jwt.configuration.PasswordProperties
-import com.points.velurebackend.auth.internal.domain.jwt.service.JwtService
-import com.points.velurebackend.auth.internal.data.UserEntity
+import com.points.velurebackend.auth.internal.data.UserDatasource
 import com.points.velurebackend.auth.internal.domain.errors.AuthErrorCode
 import com.points.velurebackend.auth.internal.domain.errors.AuthException
+import com.points.velurebackend.auth.internal.domain.jwt.configuration.PasswordProperties
+import com.points.velurebackend.auth.internal.domain.jwt.service.JwtService
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtTokenData
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtTokenType
 import com.points.velurebackend.auth.internal.domain.jwt.service.TokenPair
 import com.points.velurebackend.core.logging.Loggable
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
 import java.time.Instant
-import java.util.*
+import java.util.UUID
 
 @Service
 internal class AuthService(
-    private val usersRepository: UserRepository,
+    private val userDatasource: UserDatasource,
     private val encoder: PasswordEncoder,
     private val jwtService: JwtService,
-    private val passwordProperties: PasswordProperties
+    private val passwordProperties: PasswordProperties,
 ) {
 
-    companion object : Loggable()
-
-    @Transactional
-    fun register(
-        firstName: String?,
-        lastName: String?,
-        email: String?,
-        password: String?
-    ): TokenPair {
-        val normalizedFirstName = firstName?.trim()
-            ?: throw AuthException(AuthErrorCode.INVALID_REQUEST, "First name is required")
-        val normalizedLastName = lastName?.trim()
-            ?: throw AuthException(AuthErrorCode.INVALID_REQUEST, "Last name is required")
-        val normalizedEmail = email?.trim()?.lowercase()
-            ?: throw AuthException(AuthErrorCode.INVALID_REQUEST, "Email is required")
-        val normalizedPassword = password
-            ?: throw AuthException(AuthErrorCode.INVALID_REQUEST, "Password is required")
-
-        if (normalizedFirstName.isEmpty()) {
-            throw AuthException(AuthErrorCode.INVALID_REQUEST, "First name must not be blank")
+    fun register(input: RegistrationInput): TokenPair {
+        val normalizedInput = normalizeAndValidateRegistration(input)
+        val passwordHash = requireNotNull(encoder.encode(normalizedInput.password)) {
+            "Password encoder returned no hash"
         }
-        if (normalizedLastName.isEmpty()) {
-            throw AuthException(AuthErrorCode.INVALID_REQUEST, "Last name must not be blank")
+        val userId = try {
+            userDatasource.createUser(input = normalizedInput, passwordHash = passwordHash)
+        } catch (exception: DataIntegrityViolationException) {
+            if (!userDatasource.existsByEmail(normalizedInput.email)) throw exception
+            throw emailAlreadyExists()
         }
-        if (usersRepository.existsByEmail(normalizedEmail)) {
-            throw AuthException(AuthErrorCode.EMAIL_ALREADY_EXISTS, "Email is already registered")
-        }
-        validatePassword(normalizedPassword)
 
-        val user = usersRepository.save(
-            UserEntity(
-                firstName = normalizedFirstName,
-                lastName = normalizedLastName,
-                email = normalizedEmail,
-                passwordHash = requireNotNull(encoder.encode(normalizedPassword))
-            )
-        )
-
-        logger.info { "User registered: user_id=${user.id}" }
-
-        return issueTokens(user)
+        logger.info { "User registered: user_id=$userId" }
+        return issueTokens(userId = userId, tokenVersion = INITIAL_TOKEN_VERSION)
     }
 
-    @Transactional(noRollbackFor = [IllegalArgumentException::class])
-    fun login(email: String, password: String): TokenPair {
-        val user = usersRepository.findByEmail(email.trim().lowercase())
-            ?: run {
-                throw AuthException(AuthErrorCode.INVALID_CREDENTIALS, "Invalid credentials")
-            }
+    fun login(input: LoginInput): TokenPair {
+        val user = userDatasource.findByEmail(email = input.email.trim().lowercase())
+            ?: throw AuthException(AuthErrorCode.INVALID_CREDENTIALS, "Invalid credentials")
 
         if (user.lockedUntil?.isAfter(Instant.now()) == true) {
             throw AuthException(AuthErrorCode.INVALID_CREDENTIALS, "Account is temporarily locked")
         }
 
-        if (!encoder.matches(password, user.passwordHash)) {
-            user.failedLoginAttempts++
-
-            if (user.failedLoginAttempts >= 5) {
-                user.lockedUntil = Instant.now().plus(Duration.ofMinutes(15))
-                user.failedLoginAttempts = 0
-            }
-
-            usersRepository.save(user)
+        if (!encoder.matches(input.password, user.passwordHash)) {
+            userDatasource.recordFailedLoginAttempt(
+                userId = user.id,
+                maxAttempts = MAX_FAILED_LOGIN_ATTEMPTS,
+                lockedUntil = Instant.now().plus(ACCOUNT_LOCK_DURATION),
+            )
             throw AuthException(AuthErrorCode.INVALID_CREDENTIALS, "Invalid credentials")
         }
 
-        user.failedLoginAttempts = 0
-        user.lockedUntil = null
-        usersRepository.save(user)
-
+        userDatasource.resetLoginState(userId = user.id)
         logger.info { "User logged in: user_id=${user.id}" }
-
-        return issueTokens(user)
+        return issueTokens(userId = user.id, tokenVersion = user.tokenVersion)
     }
 
-    @Transactional
     fun refresh(token: String): TokenPair {
         val parsedToken = jwtService.parse(token)
-
         if (parsedToken.type != JwtTokenType.REFRESH) {
             throw AuthException(AuthErrorCode.TOKEN_INVALID, "Invalid refresh token")
         }
 
-        val user = findUser(parsedToken.userId)
-
-        if (user.tokenVersion != parsedToken.version) {
+        val userId = UUID.fromString(parsedToken.userId)
+        val tokenVersion = userDatasource.findTokenVersionById(id = userId)
+            ?: throw AuthException(AuthErrorCode.USER_NOT_FOUND, "User was not found")
+        if (tokenVersion != parsedToken.version) {
             throw AuthException(AuthErrorCode.TOKEN_REVOKED, "Token has been revoked")
         }
 
-        logger.info { "Token refreshed: user_id=${user.id}" }
-
-        return issueTokens(user)
+        logger.info { "Token refreshed: user_id=$userId" }
+        return issueTokens(userId = userId, tokenVersion = tokenVersion)
     }
 
-    @Transactional
     fun logout(userId: UUID) {
-        val user = findUser(userId.toString())
-        user.tokenVersion++
-        usersRepository.save(user)
+        if (!userDatasource.incrementTokenVersion(userId)) {
+            throw AuthException(AuthErrorCode.USER_NOT_FOUND, "User was not found")
+        }
         logger.info { "User logged out: user_id=$userId" }
     }
 
-    @Transactional
-    fun delete(userId: UUID, password: String) {
-        val user = findUser(userId.toString())
-
-        if (!encoder.matches(password, user.passwordHash)) {
+    fun delete(input: DeleteAccountInput) {
+        val passwordHash = userDatasource.findPasswordHashById(id = input.userId)
+            ?: throw AuthException(AuthErrorCode.USER_NOT_FOUND, "User was not found")
+        if (!encoder.matches(input.password, passwordHash)) {
             throw AuthException(AuthErrorCode.INVALID_CREDENTIALS, "Invalid credentials")
         }
 
-        usersRepository.delete(user)
-        logger.info { "User account deleted: user_id=$userId" }
+        if (!userDatasource.deleteUserById(input.userId)) {
+            throw AuthException(AuthErrorCode.USER_NOT_FOUND, "User was not found")
+        }
+        logger.info { "User account deleted: user_id=${input.userId}" }
     }
 
-    private fun findUser(userId: String): UserEntity = usersRepository
-        .findById(UUID.fromString(userId))
-        .orElseThrow {
-            AuthException(AuthErrorCode.USER_NOT_FOUND, "User was not found")
+    private fun normalizeAndValidateRegistration(input: RegistrationInput): RegistrationInput {
+        val normalizedInput = input.copy(
+            firstName = input.firstName.trim(),
+            lastName = input.lastName.trim(),
+            email = input.email.trim().lowercase(),
+        )
+
+        if (normalizedInput.firstName.isEmpty()) {
+            throw AuthException(AuthErrorCode.INVALID_REQUEST, "First name must not be blank")
         }
+        if (normalizedInput.lastName.isEmpty()) {
+            throw AuthException(AuthErrorCode.INVALID_REQUEST, "Last name must not be blank")
+        }
+        validatePassword(normalizedInput.password)
+        if (userDatasource.existsByEmail(email = normalizedInput.email)) {
+            throw emailAlreadyExists()
+        }
+        return normalizedInput
+    }
+
+    private fun emailAlreadyExists() =
+        AuthException(AuthErrorCode.EMAIL_ALREADY_EXISTS, "Email is already registered")
 
     private fun validatePassword(password: String) {
         if (password.length < passwordProperties.minLength) {
             throw AuthException(
                 AuthErrorCode.INVALID_PASSWORD,
-                "Password must contain at least ${passwordProperties.minLength} characters"
+                "Password must contain at least ${passwordProperties.minLength} characters",
             )
         }
         if (!password.any(Char::isUpperCase)) {
@@ -160,13 +137,17 @@ internal class AuthService(
         }
     }
 
-    private fun issueTokens(user: UserEntity) = TokenPair(
-        accessToken = jwtService.access(user.toJwtTokenData()),
-        refreshToken = jwtService.refresh(user.toJwtTokenData())
-    )
+    private fun issueTokens(userId: UUID, tokenVersion: Long): TokenPair {
+        val tokenData = JwtTokenData(userId = userId, tokenVersion = tokenVersion)
+        return TokenPair(
+            accessToken = jwtService.access(tokenData),
+            refreshToken = jwtService.refresh(tokenData),
+        )
+    }
 
-    private fun UserEntity.toJwtTokenData() = JwtTokenData(
-        userId = requireNotNull(id),
-        tokenVersion = tokenVersion
-    )
+    private companion object : Loggable() {
+        const val MAX_FAILED_LOGIN_ATTEMPTS = 5
+        val ACCOUNT_LOCK_DURATION: Duration = Duration.ofMinutes(15)
+        const val INITIAL_TOKEN_VERSION = 0L
+    }
 }

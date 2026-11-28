@@ -1,6 +1,7 @@
 package com.points.velurebackend.auth.internal
 
 import com.points.velurebackend.auth.internal.data.UserEntity
+import com.points.velurebackend.auth.internal.domain.authorization.AuthUser
 import java.time.Instant
 import java.util.UUID
 
@@ -20,6 +21,17 @@ internal object AuthTestHelper {
         email = "john@example.com",
         passwordHash = "password-hash",
         failedLoginAttempts = failedLoginAttempts,
+        lockedUntil = lockedUntil,
+        tokenVersion = tokenVersion,
+    )
+
+    fun authUser(
+        id: UUID = userId,
+        lockedUntil: Instant? = null,
+        tokenVersion: Long = 0,
+    ) = AuthUser(
+        id = id,
+        passwordHash = "password-hash",
         lockedUntil = lockedUntil,
         tokenVersion = tokenVersion,
     )
