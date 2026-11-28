@@ -11,6 +11,9 @@ import java.util.UUID
 
 internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
 
+    @Query("SELECT video.id FROM VideoEntity video WHERE video.id IN :ids")
+    fun findExistingIds(@Param("ids") ids: Collection<UUID>): Set<UUID>
+
     @Query(value = "SELECT video_id FROM video_genres WHERE genre_id = :genreId ORDER BY video_id", nativeQuery = true)
     fun findVideoIdsByGenreId(@Param("genreId") genreId: UUID): List<UUID>
 

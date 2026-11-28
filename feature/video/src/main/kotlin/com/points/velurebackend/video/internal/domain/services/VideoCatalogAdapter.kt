@@ -15,6 +15,9 @@ internal class VideoCatalogAdapter(
     override fun exists(videoId: UUID): Boolean = videos.exists(videoId)
 
     @Transactional(readOnly = true)
+    override fun findExistingIds(videoIds: Collection<UUID>): Set<UUID> = videos.findExistingIds(videoIds)
+
+    @Transactional(readOnly = true)
     override fun findByIds(videoIds: List<UUID>): List<VideoCatalogItem> =
         videos.getVideosByIds(videoIds).map { video ->
             VideoCatalogItem(

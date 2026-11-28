@@ -216,6 +216,9 @@ internal class VideoService(
     fun exists(videoId: UUID): Boolean = repository.existsById(videoId)
 
     @Transactional(readOnly = true)
+    fun findExistingIds(videoIds: Collection<UUID>): Set<UUID> = repository.findExistingIds(videoIds)
+
+    @Transactional(readOnly = true)
     fun getVideosByIds(videoIds: List<UUID>): List<Video> {
         if (videoIds.isEmpty()) return emptyList()
 

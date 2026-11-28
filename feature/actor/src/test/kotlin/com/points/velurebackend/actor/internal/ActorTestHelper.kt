@@ -23,7 +23,6 @@ internal object ActorTestHelper {
     ) = ActorEntity(
         id = id,
         fullName = "Keanu Reeves",
-        birthYear = 1964,
         birthDate = LocalDate.of(1964, 9, 2),
         birthCountry = "Canada",
         birthCity = null,
@@ -67,7 +66,6 @@ internal object ActorTestHelper {
         id = id,
         fullName = "Keanu Reeves",
         birthInfo = ActorBirthInfo(
-            year = 1964,
             date = LocalDate.of(1964, 9, 2),
             country = "Canada",
             city = null,
@@ -76,7 +74,11 @@ internal object ActorTestHelper {
         avatarUrl = "https://example.com/avatar.jpg",
         createdAt = Instant.parse("2024-01-01T00:00:00Z"),
         updatedAt = Instant.parse("2024-01-02T00:00:00Z"),
-        filmography = ActorFilmography.from(films),
+        filmography = ActorFilmography(
+            filmsCount = films.size,
+            startedYear = films.mapNotNull { film -> film.releaseYear }.minOrNull(),
+            endedYear = films.mapNotNull { film -> film.releaseYear }.maxOrNull(),
+        ),
     )
 
     fun actorListItem(
@@ -90,7 +92,6 @@ internal object ActorTestHelper {
         id = id,
         fullName = "Keanu Reeves",
         birthInfo = ActorBirthInfo(
-            year = 1964,
             date = LocalDate.of(1964, 9, 2),
             country = "Canada",
             city = null,

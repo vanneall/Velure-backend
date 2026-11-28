@@ -2,10 +2,7 @@
   "items": [
     {
       "id": "{{actorId}}",
-      "full_name": "Keanu Reeves",
-      "birth_info": {"date": "1964-09-02", "year": 1964, "age": {{actorAge}}, "country": "Canada", "city": null},
-      "biography": "Actor",
-      "filmography": {"films_count": 3, "started_year": 1999, "ended_year": 2003},
+      "name": "Keanu Reeves",
       "avatar_url": "https://example.com/avatar.jpg"
     }
   ]

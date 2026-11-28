@@ -17,7 +17,6 @@ internal data class ActorDetails(
 )
 
 internal data class ActorBirthInfo(
-    val year: Int,
     val date: LocalDate?,
     val country: String?,
     val city: String?,
@@ -27,16 +26,4 @@ internal data class ActorFilmography(
     val filmsCount: Int,
     val startedYear: Int?,
     val endedYear: Int?,
-) {
-    companion object {
-        fun from(
-            films: List<VideoCatalogItem>,
-            startedYear: Int? = null,
-            endedYear: Int? = null,
-        ): ActorFilmography = ActorFilmography(
-            filmsCount = films.size,
-            startedYear = startedYear ?: films.minOfOrNull(VideoCatalogItem::releaseYear),
-            endedYear = endedYear ?: films.maxOfOrNull(VideoCatalogItem::releaseYear),
-        )
-    }
-}
+)

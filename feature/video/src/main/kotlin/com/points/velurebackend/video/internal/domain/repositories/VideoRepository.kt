@@ -14,6 +14,8 @@ internal interface VideoRepository {
 
     fun findAllByIds(ids: Collection<UUID>): List<Video>
 
+    fun findExistingIds(ids: Collection<UUID>): Set<UUID>
+
     fun findPage(page: Int, size: Int, query: String?, genre: String?): List<Video>
 
     fun findNewestReady(page: Int, size: Int): List<Video>

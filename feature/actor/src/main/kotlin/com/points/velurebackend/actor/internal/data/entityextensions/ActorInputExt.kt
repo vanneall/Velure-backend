@@ -5,10 +5,9 @@ import com.points.velurebackend.actor.internal.domain.models.ActorInput
 import java.time.Instant
 import java.util.UUID
 
-internal fun ActorInput.toEntity(id: UUID, now: Instant) = ActorEntity(
+internal fun ActorInput.toEntity(id: UUID, time: Instant = Instant.now()) = ActorEntity(
     id = id,
     fullName = fullName,
-    birthYear = birthInfo.date.year,
     birthDate = birthInfo.date,
     birthCountry = birthInfo.country,
     birthCity = birthInfo.city,
@@ -16,8 +15,8 @@ internal fun ActorInput.toEntity(id: UUID, now: Instant) = ActorEntity(
     filmographyEndedYear = filmography.endedYear,
     biography = biography,
     avatarUrl = avatarUrl,
-    createdAt = now,
-    updatedAt = now,
+    createdAt = time,
+    updatedAt = time,
 )
 
 internal fun ActorEntity.updateFrom(
@@ -25,7 +24,6 @@ internal fun ActorEntity.updateFrom(
     now: Instant,
 ) {
     fullName = input.fullName
-    birthYear = input.birthInfo.date.year
     birthDate = input.birthInfo.date
     birthCountry = input.birthInfo.country
     birthCity = input.birthInfo.city

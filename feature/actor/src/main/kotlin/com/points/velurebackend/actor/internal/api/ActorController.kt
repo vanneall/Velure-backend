@@ -21,22 +21,32 @@ import java.util.UUID
 @Validated
 internal class ActorController(private val actorService: ActorService) : ActorApi {
 
-    override fun getApiV1Actors(actorListQuery: ActorListQuery): ResponseEntity<ActorListResponse> =
+    override fun getApiV1ActorsByActorId(actorId: UUID): ResponseEntity<ActorResponse> =
         runBlockingWithLoggingContext {
             handle(
-                map = { actorListQuery.toInput() },
-                process = { actorListInput -> actorService.list(input = actorListInput) },
+                process = { actorService.getActorDetailsById(id = actorId) },
+                respond = { actor -> ResponseEntity.ok(actor.toResponse()) },
+            )
+        }
+
+    override fun getApiV1ActorsByIds(ids: List<UUID>): ResponseEntity<ActorListResponse> =
+        runBlockingWithLoggingContext {
+            handle(
+                process = { actorService.getActorDetailsByIds(ids = ids) },
                 respond = { actors ->
                     ResponseEntity.ok(ActorListResponse(items = actors.map { actor -> actor.toResponse() }))
                 },
             )
         }
 
-    override fun getApiV1ActorsByActorId(actorId: UUID): ResponseEntity<ActorResponse> =
+    override fun getApiV1Actors(actorListQuery: ActorListQuery): ResponseEntity<ActorListResponse> =
         runBlockingWithLoggingContext {
             handle(
-                process = { actorService.get(id = actorId) },
-                respond = { actor -> ResponseEntity.ok(actor.toResponse()) },
+                map = { actorListQuery.toInput() },
+                process = { actorListInput -> actorService.getActorDetails(input = actorListInput) },
+                respond = { actors ->
+                    ResponseEntity.ok(ActorListResponse(items = actors.map { actor -> actor.toResponse() }))
+                },
             )
         }
 
@@ -44,7 +54,7 @@ internal class ActorController(private val actorService: ActorService) : ActorAp
         runBlockingWithLoggingContext {
             handle(
                 map = { actorRequest.toInput() },
-                process = { actorInput -> actorService.create(input = actorInput) },
+                process = { actorInput -> actorService.createActor(input = actorInput) },
                 respond = { actor -> ResponseEntity.status(HttpStatus.CREATED).body(actor.toResponse()) },
             )
         }
@@ -55,14 +65,21 @@ internal class ActorController(private val actorService: ActorService) : ActorAp
     ): ResponseEntity<ActorResponse> = runBlockingWithLoggingContext {
         handle(
             map = { actorRequest.toUpdateInput(actorId = actorId) },
-            process = { updateInput -> actorService.update(updateInput = updateInput) },
+            process = { updateInput -> actorService.updateActor(input = updateInput) },
             respond = { actor -> ResponseEntity.ok(actor.toResponse()) },
         )
     }
 
     override fun deleteApiV1ActorsByActorId(actorId: UUID): ResponseEntity<Unit> = runBlockingWithLoggingContext {
         handle(
-            process = { actorService.delete(id = actorId) },
+            process = { actorService.deleteActorById(id = actorId) },
+            respond = { ResponseEntity.noContent().build() },
+        )
+    }
+
+    override fun deleteApiV1Actors(ids: List<UUID>): ResponseEntity<Unit> = runBlockingWithLoggingContext {
+        handle(
+            process = { actorService.deleteActorsByIds(ids = ids) },
             respond = { ResponseEntity.noContent().build() },
         )
     }

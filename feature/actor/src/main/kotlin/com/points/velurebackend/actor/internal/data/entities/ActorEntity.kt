@@ -13,7 +13,6 @@ import java.util.UUID
 internal class ActorEntity(
     @Id var id: UUID = UUID.randomUUID(),
     @Column(name = "full_name", nullable = false, length = 255) var fullName: String = "",
-    @Column(name = "birth_year", nullable = false) var birthYear: Int = 1900,
     @Column(name = "birth_date") var birthDate: LocalDate? = null,
     @Column(name = "birth_country", length = 100) var birthCountry: String? = null,
     @Column(name = "birth_city", length = 100) var birthCity: String? = null,

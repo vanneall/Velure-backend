@@ -7,6 +7,8 @@ interface VideoCatalog {
 
     fun exists(videoId: UUID): Boolean
 
+    fun findExistingIds(videoIds: Collection<UUID>): Set<UUID>
+
     fun findByIds(videoIds: List<UUID>): List<VideoCatalogItem>
 }
 

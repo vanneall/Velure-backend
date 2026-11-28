@@ -1,57 +1,125 @@
 package com.points.velurebackend.actor.internal.data.repositories
 
 import com.points.velurebackend.actor.internal.data.entities.ActorEntity
+import jakarta.persistence.Column
+import jakarta.persistence.Id
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 internal interface ActorRepository : JpaRepository<ActorEntity, UUID> {
-    fun findAllByOrderByFullNameAsc(pageable: Pageable): Slice<ActorEntity>
 
     @Query(
         value = """
-            SELECT *
-            FROM actors
-            WHERE lower(full_name) LIKE concat('%', :query, '%')
-               OR word_similarity(:query, lower(full_name)) >= 0.3
-            ORDER BY
-                CASE WHEN lower(full_name) LIKE concat('%', :query, '%') THEN 0 ELSE 1 END,
-                word_similarity(:query, lower(full_name)) DESC,
-                full_name ASC
+            SELECT
+                a.id AS "id",
+                a.full_name AS "fullName",
+                a.birth_date AS "birthDate",
+                a.birth_country AS "birthCountry",
+                a.birth_city AS "birthCity",
+                a.filmography_started_year AS "filmographyStartedYear",
+                a.filmography_ended_year AS "filmographyEndedYear",
+                a.biography AS "biography",
+                a.avatar_url AS "avatarUrl",
+                a.created_at AS "createdAt",
+                a.updated_at AS "updatedAt",
+                COUNT(DISTINCT av.video_id) AS "filmsCount"
+            FROM actors a
+            LEFT JOIN actor_videos av
+                ON a.id = av.actor_id
+            WHERE a.id = :id
+            GROUP BY a.id
         """,
         nativeQuery = true
     )
-    fun searchByFullName(
-        @Param("query") query: String,
-        pageable: Pageable,
-    ): Slice<ActorEntity>
+    fun getActorDetailsProjectionById(
+        @Param("id") id: UUID,
+    ): ActorInfoDetailsProjection?
 
     @Query(
         value = """
-            SELECT *
-            FROM actors
-            WHERE (:query = ''
-                OR lower(full_name) LIKE concat('%', :query, '%')
-                OR word_similarity(:query, lower(full_name)) >= 0.3)
-              -- For legacy actors without a full date, include the year if any day in it matches the range.
-              AND (:bornAfter = ''
-                OR COALESCE(birth_date, make_date(birth_year, 12, 31)) >= CAST(NULLIF(:bornAfter, '') AS DATE))
-              AND (:bornBefore = ''
-                OR COALESCE(birth_date, make_date(birth_year, 1, 1)) <= CAST(NULLIF(:bornBefore, '') AS DATE))
-            ORDER BY
-                CASE WHEN :query <> '' AND lower(full_name) LIKE concat('%', :query, '%') THEN 0 ELSE 1 END,
-                word_similarity(:query, lower(full_name)) DESC,
-                full_name ASC
+            SELECT
+                a.id AS "id",
+                a.full_name AS "fullName",
+                a.birth_date AS "birthDate",
+                a.birth_country AS "birthCountry",
+                a.birth_city AS "birthCity",
+                a.filmography_started_year AS "filmographyStartedYear",
+                a.filmography_ended_year AS "filmographyEndedYear",
+                a.biography AS "biography",
+                a.avatar_url AS "avatarUrl",
+                a.created_at AS "createdAt",
+                a.updated_at AS "updatedAt",
+                COUNT(DISTINCT av.video_id) AS "filmsCount"
+            FROM actors a
+            LEFT JOIN actor_videos av ON a.id = av.actor_id
+            WHERE a.id IN (:ids)
+            GROUP BY a.id
         """,
         nativeQuery = true
     )
-    fun filterByNameAndBirthDate(
+    fun findActorDetailsByIds(@Param("ids") ids: Collection<UUID>): List<ActorInfoDetailsProjection>
+
+    @Query("SELECT actor.id FROM ActorEntity actor WHERE actor.id IN :ids")
+    fun findExistingIds(@Param("ids") ids: Collection<UUID>): Set<UUID>
+
+    @Query(
+        value = """
+            SELECT
+                a.id AS "id",
+                a.full_name AS "fullName",
+                a.birth_date AS "birthDate",
+                a.birth_country AS "birthCountry",
+                a.birth_city AS "birthCity",
+                a.filmography_started_year AS "filmographyStartedYear",
+                a.filmography_ended_year AS "filmographyEndedYear",
+                a.biography AS "biography",
+                a.avatar_url AS "avatarUrl",
+                a.created_at AS "createdAt",
+                a.updated_at AS "updatedAt",
+                COUNT(DISTINCT av.video_id) AS "filmsCount"
+            FROM actors a
+            LEFT JOIN actor_videos av
+                ON a.id = av.actor_id
+            WHERE (
+                :query = ''
+                OR lower(a.full_name) LIKE concat('%', :query, '%')
+                OR word_similarity(:query, lower(a.full_name)) >= 0.3
+            ) AND (
+                (a.birth_date IS NULL AND :bornAfter IS NULL AND :bornBefore IS NULL)
+                OR coalesce(a.birth_date, DATE '0001-01-01')
+                    BETWEEN coalesce(:bornAfter,DATE '0001-01-01')
+                    AND coalesce(:bornBefore, CURRENT_DATE)
+            )
+            GROUP BY a.id
+            ORDER BY word_similarity(:query, lower(a.full_name)) DESC
+        """,
+        nativeQuery = true
+    )
+    fun searchActorByQueryAndBirthDate(
         @Param("query") query: String,
-        @Param("bornAfter") bornAfter: String,
-        @Param("bornBefore") bornBefore: String,
+        @Param("bornBefore") bornBefore: LocalDate?,
+        @Param("bornAfter") bornAfter: LocalDate?,
         pageable: Pageable,
-    ): Slice<ActorEntity>
+    ): Slice<ActorInfoDetailsProjection>
+}
+
+interface ActorInfoDetailsProjection {
+    val id: UUID
+    val fullName: String
+    var birthDate: LocalDate?
+    var birthCountry: String?
+    var birthCity: String?
+    var filmographyStartedYear: Int?
+    var filmographyEndedYear: Int?
+    var biography: String
+    var avatarUrl: String?
+    var createdAt: Instant
+    var updatedAt: Instant
+    val filmsCount: Int
 }

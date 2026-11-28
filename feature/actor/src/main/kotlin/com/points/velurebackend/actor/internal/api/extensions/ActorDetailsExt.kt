@@ -22,7 +22,7 @@ internal fun ActorDetails.toResponse() = ActorResponse(
 )
 
 internal fun ActorBirthInfo.toResponse(): ActorBirthInfoResponse = ActorBirthInfoResponse(
-    year = year,
+    year = date?.year,
     date = date,
     age = date?.let { Period.between(it, LocalDate.now(ZoneOffset.UTC)).years },
     country = country,

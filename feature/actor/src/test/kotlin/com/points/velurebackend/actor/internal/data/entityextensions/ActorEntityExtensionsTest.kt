@@ -18,11 +18,10 @@ class ActorEntityExtensionsTest {
             filmography = actorInput().filmography.copy(startedYear = 1985, endedYear = 2020),
         )
 
-        val entity = input.toEntity(id = id, now = now)
+        val entity = input.toEntity(id = id, time = now)
 
         assertEquals(id, entity.id)
         assertEquals(input.fullName, entity.fullName)
-        assertEquals(input.birthInfo.date.year, entity.birthYear)
         assertEquals(input.birthInfo.date, entity.birthDate)
         assertEquals(input.birthInfo.country, entity.birthCountry)
         assertEquals(input.birthInfo.city, entity.birthCity)
@@ -52,7 +51,6 @@ class ActorEntityExtensionsTest {
         entity.updateFrom(input = input, now = now)
 
         assertEquals(input.fullName, entity.fullName)
-        assertEquals(input.birthInfo.date.year, entity.birthYear)
         assertEquals(input.birthInfo.date, entity.birthDate)
         assertEquals(input.birthInfo.country, entity.birthCountry)
         assertEquals(input.birthInfo.city, entity.birthCity)

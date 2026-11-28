@@ -26,6 +26,9 @@ internal class VideoRepositoryAdapter(
     override fun findAllByIds(ids: Collection<UUID>): List<Video> =
         repository.findAllById(ids).map { it.toDomain() }
 
+    override fun findExistingIds(ids: Collection<UUID>): Set<UUID> =
+        if (ids.isEmpty()) emptySet() else repository.findExistingIds(ids)
+
     override fun findPage(page: Int, size: Int, query: String?, genre: String?): List<Video> {
         val pageable = PageRequest.of(page, size)
         val result = when {

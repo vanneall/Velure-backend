@@ -4,6 +4,7 @@ import com.points.velurebackend.actor.internal.ActorTestHelper.actorDetails
 import com.points.velurebackend.actor.internal.ActorTestHelper.actorId
 import com.points.velurebackend.actor.internal.ActorTestHelper.actorListItem
 import com.points.velurebackend.actor.internal.ActorTestHelper.videoItem
+import com.points.velurebackend.actor.internal.domain.models.ActorListInput
 import com.points.velurebackend.actor.internal.domain.services.ActorService
 import io.mockk.every
 import io.mockk.mockk
@@ -54,7 +55,7 @@ class ActorControllerTest {
 
     @Test
     fun `get actors returns contract response`() {
-        every { service.list(any()) } returns listOf(actorListItem())
+        every { service.getActorDetails(any<ActorListInput>()) } returns listOf(actorListItem())
 
         val result = mockMvc.perform(
             get("/api/v1/actors")
@@ -72,13 +73,13 @@ class ActorControllerTest {
             replacements = mapOf("{{actorId}}" to actorId.toString()),
         )
 
-        verify { service.list(any()) }
+        verify { service.getActorDetails(any<ActorListInput>()) }
     }
 
     @Test
     fun `get actor returns contract response`() {
         val filmId = java.util.UUID.randomUUID()
-        every { service.get(actorId) } returns actorDetails(films = listOf(videoItem(filmId)))
+        every { service.getActorDetailsById(actorId) } returns actorDetails(films = listOf(videoItem(filmId)))
 
         val result = mockMvc.perform(
             get("/api/v1/actors/{actorId}", actorId)
@@ -97,12 +98,30 @@ class ActorControllerTest {
             ),
         )
 
-        verify { service.get(actorId) }
+        verify { service.getActorDetailsById(actorId) }
+    }
+
+    @Test
+    fun `get actors by ids returns actors in requested order`() {
+        val secondActorId = java.util.UUID.randomUUID()
+        val ids = listOf(actorId, secondActorId)
+        every { service.getActorDetailsByIds(ids) } returns listOf(
+            actorDetails(actorId),
+            actorDetails(secondActorId),
+        )
+
+        mockMvc.perform(
+            get("/api/v1/actors/by-ids")
+                .param("ids", actorId.toString(), secondActorId.toString())
+                .accept(MediaType.APPLICATION_JSON)
+        ).andExpect(status().isOk)
+
+        verify { service.getActorDetailsByIds(ids) }
     }
 
     @Test
     fun `post actor returns created contract response`() {
-        every { service.create(any()) } returns actorDetails()
+        every { service.createActor(any()) } returns actorDetails()
 
         val result = mockMvc.perform(
             post("/api/v1/actors")
@@ -120,12 +139,12 @@ class ActorControllerTest {
             replacements = mapOf("{{actorId}}" to actorId.toString()),
         )
 
-        verify { service.create(any()) }
+        verify { service.createActor(any()) }
     }
 
     @Test
     fun `put actor returns updated contract response`() {
-        every { service.update(any()) } returns actorDetails()
+        every { service.updateActor(any()) } returns actorDetails()
 
         val result = mockMvc.perform(
             put("/api/v1/actors/{actorId}", actorId)
@@ -143,23 +162,38 @@ class ActorControllerTest {
             replacements = mapOf("{{actorId}}" to actorId.toString()),
         )
 
-        verify { service.update(match { updateInput -> updateInput.id == actorId }) }
+        verify { service.updateActor(match { updateInput -> updateInput.id == actorId }) }
     }
 
     @Test
     fun `delete actor returns no content`() {
-        every { service.delete(actorId) } returns Unit
+        every { service.deleteActorById(actorId) } returns Unit
 
         mockMvc.perform(delete("/api/v1/actors/{actorId}", actorId))
             .andExpect(status().isNoContent)
             .andExpect(content().string(""))
 
-        verify { service.delete(actorId) }
+        verify { service.deleteActorById(actorId) }
+    }
+
+    @Test
+    fun `delete actors by ids returns no content`() {
+        val ids = listOf(actorId, java.util.UUID.randomUUID())
+        every { service.deleteActorsByIds(ids) } returns Unit
+
+        mockMvc.perform(
+            delete("/api/v1/actors")
+                .param("ids", *ids.map { actorId -> actorId.toString() }.toTypedArray())
+        )
+            .andExpect(status().isNoContent)
+            .andExpect(content().string(""))
+
+        verify { service.deleteActorsByIds(ids) }
     }
 
     @Test
     fun `invalid service argument returns typed error response`() {
-        every { service.create(any()) } throws IllegalArgumentException("Full name is invalid")
+        every { service.createActor(any()) } throws IllegalArgumentException("Full name is invalid")
 
         val result = mockMvc.perform(
             post("/api/v1/actors")
@@ -179,7 +213,7 @@ class ActorControllerTest {
 
     @Test
     fun `missing actor returns typed not found response`() {
-        every { service.get(actorId) } throws NoSuchElementException(
+        every { service.getActorDetailsById(actorId) } throws NoSuchElementException(
             "Entity with id=$actorId was not found"
         )
 
@@ -200,7 +234,7 @@ class ActorControllerTest {
 
     @Test
     fun `invalid body returns typed validation response`() {
-        every { service.create(any()) } returns actorDetails()
+        every { service.createActor(any()) } returns actorDetails()
 
         val result = mockMvc.perform(
             post("/api/v1/actors")
@@ -216,7 +250,7 @@ class ActorControllerTest {
             result = result,
             resource = "controller/actor-validation-error-response.json",
         )
-        verify(exactly = 0) { service.create(any()) }
+        verify(exactly = 0) { service.createActor(any()) }
     }
 
     @Test
@@ -233,7 +267,7 @@ class ActorControllerTest {
             result = result,
             resource = "controller/actor-type-mismatch-response.json",
         )
-        verify(exactly = 0) { service.get(any()) }
+        verify(exactly = 0) { service.getActorDetailsById(any()) }
     }
 
     @Test
@@ -252,7 +286,7 @@ class ActorControllerTest {
             result = result,
             resource = "controller/actor-query-validation-error-response.json",
         )
-        verify(exactly = 0) { service.list(any()) }
+        verify(exactly = 0) { service.getActorDetails(any<ActorListInput>()) }
     }
 
     private fun validActorRequest() = """

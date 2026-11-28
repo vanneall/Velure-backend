@@ -18,6 +18,24 @@ paths:
         '200':
           description: Список актёров.
           content: { application/json: { schema: { $ref: '#/components/schemas/ActorListResponse' } } }
+    delete:
+      operationId: deleteApiV1Actors
+      summary: Удалить актёров по списку ID
+      tags: [Actor]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items: { type: string, format: uuid }
+      responses:
+        '204': { description: Актёры удалены. }
     post:
       operationId: postApiV1Actors
       summary: Создать актёра
@@ -63,6 +81,26 @@ paths:
       parameters: [{ $ref: '#/components/parameters/ActorId' }]
       responses:
         '204': { description: Актёр удалён. }
+  /api/v1/actors/by-ids:
+    get:
+      operationId: getApiV1ActorsByIds
+      summary: Получить актёров по списку ID
+      tags: [Actor]
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Найденные актёры.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ActorListResponse' } } }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -106,10 +144,9 @@ components:
         ended_year: { type: integer, minimum: 1800, maximum: 2100, nullable: true, description: Год последнего фильма; при отсутствии определяется по фильмам. }
     ActorBirthInfoResponse:
       type: object
-      required: [year]
       properties:
         date: { type: string, format: date, nullable: true }
-        year: { type: integer }
+        year: { type: integer, nullable: true, description: Вычисляется по дате рождения. }
         age: { type: integer, minimum: 0, nullable: true, description: Неизвестен, если дата рождения не указана. }
         country: { type: string, nullable: true }
         city: { type: string, nullable: true }
@@ -119,14 +156,11 @@ components:
       properties: { items: { type: array, items: { $ref: '#/components/schemas/ActorListItemResponse' } } }
     ActorListItemResponse:
       type: object
-      required: [id, full_name, birth_info, biography, filmography]
+      required: [id, name]
       properties:
         id: { type: string, format: uuid }
-        full_name: { type: string }
-        birth_info: { $ref: '#/components/schemas/ActorBirthInfoResponse' }
-        biography: { type: string }
+        name: { type: string }
         avatar_url: { type: string, format: uri, nullable: true }
-        filmography: { $ref: '#/components/schemas/ActorFilmographyResponse' }
     ActorResponse:
       type: object
       required: [id, full_name, birth_info, biography, filmography, created_at, updated_at]
