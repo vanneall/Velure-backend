@@ -58,35 +58,53 @@ export interface VideoActor {
 export interface ActorFilm {
   id: string;
   title: string;
+  rating: number | null;
   release_year: number;
   preview_url: string | null;
-  genres: string[];
+}
+
+export interface ActorVideoListResponse {
+  items: ActorFilm[];
 }
 
 export interface ActorListItem {
   id: string;
-  full_name: string;
-  birth_year: number;
-  birth_date?: string | null;
-  country: string;
-  biography: string;
+  name: string;
   avatar_url: string | null;
-  films_count: number;
 }
 
-export interface Actor extends Omit<ActorListItem, "films_count"> {
-  films: ActorFilm[];
+export interface ActorBirthInfo {
+  date: string | null;
+  year: number | null;
+  age: number | null;
+  country: string | null;
+  city: string | null;
+}
+
+export interface ActorFilmography {
+  films_count: number;
+  started_year: number | null;
+  ended_year: number | null;
+}
+
+export interface Actor extends ActorListItem {
+  full_name: string;
+  birth_info: ActorBirthInfo;
+  biography: string;
+  filmography: ActorFilmography;
   created_at: string;
   updated_at: string;
 }
 
 export interface ActorInput {
   fullName: string;
-  birthYear: number;
   birthDate: string;
-  country: string;
+  birthCountry: string;
+  birthCity: string;
   biography: string;
   avatarUrl: string;
+  startedYear: number | null;
+  endedYear: number | null;
   videoIds: string[];
 }
 

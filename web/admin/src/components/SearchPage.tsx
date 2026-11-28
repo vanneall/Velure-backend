@@ -183,11 +183,11 @@ export function SearchPage({ query, onSearch, onWatchVideo, onOpenGenre }: Searc
             <div className="search-section-heading"><div><h2 id="search-actors-title">Актёры</h2><span>Люди на экране</span></div><small>{actors.length} найдено</small></div>
             {actorError && <p className="alert error" role="alert">{actorError}</p>}
             {actors.length > 0 && <div className="search-actor-grid">{actors.map((actor) => (
-              <button className="actor-feature-card" key={actor.id} type="button" onClick={() => void openActor(actor)} aria-label={`Открыть карточку актёра ${actor.full_name}`}>
-                {actor.avatar_url ? <img src={actor.avatar_url} alt="" loading="lazy" /> : <span className="actor-feature-placeholder">{initials(actor.full_name)}</span>}
+              <button className="actor-feature-card" key={actor.id} type="button" onClick={() => void openActor(actor)} aria-label={`Открыть карточку актёра ${actor.name}`}>
+                {actor.avatar_url ? <img src={actor.avatar_url} alt="" loading="lazy" /> : <span className="actor-feature-placeholder">{initials(actor.name)}</span>}
                 <span className="actor-feature-shade" aria-hidden="true" />
                 <span className="search-actor-kind">Актёр</span>
-                <span className="actor-feature-name">{actor.full_name}</span>
+                <span className="actor-feature-name">{actor.name}</span>
               </button>
             ))}</div>}
             {hasMoreActors && <button className="button button-ghost search-more" type="button" onClick={() => void loadMoreActors()} disabled={moreActorsLoading}>{moreActorsLoading ? "Загружаем…" : "Показать ещё актёров"}</button>}

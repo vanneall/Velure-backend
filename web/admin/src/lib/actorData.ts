@@ -1,9 +1,9 @@
 import type { ActorInput } from "./types";
 
-const people = [
-  ["Александр Ветров", "Россия"], ["Мария Орлова", "Россия"],
-  ["Элиас Морган", "Великобритания"], ["София Ривера", "Испания"],
-  ["Леон Моро", "Франция"], ["Анна Новак", "Польша"],
+const birthPlaces = [
+  ["Россия", "Москва"], ["Россия", "Санкт-Петербург"],
+  ["Великобритания", "Лондон"], ["Испания", "Мадрид"],
+  ["Франция", "Париж"], ["Польша", "Варшава"],
 ] as const;
 
 const biographies = [
@@ -13,20 +13,25 @@ const biographies = [
 ];
 
 export function emptyActorInput(): ActorInput {
-  return { fullName: "", birthYear: 1985, birthDate: "", country: "", biography: "", avatarUrl: "", videoIds: [] };
+  return {
+    fullName: "", birthDate: "", birthCountry: "", birthCity: "", biography: "",
+    avatarUrl: "", startedYear: null, endedYear: null, videoIds: [],
+  };
 }
 
 export function generateActorInput(videoIds: string[]): ActorInput {
-  const [fullName, country] = pick(people);
+  const [birthCountry, birthCity] = pick(birthPlaces);
   const birthYear = random(1950, 2002);
   return {
-    fullName,
-    country,
-    birthYear,
+    fullName: "",
+    birthCountry,
+    birthCity,
     birthDate: `${birthYear}-${String(random(1, 12)).padStart(2, "0")}-${String(random(1, 28)).padStart(2, "0")}`,
     biography: pick(biographies),
     avatarUrl: `https://i.pravatar.cc/600?img=${random(1, 70)}`,
-    videoIds: [...videoIds].sort(() => Math.random() - 0.5).slice(0, Math.min(videoIds.length, random(1, 3))),
+    startedYear: random(1990, 2020),
+    endedYear: random(2020, 2026),
+    videoIds,
   };
 }
 

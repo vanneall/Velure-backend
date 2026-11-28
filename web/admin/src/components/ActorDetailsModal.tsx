@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { getActorVideos } from "../lib/api";
 import type { Actor, ActorFilm, ActorListItem } from "../lib/types";
+
+const FILM_PAGE_SIZE = 12;
 
 interface ActorDetailsModalProps {
   preview: ActorListItem;
@@ -14,8 +17,15 @@ interface ActorDetailsModalProps {
 export function ActorDetailsModal({ preview, actor, loading, error, onClose, onRetry, onWatchVideo }: ActorDetailsModalProps) {
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const filmsRef = useRef<HTMLDivElement>(null);
-  const genres = useMemo(() => rankGenres(actor?.films ?? []), [actor?.films]);
+  const requestId = useRef(0);
+  const [filmReload, setFilmReload] = useState(0);
+  const [films, setFilms] = useState<ActorFilm[]>([]);
+  const [filmQuery, setFilmQuery] = useState("");
+  const [activeFilmQuery, setActiveFilmQuery] = useState("");
+  const [filmOffset, setFilmOffset] = useState(0);
+  const [hasMoreFilms, setHasMoreFilms] = useState(false);
+  const [filmsLoading, setFilmsLoading] = useState(false);
+  const [filmsError, setFilmsError] = useState("");
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -43,11 +53,51 @@ export function ActorDetailsModal({ preview, actor, loading, error, onClose, onR
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  function scrollFilms(direction: -1 | 1) {
-    const list = filmsRef.current;
-    if (!list) return;
-    const firstCard = list.querySelector<HTMLElement>(".actor-film-tile");
-    list.scrollBy({ left: direction * ((firstCard?.offsetWidth ?? 290) + 14), behavior: "smooth" });
+  useEffect(() => {
+    const timer = window.setTimeout(() => setActiveFilmQuery(filmQuery.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [filmQuery]);
+
+  useEffect(() => {
+    if (!actor) return;
+    const currentRequest = ++requestId.current;
+    setFilms([]);
+    setFilmOffset(0);
+    setHasMoreFilms(false);
+    setFilmsError("");
+    setFilmsLoading(true);
+    void getActorVideos(actor.id, FILM_PAGE_SIZE, 0, activeFilmQuery)
+      .then(({ items }) => {
+        if (currentRequest !== requestId.current) return;
+        setFilms(items);
+        setFilmOffset(items.length);
+        setHasMoreFilms(items.length === FILM_PAGE_SIZE);
+      })
+      .catch((cause: unknown) => {
+        if (currentRequest === requestId.current) setFilmsError(message(cause, "Не удалось загрузить фильмографию"));
+      })
+      .finally(() => {
+        if (currentRequest === requestId.current) setFilmsLoading(false);
+      });
+    return () => { requestId.current += 1; };
+  }, [actor?.id, activeFilmQuery, filmReload]);
+
+  async function loadMoreFilms() {
+    if (!actor || filmsLoading || !hasMoreFilms) return;
+    const currentRequest = requestId.current;
+    setFilmsLoading(true);
+    setFilmsError("");
+    try {
+      const { items } = await getActorVideos(actor.id, FILM_PAGE_SIZE, filmOffset, activeFilmQuery);
+      if (currentRequest !== requestId.current) return;
+      setFilms((current) => [...current, ...items]);
+      setFilmOffset((current) => current + items.length);
+      setHasMoreFilms(items.length === FILM_PAGE_SIZE);
+    } catch (cause) {
+      if (currentRequest === requestId.current) setFilmsError(message(cause, "Не удалось загрузить фильмы"));
+    } finally {
+      if (currentRequest === requestId.current) setFilmsLoading(false);
+    }
   }
 
   function watchVideo(videoId: string) {
@@ -55,8 +105,11 @@ export function ActorDetailsModal({ preview, actor, loading, error, onClose, onR
     onWatchVideo(videoId);
   }
 
-  const name = actor?.full_name ?? preview.full_name;
+  const name = actor?.full_name ?? preview.name;
   const avatarUrl = actor?.avatar_url ?? preview.avatar_url;
+  const birthInfo = actor?.birth_info;
+  const filmography = actor?.filmography;
+  const birthPlace = [birthInfo?.city, birthInfo?.country].filter(Boolean).join(", ");
 
   return (
     <div className="actor-profile-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -70,35 +123,35 @@ export function ActorDetailsModal({ preview, actor, loading, error, onClose, onR
             <span className="eyebrow">Актёр</span>
             <h2>{name}</h2>
             <div className="actor-profile-facts">
-              <span>{actor?.country ?? preview.country}</span>
-              <span>{formatBirthDate(actor?.birth_date ?? preview.birth_date, actor?.birth_year ?? preview.birth_year)}</span>
+              {birthInfo?.date && <span>{formatBirthDate(birthInfo.date)}</span>}
+              {birthInfo?.age != null && <span>{formatAge(birthInfo.age)}</span>}
+              {birthPlace && <span>{birthPlace}</span>}
+              {!birthInfo?.date && birthInfo?.year != null && <span>Год рождения: {birthInfo.year}</span>}
             </div>
             <h3>Об актёре</h3>
-            <p>{actor?.biography || preview.biography || "Биография пока не добавлена."}</p>
-            {loading && <p className="actor-profile-status" role="status">Загружаем фильмографию…</p>}
+            <p>{actor?.biography || "Биография пока не добавлена."}</p>
+            {loading && <p className="actor-profile-status" role="status">Загружаем информацию об актёре…</p>}
             {error && <div className="actor-profile-error" role="alert"><span>{error}</span><button className="button button-ghost" type="button" onClick={onRetry}>Повторить</button></div>}
           </div>
         </div>
 
         {actor && <div className="actor-profile-content">
-          <section className="actor-profile-genres">
-            <div className="actor-profile-section-heading"><h3>Жанры</h3><span>По числу фильмов актёра</span></div>
-            {genres.length > 0 ? <div className="actor-genre-row">{genres.map(({ name: genre, count }) => (
-              <span className="actor-genre-tag" key={genre}>{genre}<small>{count}</small></span>
-            ))}</div> : <p className="actor-profile-muted">Жанры пока не указаны.</p>}
-          </section>
-
           <section className="actor-profile-filmography">
             <div className="actor-profile-section-heading">
-              <div><h3>Фильмография</h3><span>{formatFilmCount(actor.films.length)}</span></div>
-              {actor.films.length > 1 && <div className="actor-film-arrows"><button type="button" onClick={() => scrollFilms(-1)} aria-label="Прокрутить фильмы влево">←</button><button type="button" onClick={() => scrollFilms(1)} aria-label="Прокрутить фильмы вправо">→</button></div>}
+              <div>
+                <h3>Фильмография</h3>
+                <span>{formatFilmCount(filmography?.films_count ?? 0)}{filmography?.started_year != null ? ` · с ${filmography.started_year}` : ""}{filmography?.ended_year != null ? ` по ${filmography.ended_year}` : ""}</span>
+              </div>
             </div>
-            {actor.films.length > 0 ? <div className="actor-film-row" ref={filmsRef}>{actor.films.map((film) => (
+            <label className="actor-film-search"><span className="visually-hidden">Поиск по фильмам актёра</span><input type="search" value={filmQuery} onChange={(event) => setFilmQuery(event.target.value)} placeholder="Найти фильм в фильмографии" /></label>
+            {films.length > 0 ? <div className="actor-film-row">{films.map((film) => (
               <button className="actor-film-tile" type="button" key={film.id} onClick={() => watchVideo(film.id)} aria-label={`Открыть фильм «${film.title}»`}>
                 <span className="actor-film-art">{film.preview_url ? <img src={film.preview_url} alt="" loading="lazy" /> : <span className="actor-film-placeholder">▶</span>}</span>
-                <span className="actor-film-copy"><strong>{film.title}</strong><small>{film.release_year}{film.genres?.length ? ` · ${film.genres.slice(0, 2).join(" · ")}` : ""}</small></span>
+                <span className="actor-film-copy"><strong>{film.title}</strong><small>{film.release_year}{film.rating != null ? ` · ★ ${film.rating.toFixed(1)}` : " · Без оценок"}</small></span>
               </button>
-            ))}</div> : <p className="actor-profile-muted">Фильмов с участием актёра пока нет.</p>}
+            ))}</div> : <p className="actor-profile-muted">{filmsLoading ? "Загружаем фильмы…" : activeFilmQuery ? "Фильмы по этому запросу не найдены." : "Фильмов с участием актёра пока нет."}</p>}
+            {filmsError && <div className="actor-profile-error" role="alert"><span>{filmsError}</span><button className="button button-ghost" type="button" onClick={() => setFilmReload((current) => current + 1)}>Повторить</button></div>}
+            {hasMoreFilms && <button className="button button-ghost actor-films-more" type="button" onClick={() => void loadMoreFilms()} disabled={filmsLoading}>{filmsLoading ? "Загружаем…" : "Показать ещё фильмы"}</button>}
           </section>
         </div>}
       </section>
@@ -106,22 +159,9 @@ export function ActorDetailsModal({ preview, actor, loading, error, onClose, onR
   );
 }
 
-function rankGenres(films: ActorFilm[]): { name: string; count: number }[] {
-  const counts = new Map<string, number>();
-  films.forEach((film) => {
-    new Set(film.genres ?? []).forEach((genre) => {
-      const name = genre.trim();
-      if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
-    });
-  });
-  return [...counts].map(([name, count]) => ({ name, count }))
-    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, "ru"));
-}
-
-function formatBirthDate(date: string | null | undefined, year: number): string {
-  if (!date) return `Год рождения: ${year}`;
-  const [birthYear, month, day] = date.split("-");
-  return `Дата рождения: ${day}.${month}.${birthYear}`;
+function formatBirthDate(date: string): string {
+  const [year, month, day] = date.split("-");
+  return `Дата рождения: ${day}.${month}.${year}`;
 }
 
 function formatFilmCount(count: number): string {
@@ -131,4 +171,12 @@ function formatFilmCount(count: number): string {
   return `${count} ${word}`;
 }
 
+function formatAge(age: number): string {
+  const lastTwo = age % 100;
+  const last = age % 10;
+  const word = lastTwo >= 11 && lastTwo <= 19 ? "лет" : last === 1 ? "год" : last >= 2 && last <= 4 ? "года" : "лет";
+  return `${age} ${word}`;
+}
+
 function initials(name: string): string { return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "А"; }
+function message(error: unknown, fallback: string): string { return error instanceof Error ? error.message : fallback; }

@@ -2605,7 +2605,7 @@ input:focus-visible {
 
 .actor-card {
   display: grid;
-  grid-template-columns: 66px minmax(0, 1fr) auto;
+  grid-template-columns: 22px 66px minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
   padding: 14px;
@@ -4537,7 +4537,7 @@ input:focus-visible {
   .actor-avatar-preview { width: 100%; height: 260px; }
   .actor-fields-grid,
   .actor-film-picker > div { grid-template-columns: 1fr; }
-  .actor-card { grid-template-columns: 58px minmax(0, 1fr); }
+  .actor-card { grid-template-columns: 20px 58px minmax(0, 1fr); }
   .actor-card-avatar { width: 58px; height: 68px; }
   .actor-card-actions { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
   .actor-card-actions button { text-align: left; }
@@ -4766,6 +4766,17 @@ input:focus-visible {
 .actor-retry { display: block; margin: 20px auto 0; }
 .actor-form,.actor-directory { background: var(--md-sys-color-surface-container-low); }
 .actor-card { background: var(--md-sys-color-surface-container); }
+.actor-selection-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0; color: var(--muted); font-size: 13px; }
+.actor-selection-tools label { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.actor-select-checkbox { display: grid; place-items: center; }
+.actor-select-checkbox input,.actor-selection-tools input { accent-color: var(--md-sys-color-primary); width: 17px; height: 17px; }
+.actor-card.selected { outline: 1px solid var(--md-sys-color-primary); }
+.actor-film-search { display: block; max-width: 440px; margin: 0 0 16px; }
+.actor-film-search input { width: 100%; min-height: 42px; padding: 0 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-shape-full); background: var(--md-sys-color-surface-container); color: var(--paper); }
+.actor-films-more { display: block; margin: 8px auto 0; }
+.actor-editor-generator { display: grid; gap: 5px; justify-items: start; }
+.actor-editor-generator small { max-width: 250px; color: var(--muted); font-size: 11px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .actor-card-avatar,.actor-avatar-preview { border-radius: var(--md-shape-medium); }
 .actor-list { gap: 8px; border: 0; background: transparent; }
 .actor-card { border-radius: var(--md-shape-medium); }

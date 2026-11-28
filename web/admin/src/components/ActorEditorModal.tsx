@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getVideos } from "../lib/api";
 import { emptyActorInput, generateActorInput } from "../lib/actorData";
-import type { Actor, ActorInput, VideoListItem } from "../lib/types";
+import type { Actor, ActorFilm, ActorInput, VideoListItem } from "../lib/types";
 
 interface ActorEditorModalProps {
-  actor: Actor | null;
+  actor: (Actor & { films: ActorFilm[] }) | null;
   onClose: () => void;
   onSave: (draft: ActorInput) => Promise<void>;
 }
@@ -14,11 +14,13 @@ const MOVIE_RESULT_LIMIT = 10;
 export function ActorEditorModal({ actor, onClose, onSave }: ActorEditorModalProps) {
   const [draft, setDraft] = useState<ActorInput>(() => actor ? {
     fullName: actor.full_name,
-    birthYear: actor.birth_year,
-    birthDate: actor.birth_date ?? "",
-    country: actor.country,
+    birthDate: actor.birth_info.date ?? "",
+    birthCountry: actor.birth_info.country ?? "",
+    birthCity: actor.birth_info.city ?? "",
     biography: actor.biography,
     avatarUrl: actor.avatar_url ?? "",
+    startedYear: actor.filmography.started_year,
+    endedYear: actor.filmography.ended_year,
     videoIds: actor.films.map((film) => film.id),
   } : emptyActorInput());
   const [knownFilms, setKnownFilms] = useState<Record<string, string>>(() =>
@@ -82,7 +84,10 @@ export function ActorEditorModal({ actor, onClose, onSave }: ActorEditorModalPro
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!draft.fullName.trim() || !draft.country.trim()) return setError("Укажите полное имя и страну.");
+    if (!draft.fullName.trim()) return setError("Укажите полное имя.");
+    if (!draft.birthDate) return setError("Укажите дату рождения: текущее API требует её при сохранении.");
+    if (draft.birthCity.trim() && !draft.birthCountry.trim()) return setError("Укажите страну рождения, чтобы сохранить город.");
+    if (draft.startedYear && draft.endedYear && draft.startedYear > draft.endedYear) return setError("Год окончания не может быть раньше года начала.");
     setSaving(true);
     setError("");
     try {
@@ -106,10 +111,12 @@ export function ActorEditorModal({ actor, onClose, onSave }: ActorEditorModalPro
               <div className="actor-avatar-preview">{draft.avatarUrl ? <img src={draft.avatarUrl} alt="Предпросмотр аватарки" /> : <span>{initials(draft.fullName)}</span>}</div>
               <div className="actor-fields-grid">
                 <label><span>Полное имя</span><input autoFocus value={draft.fullName} onChange={(event) => change({ fullName: event.target.value })} maxLength={255} required disabled={saving} /></label>
-                <label><span>Дата рождения</span><input type="date" min="1800-01-01" max={new Date().toISOString().slice(0, 10)} value={draft.birthDate} onChange={(event) => change({ birthDate: event.target.value, ...(event.target.value ? { birthYear: Number(event.target.value.slice(0, 4)) } : {}) })} disabled={saving} /></label>
-                <label><span>Год рождения, если дата неизвестна</span><input type="number" min="1800" max={new Date().getFullYear()} value={draft.birthYear} onChange={(event) => change({ birthYear: Number(event.target.value) })} required disabled={saving || Boolean(draft.birthDate)} /></label>
-                <label><span>Страна</span><input value={draft.country} onChange={(event) => change({ country: event.target.value })} maxLength={100} required disabled={saving} /></label>
+                <label><span>Дата рождения</span><input type="date" min="1800-01-01" max={new Date().toISOString().slice(0, 10)} value={draft.birthDate} onChange={(event) => change({ birthDate: event.target.value })} required disabled={saving} /></label>
+                <label><span>Страна рождения</span><input value={draft.birthCountry} onChange={(event) => change({ birthCountry: event.target.value, ...(event.target.value.trim() ? {} : { birthCity: "" }) })} maxLength={100} disabled={saving} /></label>
+                <label><span>Город рождения</span><input value={draft.birthCity} onChange={(event) => change({ birthCity: event.target.value })} maxLength={100} disabled={saving || !draft.birthCountry.trim()} /></label>
                 <label><span>URL аватарки</span><input type="url" value={draft.avatarUrl} onChange={(event) => change({ avatarUrl: event.target.value })} maxLength={2048} placeholder="https://…" disabled={saving} /></label>
+                <label><span>Начал сниматься, год</span><input type="number" min="1800" max="2100" value={draft.startedYear ?? ""} onChange={(event) => change({ startedYear: event.target.value ? Number(event.target.value) : null })} disabled={saving} /></label>
+                <label><span>Закончил сниматься, год</span><input type="number" min="1800" max="2100" value={draft.endedYear ?? ""} onChange={(event) => change({ endedYear: event.target.value ? Number(event.target.value) : null })} disabled={saving} /></label>
               </div>
             </div>
             <label className="actor-biography"><span>Биография</span><textarea value={draft.biography} onChange={(event) => change({ biography: event.target.value })} maxLength={5000} rows={5} disabled={saving} /><small>{draft.biography.length}/5000</small></label>
@@ -133,7 +140,7 @@ export function ActorEditorModal({ actor, onClose, onSave }: ActorEditorModalPro
             </div>
           </div>
           <footer className="genre-editor-footer">
-            {error ? <p className="genre-editor-error" role="alert">{error}</p> : <button className="button button-ghost" type="button" onClick={() => setDraft(generateActorInput(results.map((video) => video.id)))} disabled={saving}>Сгенерировать данные</button>}
+            {error ? <p className="genre-editor-error" role="alert">{error}</p> : <div className="actor-editor-generator"><button className="button button-ghost" type="button" onClick={() => setDraft((current) => ({ ...current, ...generateActorInput(current.videoIds), fullName: current.fullName }))} disabled={saving}>Сгенерировать данные</button><small>Будут заполнены примерные значения — проверьте их перед сохранением.</small></div>}
             <div><button className="button button-ghost" type="button" onClick={onClose} disabled={saving}>Отмена</button><button className="button button-primary" type="submit" disabled={saving || !draft.fullName.trim()}>{saving ? "Сохраняем…" : actor ? "Сохранить изменения" : "Создать актёра"}</button></div>
           </footer>
         </form>

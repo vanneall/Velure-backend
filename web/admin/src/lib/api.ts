@@ -8,6 +8,7 @@ import type {
   Actor,
   ActorInput,
   ActorListItem,
+  ActorVideoListResponse,
   Genre,
   GenreListResponse,
   TokenResponse,
@@ -366,6 +367,16 @@ export function getActor(actorId: string): Promise<Actor> {
   return apiRequest<Actor>(`/api/v1/actors/${actorId}`);
 }
 
+export function getActorVideos(
+  actorId: string,
+  limit = 20,
+  offset = 0,
+  query = "",
+): Promise<ActorVideoListResponse> {
+  const parameters = new URLSearchParams({ limit: String(limit), offset: String(offset), query });
+  return apiRequest<ActorVideoListResponse>(`/api/v1/actors/${actorId}/videos?${parameters.toString()}`);
+}
+
 export function createActor(input: ActorInput): Promise<Actor> {
   return apiRequest<Actor>("/api/v1/actors", {
     method: "POST",
@@ -384,15 +395,27 @@ export function deleteActor(actorId: string): Promise<void> {
   return apiRequest<void>(`/api/v1/actors/${actorId}`, { method: "DELETE" });
 }
 
+export function deleteActors(actorIds: string[]): Promise<void> {
+  const parameters = new URLSearchParams();
+  [...new Set(actorIds)].forEach((id) => parameters.append("ids", id));
+  return apiRequest<void>(`/api/v1/actors?${parameters.toString()}`, { method: "DELETE" });
+}
+
 function actorRequest(input: ActorInput) {
   return {
     full_name: input.fullName,
-    birth_year: input.birthYear,
-    birth_date: input.birthDate || null,
-    country: input.country,
+    birth_info: {
+      date: input.birthDate,
+      country: input.birthCountry.trim() || null,
+      city: input.birthCity.trim() || null,
+    },
+    filmography: {
+      video_ids: input.videoIds,
+      started_year: input.startedYear,
+      ended_year: input.endedYear,
+    },
     biography: input.biography,
     avatar_url: input.avatarUrl.trim() || null,
-    video_ids: input.videoIds,
   };
 }
 
