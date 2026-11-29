@@ -43,6 +43,27 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/UserNotFound' }
         '409': { $ref: '#/components/responses/EmailConflict' }
+  /api/v1/profile/reviews:
+    get:
+      operationId: getApiV1ProfileReviews
+      summary: Получить отзывы текущего пользователя
+      tags: [UserProfile]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: userProfileReviewsQuery
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema: { $ref: '#/components/schemas/UserProfileReviewsQuery' }
+      responses:
+        '200':
+          description: Отзывы текущего пользователя с данными фильмов.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfileReviewsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 components:
   securitySchemes:
     bearerAuth:
@@ -51,6 +72,12 @@ components:
       name: X-User-Authorization
       description: JWT access token in the format `Bearer <token>`.
   schemas:
+    UserProfileReviewsQuery:
+      type: object
+      required: [page, size]
+      properties:
+        page: { type: integer, minimum: 0, default: 0 }
+        size: { type: integer, minimum: 1, maximum: 100, default: 20 }
     UpdateUserProfileRequest:
       type: object
       required: [first_name, last_name, email]
@@ -88,6 +115,30 @@ components:
           nullable: true
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    UserProfileReviewsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/UserProfileReviewResponse' }
+    UserProfileReviewResponse:
+      type: object
+      required: [review_id, video_id, title, release_year, user_rating]
+      properties:
+        review_id: { type: string, format: uuid }
+        video_id: { type: string, format: uuid }
+        title: { type: string }
+        preview_url:
+          type: string
+          format: uri
+          nullable: true
+        release_year: { type: integer }
+        user_rating: { type: integer, minimum: 1, maximum: 5 }
+        comment:
+          type: string
+          maxLength: 255
+          nullable: true
     ErrorResponse:
       type: object
       required: [code, description, details, timestamp]

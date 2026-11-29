@@ -79,6 +79,14 @@ internal class ReviewDatasource(
     }
 
     @Transactional(readOnly = true)
+    fun getUserReviewRecords(userId: UUID, page: Int, size: Int): List<UserReviewRecord> =
+        repository.findUserReviewRecords(
+            userId = userId,
+            limit = size,
+            offset = page.toLong() * size,
+        ).map(UserReviewProjection::toRecord)
+
+    @Transactional(readOnly = true)
     fun getRatingCounts(videoId: UUID): Map<Int, Long> =
         repository.findRatingCountsByVideoId(videoId = videoId)
             .associate { ratingCount -> ratingCount.rating.toInt() to ratingCount.ratingsCount }

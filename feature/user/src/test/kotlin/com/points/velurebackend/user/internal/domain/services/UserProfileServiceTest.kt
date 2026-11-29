@@ -2,6 +2,7 @@ package com.points.velurebackend.user.internal.domain.services
 
 import com.points.velurebackend.user.internal.data.UserProfileDatasource
 import com.points.velurebackend.user.internal.data.UserProfileUpdateResult
+import com.points.velurebackend.core.api.review.ReviewRegistry
 import com.points.velurebackend.user.internal.domain.errors.UserErrorCode
 import com.points.velurebackend.user.internal.domain.errors.UserException
 import com.points.velurebackend.user.internal.domain.models.UpdateUserProfileInput
@@ -22,7 +23,8 @@ import kotlin.test.assertNull
 class UserProfileServiceTest {
 
     private val datasource: UserProfileDatasource = mock()
-    private val service = UserProfileService(datasource)
+    private val reviews: ReviewRegistry = mock()
+    private val service = UserProfileService(datasource, reviews)
 
     @Test
     fun `returns current user profile`() {

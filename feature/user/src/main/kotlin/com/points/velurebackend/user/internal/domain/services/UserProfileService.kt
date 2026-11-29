@@ -1,11 +1,14 @@
 package com.points.velurebackend.user.internal.domain.services
 
 import com.points.velurebackend.core.logging.Loggable
+import com.points.velurebackend.core.api.review.ReviewRegistry
+import com.points.velurebackend.core.api.review.UserReviewDetails
 import com.points.velurebackend.user.internal.data.UserProfileDatasource
 import com.points.velurebackend.user.internal.data.UserProfileUpdateResult
 import com.points.velurebackend.user.internal.domain.errors.UserErrorCode
 import com.points.velurebackend.user.internal.domain.errors.UserException
 import com.points.velurebackend.user.internal.domain.models.UpdateUserProfileInput
+import com.points.velurebackend.user.internal.domain.models.UserProfileReviewsInput
 import com.points.velurebackend.user.internal.domain.models.UserProfile
 import org.springframework.stereotype.Service
 import java.net.URI
@@ -14,6 +17,7 @@ import java.util.UUID
 @Service
 internal class UserProfileService(
     private val datasource: UserProfileDatasource,
+    private val reviews: ReviewRegistry,
 ) {
 
     fun get(userId: UUID): UserProfile = (datasource.getProfile(userId)
@@ -35,6 +39,13 @@ internal class UserProfileService(
             )
         }
     }
+
+    fun getReviews(input: UserProfileReviewsInput): List<UserReviewDetails> =
+        reviews.getUserReviewDetails(
+            userId = input.userId,
+            page = input.page,
+            size = input.size,
+        )
 
     private fun normalizeAndValidate(input: UpdateUserProfileInput): UpdateUserProfileInput {
         val normalizedInput = input.copy(

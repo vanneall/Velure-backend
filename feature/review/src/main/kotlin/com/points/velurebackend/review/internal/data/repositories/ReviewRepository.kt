@@ -15,6 +15,25 @@ internal interface ReviewRepository : JpaRepository<ReviewEntity, UUID> {
 
     @Query(
         value = """
+            SELECT id AS "reviewId",
+                   video_id AS "videoId",
+                   rating AS "rating",
+                   comment AS "comment"
+            FROM video_reviews
+            WHERE user_id = :userId
+            ORDER BY updated_at DESC, id DESC
+            LIMIT :limit OFFSET :offset
+        """,
+        nativeQuery = true,
+    )
+    fun findUserReviewRecords(
+        @Param("userId") userId: UUID,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Long,
+    ): List<UserReviewProjection>
+
+    @Query(
+        value = """
             SELECT
                 id AS "userId",
                 first_name AS "firstName",

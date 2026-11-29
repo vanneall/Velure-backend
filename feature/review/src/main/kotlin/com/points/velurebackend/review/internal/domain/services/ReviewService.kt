@@ -1,6 +1,7 @@
 package com.points.velurebackend.review.internal.domain.services
 
 import com.points.velurebackend.core.api.review.ReviewRegistry
+import com.points.velurebackend.core.api.review.UserReviewDetails
 import com.points.velurebackend.core.api.review.UserVideoReview
 import com.points.velurebackend.core.api.review.VideoRatingSummary
 import com.points.velurebackend.core.logging.Loggable
@@ -98,6 +99,34 @@ internal class ReviewService(
             }
         }
 
+    override fun getUserReviewDetails(userId: UUID, page: Int, size: Int): List<UserReviewDetails> {
+        require(page >= 0 && size in MIN_REVIEW_PAGE_SIZE..MAX_REVIEW_PAGE_SIZE) {
+            "Page must be non-negative and size must be between $MIN_REVIEW_PAGE_SIZE and $MAX_REVIEW_PAGE_SIZE"
+        }
+
+        val reviewRecords = datasource.getUserReviewRecords(userId = userId, page = page, size = size)
+        val videosById = videos
+            .findByIds(reviewRecords.map { review -> review.videoId })
+            .associateBy { video -> video.id }
+        val items = reviewRecords.mapNotNull { review ->
+            val video = videosById[review.videoId] ?: return@mapNotNull null
+            UserReviewDetails(
+                reviewId = review.reviewId,
+                videoId = video.id,
+                title = video.name,
+                previewUrl = video.previewUrl,
+                releaseYear = video.releaseYear,
+                rating = review.rating,
+                comment = review.comment,
+            )
+        }
+
+        logger.debug {
+            "User review details loaded: user_id=$userId, page=$page, size=$size, result_count=${items.size}"
+        }
+        return items
+    }
+
     private fun requireVideo(videoId: UUID) {
         if (!videos.exists(videoId)) {
             throw ReviewException(ReviewErrorCode.VIDEO_NOT_FOUND, "Video was not found")
@@ -107,5 +136,7 @@ internal class ReviewService(
     private companion object : Loggable() {
         const val MIN_RATING = 1
         const val MAX_RATING = 5
+        const val MIN_REVIEW_PAGE_SIZE = 1
+        const val MAX_REVIEW_PAGE_SIZE = 100
     }
 }

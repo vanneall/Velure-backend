@@ -12,6 +12,12 @@ internal data class UpdateUserProfileInput(
     val avatarUrl: String?,
 )
 
+internal data class UserProfileReviewsInput(
+    val userId: UUID,
+    val page: Int,
+    val size: Int,
+)
+
 internal data class UserProfile(
     val id: UUID,
     val firstName: String,
