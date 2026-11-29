@@ -4,6 +4,14 @@ import java.net.URI
 import java.time.Instant
 import java.util.UUID
 
+internal data class UpdateUserProfileInput(
+    val userId: UUID,
+    val firstName: String,
+    val lastName: String,
+    val email: String,
+    val avatarUrl: String?,
+)
+
 internal data class UserProfile(
     val id: UUID,
     val firstName: String,

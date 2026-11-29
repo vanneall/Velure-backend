@@ -12,6 +12,9 @@ interface UserRepository : JpaRepository<UserEntity, UUID> {
 
     fun existsByEmail(email: String): Boolean
 
+    @Query("SELECT user.id FROM UserEntity user WHERE user.email = :email")
+    fun findIdByEmail(@Param("email") email: String): UUID?
+
     @Query("SELECT user.tokenVersion FROM UserEntity user WHERE user.id = :id")
     fun findTokenVersionById(@Param("id") id: UUID): Long?
 
