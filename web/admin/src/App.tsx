@@ -51,6 +51,7 @@ export default function App() {
   const [route, setRoute] = useState(initialRoute);
   const [session, setSession] = useState<AuthSession | null>(() => getAuthSession());
   const [preferences, setPreferences] = useState<Preferences>(loadPreferences);
+  const [searchActorId, setSearchActorId] = useState<string | null>(null);
 
   function changePreferences(patch: Partial<Preferences>) {
     setPreferences((current) => ({ ...current, ...patch }));
@@ -142,7 +143,15 @@ export default function App() {
   }
 
   function openSearch(query: string) {
+    setSearchActorId(null);
     const nextRoute = { page: "search" as const, videoId: "", query: query.trim(), genre: "" };
+    window.location.hash = routeHash(nextRoute);
+    setRoute(nextRoute);
+  }
+
+  function openSearchActor(actorId: string, query: string) {
+    setSearchActorId(actorId);
+    const nextRoute = { page: "search" as const, videoId: "", query, genre: "" };
     window.location.hash = routeHash(nextRoute);
     setRoute(nextRoute);
   }
@@ -188,6 +197,8 @@ export default function App() {
         onNavigate={navigate}
         searchQuery={activePage === "search" ? route.query : ""}
         onSearch={openSearch}
+        onWatchVideo={watchVideo}
+        onOpenActor={openSearchActor}
       />
       {(activePage.startsWith("manage") || activePage === "upload") && <ManagementNav activePage={activePage} onNavigate={navigate} />}
       <div className="persistent-home-route" hidden={activePage !== "home"}>
@@ -202,6 +213,7 @@ export default function App() {
       {activePage === "search" && (
         <SearchPage
           query={route.query}
+          initialActorId={searchActorId}
           onSearch={openSearch}
           onWatchVideo={watchVideo}
           onOpenGenre={(genre) => openCatalog("", genre)}

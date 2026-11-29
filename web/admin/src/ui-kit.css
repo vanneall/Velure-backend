@@ -215,6 +215,7 @@ p { line-height: 1.55; }
 .app-frame .home-page,
 .app-frame .genres-library-page,
 .app-frame .page-shell:not(.profile-page) { padding-top: max(116px, 9vw); }
+.app-frame .page-shell.search-page { padding-top: 76px; }
 .app-frame > .management-nav + .page-shell { padding-top: 48px; }
 .app-frame .profile-cover { min-height: clamp(320px, 48vh, 480px); }
 .app-frame .profile-cover-edit { top: 96px; }
@@ -347,7 +348,7 @@ p { line-height: 1.55; }
   animation: velure-search-content-out 80ms ease 220ms both;
 }
 .velure-search-dialog-form > svg { flex: 0 0 auto; }
-.velure-search-dialog-form input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ui-text); font-size: 18px; }
+.velure-search-dialog-form input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ui-text); caret-color: var(--ui-accent); font-size: 18px; }
 .velure-search-dialog-form button { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--ui-surface-raised); color: var(--ui-text); cursor: pointer; }
 .velure-search-dialog-form .velure-search-submit { background: var(--ui-accent); color: var(--ui-accent-text); }
 .velure-search-dialog-body,
@@ -368,6 +369,14 @@ p { line-height: 1.55; }
 }
 .velure-search-dialog-body h2 { margin: 0 0 24px; font-size: 22px; }
 .velure-search-dialog-body p { margin: 0; color: var(--ui-text-muted); font-size: 16px; }
+.velure-search-dialog { --search-body-height: auto; }
+.velure-search-dialog-body { height: auto; max-height: min(70vh, 720px); overflow-y: auto; }
+.velure-search-group + .velure-search-group { margin-top: 18px; }
+.velure-search-group h2 { margin: 0 0 8px; font-size: 17px; }
+.velure-search-group button { display: flex; width: 100%; align-items: center; gap: 12px; padding: 7px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--ui-text); text-align: left; cursor: pointer; }
+.velure-search-group button:hover, .velure-search-group button:focus-visible { background: var(--ui-surface-raised); }
+.velure-search-group img { width: 42px; height: 52px; flex: 0 0 auto; border-radius: 7px; object-fit: cover; }
+.velure-search-group .velure-search-all { color: var(--ui-accent); font-weight: 600; }
 .velure-sections-dialog { --search-body-height: 336px; --panel-body-padding: 20px; }
 .velure-sections-dialog-head { justify-content: space-between; }
 .velure-sections-dialog-head > svg { flex: 0 0 auto; }
@@ -444,6 +453,7 @@ p { line-height: 1.55; }
   .app-frame .home-page,
   .app-frame .genres-library-page,
   .app-frame .page-shell:not(.profile-page) { padding-top: 88px; }
+  .app-frame .page-shell.search-page { padding-top: 66px; }
   .app-frame > .management-nav + .page-shell { padding-top: 32px; }
   .app-frame .profile-cover { min-height: clamp(280px, 42svh, 360px); }
   .app-frame .profile-cover-edit { top: 70px; }
@@ -458,7 +468,7 @@ p { line-height: 1.55; }
   .velure-search-dialog-form { gap: 8px; padding: 6px 8px 6px 16px; }
   .velure-search-dialog-form input { font-size: 15px; }
   .velure-search-dialog-form button { width: 36px; height: 36px; flex-basis: 36px; }
-  .velure-search-dialog { --search-body-height: 220px; --panel-body-padding: 24px; }
+  .velure-search-dialog { --search-body-height: auto; --panel-body-padding: 24px; }
   .velure-search-dialog-body { padding: 24px; }
 }
 @media (max-width: 400px) {

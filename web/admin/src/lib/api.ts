@@ -6,6 +6,7 @@ import {
 import type {
   AuthSession,
   ProfileImageKind,
+  SearchItem,
   Actor,
   ActorInput,
   ActorListItem,
@@ -269,6 +270,8 @@ export function getVideos(
   size: number,
   query = "",
   genre = "",
+  genres: string[] = [],
+  ratings: number[] = [],
 ): Promise<VideoListResponse> {
   const parameters = new URLSearchParams({
     page: String(page),
@@ -276,6 +279,8 @@ export function getVideos(
   });
   if (query) parameters.set("query", query.toLowerCase());
   if (genre) parameters.set("genre", genre.toLowerCase());
+  genres.forEach((name) => parameters.append("genres", name));
+  ratings.forEach((rating) => parameters.append("ratings", String(rating)));
 
   return apiRequest<VideoListResponse>(
     `/api/v1/videos?${parameters.toString()}`,
@@ -405,6 +410,10 @@ export function getActors(page: number, size: number, query = "", bornAfter = ""
 
 export function getActor(actorId: string): Promise<Actor> {
   return apiRequest<Actor>(`/api/v1/actors/${actorId}`);
+}
+
+export function searchCatalog(query: string): Promise<SearchItem[]> {
+  return apiRequest<SearchItem[]>(`/api/v1/search?${new URLSearchParams({ query }).toString()}`);
 }
 
 export function getActorVideos(

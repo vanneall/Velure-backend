@@ -227,7 +227,7 @@ internal class VideoService(
     }
 
     @Transactional(readOnly = true)
-    fun getVideos(page: Int, size: Int, query: String? = null, genre: String? = null): List<Video> {
+    fun getVideos(page: Int, size: Int, query: String? = null, genre: String? = null, genres: List<String> = emptyList(), ratings: List<Int> = emptyList()): List<Video> {
         validatePage(page, size)
 
         val normalizedQuery = query
@@ -243,7 +243,20 @@ internal class VideoService(
             throw VideoException(VideoErrorCode.INVALID_REQUEST, "Search query is too long")
         }
 
-        val videos = repository.findPage(page, size, normalizedQuery, normalizedGenre)
+        val normalizedGenres = genres.map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }.distinct()
+        if (normalizedGenres.any { it.length > 100 }) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Genre name is too long")
+        }
+        if (ratings.any { it !in 1..10 }) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Rating must be between 1 and 10")
+        }
+        val videos = if (ratings.isNotEmpty()) {
+            repository.findPageByRatings(page, size, normalizedQuery, normalizedGenres, ratings.distinct())
+        } else if (normalizedGenres.isEmpty()) {
+            repository.findPage(page, size, normalizedQuery, normalizedGenre)
+        } else {
+            repository.findPageByGenres(page, size, normalizedQuery, normalizedGenres)
+        }
         logger.debug { "Videos listed: page=$page, size=$size, result_count=${videos.size}" }
         return videos
     }

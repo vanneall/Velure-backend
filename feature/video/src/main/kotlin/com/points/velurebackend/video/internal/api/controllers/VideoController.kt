@@ -46,9 +46,11 @@ internal class VideoController(
         page: Int,
         size: Int,
         query: String?,
-        genre: String?
+        genre: String?,
+        genres: List<String>?,
+        ratings: List<Int>?
     ): ResponseEntity<VideoListResponse> {
-        val videos = videoService.getVideos(page, size, query, genre)
+        val videos = videoService.getVideos(page, size, query, genre, genres.orEmpty(), ratings.orEmpty())
         val watchLaterIds = watchLaterVideoIds(videos.map(Video::id))
         val watchProgress = watchProgress(videos.map(Video::id))
         val ratingSummaries = ratingSummaries(videos.map(Video::id))

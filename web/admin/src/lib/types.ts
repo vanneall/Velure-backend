@@ -1,6 +1,14 @@
 export type VideoStatus = "UPLOADING" | "PROCESSING" | "READY" | "FAILED";
 export type ProfileImageKind = "avatar" | "wallpaper";
 
+export interface SearchItem {
+  id: string;
+  type: "film" | "actor";
+  text: string;
+  preview_url: string | null;
+  avatar_url: string | null;
+}
+
 export interface VideoMetadata {
   id: string;
   original_name: string;

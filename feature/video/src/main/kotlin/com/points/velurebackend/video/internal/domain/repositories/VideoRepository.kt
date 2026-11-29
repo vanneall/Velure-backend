@@ -18,6 +18,10 @@ internal interface VideoRepository {
 
     fun findPage(page: Int, size: Int, query: String?, genre: String?): List<Video>
 
+    fun findPageByGenres(page: Int, size: Int, query: String?, genres: List<String>): List<Video>
+
+    fun findPageByRatings(page: Int, size: Int, query: String?, genres: List<String>, ratings: List<Int>): List<Video>
+
     fun findNewestReady(page: Int, size: Int): List<Video>
 
     fun findByStatus(status: VideoStatus): List<Video>
