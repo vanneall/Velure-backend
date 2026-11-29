@@ -8,6 +8,8 @@ servers:
 tags:
   - name: UserProfile
     description: Получение и редактирование профиля текущего пользователя.
+  - name: UserRatingStatistics
+    description: Статистика пользовательских оценок и список оценённых фильмов.
 paths:
   /api/v1/profile:
     get:
@@ -62,6 +64,41 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserProfileReviewsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/profile/rating-statistics:
+    get:
+      operationId: getApiV1ProfileRatingStatistics
+      summary: Получить статистику оценок текущего пользователя
+      tags: [UserRatingStatistics]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Средняя оценка пользователя и распределение оценок.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserRatingSummaryResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/profile/ratings:
+    get:
+      operationId: getApiV1ProfileRatings
+      summary: Получить последние оценки текущего пользователя
+      tags: [UserRatingStatistics]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: userProfileReviewsQuery
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema: { $ref: '#/components/schemas/UserProfileReviewsQuery' }
+      responses:
+        '200':
+          description: Страница оценок пользователя с фильмами.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserRatingsResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 components:
@@ -139,6 +176,55 @@ components:
           type: string
           maxLength: 255
           nullable: true
+    UserRatingSummaryResponse:
+      type: object
+      required: [average_rating, ratings_count, distribution, completed_videos_count, watched_seconds]
+      properties:
+        average_rating:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 10
+          description: Средняя оценка пользователя по шкале от 0 до 10.
+        ratings_count: { type: integer, format: int64 }
+        completed_videos_count: { type: integer, format: int64 }
+        watched_seconds:
+          type: integer
+          format: int64
+          description: Сумма сохранённых позиций просмотра в истории; повторные просмотры одного фильма отдельно не учитываются.
+        distribution:
+          type: array
+          items: { $ref: '#/components/schemas/UserRatingDistributionItem' }
+    UserRatingDistributionItem:
+      type: object
+      required: [rating, count]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        count: { type: integer, format: int64 }
+    UserRatingsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/UserRatingItemResponse' }
+    UserRatingItemResponse:
+      type: object
+      required: [review_id, user_rating, rated_at, video]
+      properties:
+        review_id: { type: string, format: uuid }
+        user_rating: { type: integer, minimum: 1, maximum: 5 }
+        rated_at: { type: string, format: date-time }
+        comment: { type: string, maxLength: 255, nullable: true }
+        video: { $ref: '#/components/schemas/UserRatedVideoResponse' }
+    UserRatedVideoResponse:
+      type: object
+      required: [id, title, release_year]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        preview_url: { type: string, format: uri, nullable: true }
+        release_year: { type: integer }
     ErrorResponse:
       type: object
       required: [code, description, details, timestamp]

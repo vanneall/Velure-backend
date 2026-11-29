@@ -1,6 +1,7 @@
 package com.points.velurebackend.watchhistory.internal.domain
 
 import com.points.velurebackend.core.api.watchhistory.WatchHistoryRegistry
+import com.points.velurebackend.core.api.watchhistory.WatchHistoryStatistics
 import com.points.velurebackend.core.api.watchhistory.WatchProgress
 import com.points.velurebackend.video.VideoCatalog
 import com.points.velurebackend.video.VideoCatalogItem
@@ -96,6 +97,15 @@ internal class WatchHistoryService(
         val progress = repository.findProgress(userId, videoIds).associate { it.id.videoId to it.toProgress() }
         logger.debug { "Watch progress loaded: user_id=$userId, videos_count=${videoIds.size}, result_count=${progress.size}" }
         return progress
+    }
+
+    @Transactional(readOnly = true)
+    override fun getStatistics(userId: UUID): WatchHistoryStatistics {
+        val statistics = repository.getStatistics(userId = userId)
+        return WatchHistoryStatistics(
+            completedVideosCount = statistics.completedVideosCount,
+            watchedSeconds = statistics.watchedSeconds,
+        )
     }
 
     private fun com.points.velurebackend.watchhistory.internal.data.WatchHistoryEntity.toProgress() =

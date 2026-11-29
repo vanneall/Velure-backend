@@ -14,6 +14,7 @@ import com.points.velurebackend.review.internal.domain.models.Review
 import com.points.velurebackend.review.internal.domain.models.ReviewInput
 import com.points.velurebackend.review.internal.domain.models.ReviewListInput
 import com.points.velurebackend.review.internal.domain.models.ReviewWithAuthor
+import com.points.velurebackend.review.internal.domain.models.UserReviewRecord
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -85,6 +86,11 @@ internal class ReviewDatasource(
             limit = size,
             offset = page.toLong() * size,
         ).map(UserReviewProjection::toRecord)
+
+    @Transactional(readOnly = true)
+    fun getUserRatingCounts(userId: UUID): Map<Int, Long> =
+        repository.findUserRatingCounts(userId = userId)
+            .associate { ratingCount -> ratingCount.rating.toInt() to ratingCount.ratingCount }
 
     @Transactional(readOnly = true)
     fun getRatingCounts(videoId: UUID): Map<Int, Long> =

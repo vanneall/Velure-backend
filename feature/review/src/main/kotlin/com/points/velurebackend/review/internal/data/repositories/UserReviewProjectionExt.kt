@@ -7,4 +7,5 @@ internal fun UserReviewProjection.toRecord(): UserReviewRecord = UserReviewRecor
     videoId = videoId,
     rating = rating.toInt(),
     comment = comment,
+    ratedAt = ratedAt,
 )

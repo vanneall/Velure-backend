@@ -2,6 +2,7 @@ package com.points.velurebackend.core.api.review
 
 import java.util.UUID
 import java.net.URI
+import java.time.Instant
 
 interface ReviewRegistry {
 
@@ -10,6 +11,10 @@ interface ReviewRegistry {
     fun getUserReviews(userId: UUID, videoIds: Collection<UUID>): Map<UUID, UserVideoReview>
 
     fun getUserReviewDetails(userId: UUID, page: Int, size: Int): List<UserReviewDetails>
+
+    fun getUserRatingSummary(userId: UUID): UserRatingSummary
+
+    fun getUserRatings(userId: UUID, page: Int, size: Int): UserRatingsPage
 }
 
 data class VideoRatingSummary(
@@ -30,4 +35,34 @@ data class UserReviewDetails(
     val releaseYear: Int,
     val rating: Int,
     val comment: String?,
+)
+
+data class UserRatingSummary(
+    val averageRating: Double,
+    val ratingsCount: Long,
+    val distribution: List<UserRatingDistribution>,
+)
+
+data class UserRatingDistribution(
+    val rating: Int,
+    val count: Long,
+)
+
+data class UserRatingsPage(
+    val items: List<UserRatingDetails>,
+)
+
+data class UserRatingDetails(
+    val reviewId: UUID,
+    val rating: Int,
+    val ratedAt: Instant,
+    val comment: String?,
+    val video: UserRatedVideo,
+)
+
+data class UserRatedVideo(
+    val id: UUID,
+    val title: String,
+    val previewUrl: URI?,
+    val releaseYear: Int,
 )

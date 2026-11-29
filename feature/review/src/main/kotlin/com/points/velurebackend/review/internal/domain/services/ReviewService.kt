@@ -2,6 +2,11 @@ package com.points.velurebackend.review.internal.domain.services
 
 import com.points.velurebackend.core.api.review.ReviewRegistry
 import com.points.velurebackend.core.api.review.UserReviewDetails
+import com.points.velurebackend.core.api.review.UserRatingDetails
+import com.points.velurebackend.core.api.review.UserRatingDistribution
+import com.points.velurebackend.core.api.review.UserRatingSummary
+import com.points.velurebackend.core.api.review.UserRatedVideo
+import com.points.velurebackend.core.api.review.UserRatingsPage
 import com.points.velurebackend.core.api.review.UserVideoReview
 import com.points.velurebackend.core.api.review.VideoRatingSummary
 import com.points.velurebackend.core.logging.Loggable
@@ -125,6 +130,54 @@ internal class ReviewService(
             "User review details loaded: user_id=$userId, page=$page, size=$size, result_count=${items.size}"
         }
         return items
+    }
+
+    override fun getUserRatingSummary(userId: UUID): UserRatingSummary {
+        val ratingCounts = datasource.getUserRatingCounts(userId = userId)
+        val ratingsCount = ratingCounts.values.sum()
+        val totalRating = ratingCounts.entries.sumOf { (rating, count) -> rating * count }
+
+        return UserRatingSummary(
+            averageRating = if (ratingsCount == 0L) 0.0 else totalRating.toDouble() / ratingsCount * 2,
+            ratingsCount = ratingsCount,
+            distribution = (MIN_RATING..MAX_RATING).map { rating ->
+                UserRatingDistribution(rating = rating, count = ratingCounts[rating] ?: 0L)
+            },
+        )
+    }
+
+    override fun getUserRatings(userId: UUID, page: Int, size: Int): UserRatingsPage {
+        require(page >= 0 && size in MIN_REVIEW_PAGE_SIZE..MAX_REVIEW_PAGE_SIZE) {
+            "Page must be non-negative and size must be between $MIN_REVIEW_PAGE_SIZE and $MAX_REVIEW_PAGE_SIZE"
+        }
+
+        val records = datasource.getUserReviewRecords(userId = userId, page = page, size = size)
+        val videosById = if (records.isEmpty()) {
+            emptyMap()
+        } else {
+            videos.findByIds(records.map { review -> review.videoId })
+                .associateBy { video -> video.id }
+        }
+        val items = records.mapNotNull { review ->
+            val video = videosById[review.videoId] ?: return@mapNotNull null
+            UserRatingDetails(
+                reviewId = review.reviewId,
+                rating = review.rating,
+                ratedAt = review.ratedAt,
+                comment = review.comment,
+                video = UserRatedVideo(
+                    id = video.id,
+                    title = video.name,
+                    previewUrl = video.previewUrl,
+                    releaseYear = video.releaseYear,
+                ),
+            )
+        }
+
+        logger.debug {
+            "User ratings loaded: user_id=$userId, page=$page, size=$size, result_count=${items.size}"
+        }
+        return UserRatingsPage(items = items)
     }
 
     private fun requireVideo(videoId: UUID) {

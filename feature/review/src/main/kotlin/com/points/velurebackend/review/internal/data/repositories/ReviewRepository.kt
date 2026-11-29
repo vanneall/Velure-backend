@@ -18,10 +18,11 @@ internal interface ReviewRepository : JpaRepository<ReviewEntity, UUID> {
             SELECT id AS "reviewId",
                    video_id AS "videoId",
                    rating AS "rating",
-                   comment AS "comment"
+                   comment AS "comment",
+                   created_at AS "ratedAt"
             FROM video_reviews
             WHERE user_id = :userId
-            ORDER BY updated_at DESC, id DESC
+            ORDER BY created_at DESC, id DESC
             LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true,
@@ -31,6 +32,17 @@ internal interface ReviewRepository : JpaRepository<ReviewEntity, UUID> {
         @Param("limit") limit: Int,
         @Param("offset") offset: Long,
     ): List<UserReviewProjection>
+
+    @Query(
+        """
+            SELECT review.rating AS rating,
+                   COUNT(review) AS ratingCount
+            FROM ReviewEntity review
+            WHERE review.userId = :userId
+            GROUP BY review.rating
+        """
+    )
+    fun findUserRatingCounts(@Param("userId") userId: UUID): List<UserRatingCountProjection>
 
     @Query(
         value = """

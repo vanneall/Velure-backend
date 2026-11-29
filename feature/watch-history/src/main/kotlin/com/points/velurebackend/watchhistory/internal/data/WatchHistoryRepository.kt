@@ -9,6 +9,17 @@ import java.util.UUID
 
 internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, WatchHistoryId> {
 
+    @Query(
+        value = """
+            SELECT COUNT(*) FILTER (WHERE completed) AS "completedVideosCount",
+                   COALESCE(SUM(position_seconds), 0)::BIGINT AS "watchedSeconds"
+            FROM user_watch_history
+            WHERE user_id = :userId
+        """,
+        nativeQuery = true,
+    )
+    fun getStatistics(@Param("userId") userId: UUID): WatchHistoryStatisticsProjection
+
     @Modifying
     @Query(
         value = """
