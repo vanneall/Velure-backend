@@ -12,10 +12,11 @@ import {
   saveVideoReview,
   updateWatchProgress,
   updateVideoMetadata,
+  uploadVideo,
   type PlaybackUrlResponse,
 } from "../lib/api";
 import type { VideoMetadata, VideoMetadataInput, VideoReview } from "../lib/types";
-import { metadataFromVideo } from "../lib/videoMetadata";
+import { emptyVideoMetadata, metadataFromVideo } from "../lib/videoMetadata";
 import { VideoMetadataForm } from "./VideoMetadataForm";
 
 interface WatchPageProps {
@@ -46,6 +47,11 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
   const [updatingWatchLater, setUpdatingWatchLater] = useState(false);
   const [metadataDraft, setMetadataDraft] = useState<VideoMetadataInput | null>(null);
   const [savingMetadata, setSavingMetadata] = useState(false);
+  const [teaserFile, setTeaserFile] = useState<File | null>(null);
+  const [teaserProgress, setTeaserProgress] = useState(0);
+  const [teaserDragging, setTeaserDragging] = useState(false);
+  const [teaserStage, setTeaserStage] = useState("");
+  const teaserFileInput = useRef<HTMLInputElement>(null);
   const [reviews, setReviews] = useState<VideoReview[]>([]);
   const [hasMoreReviews, setHasMoreReviews] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
@@ -429,6 +435,9 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
       const metadata = await getVideo(normalizedVideoId);
       setVideo(metadata);
       setMetadataDraft(metadataFromVideo(metadata));
+      setTeaserFile(null);
+      setTeaserProgress(0);
+      setTeaserStage("");
       setReviewRating(metadata.user_rating ?? 0);
       setReviewComment(metadata.user_review_comment ?? "");
       setShowAllReviews(false);
@@ -507,9 +516,23 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
     setSavingMetadata(true);
     setError("");
     try {
-      const updatedVideo = await updateVideoMetadata(video.id, metadataDraft);
+      let nextMetadata = metadataDraft;
+      if (teaserFile) {
+        const teaser = await uploadVideo(
+          teaserFile,
+          { ...emptyVideoMetadata(`${metadataDraft.title} — тизер`), title: `${metadataDraft.title} — тизер` },
+          { onProgress: setTeaserProgress, onStage: setTeaserStage },
+          "TEASER",
+        );
+        nextMetadata = { ...metadataDraft, teaserVideoId: teaser.video.id, teaserYoutubeUrl: "" };
+        setMetadataDraft(nextMetadata);
+        setTeaserStage("Тизер загружен. Привязываем к фильму…");
+        setTeaserFile(null);
+      }
+      const updatedVideo = await updateVideoMetadata(video.id, nextMetadata);
       setVideo(updatedVideo);
       setMetadataDraft(metadataFromVideo(updatedVideo));
+      setTeaserStage("");
       setEditingMetadata(false);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Не удалось сохранить метаданные");
@@ -750,6 +773,35 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
             onChange={setMetadataDraft}
             disabled={savingMetadata || deleting}
           />
+          <div className={`watch-teaser-upload ${teaserDragging ? "dragging" : ""}`}
+            onDragEnter={(event) => { event.preventDefault(); setTeaserDragging(true); }}
+            onDragOver={(event) => event.preventDefault()}
+            onDragLeave={() => setTeaserDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setTeaserDragging(false);
+              if (savingMetadata || deleting) return;
+              const selected = event.dataTransfer.files[0];
+              if (selected?.type === "video/mp4") { setTeaserFile(selected); setTeaserProgress(0); setError(""); }
+              else setError("Тизер должен быть файлом MP4.");
+            }}>
+            <strong>Заменить тизер</strong>
+            <span>{teaserFile ? teaserFile.name : "Перетащите MP4 или выберите файл"}</span>
+            <input ref={teaserFileInput} type="file" accept="video/mp4,.mp4" hidden
+              onChange={(event) => {
+                const selected = event.target.files?.[0];
+                if (selected?.type === "video/mp4") { setTeaserFile(selected); setTeaserProgress(0); setError(""); }
+                else if (selected) setError("Тизер должен быть файлом MP4.");
+              }} />
+            <div className="watch-teaser-actions">
+              <button type="button" className="button button-secondary" onClick={() => teaserFileInput.current?.click()} disabled={savingMetadata || deleting}>Выбрать тизер</button>
+              {teaserFile && <button type="button" className="button button-ghost" onClick={() => { setTeaserFile(null); if (teaserFileInput.current) teaserFileInput.current.value = ""; }} disabled={savingMetadata || deleting}>Убрать файл</button>}
+            </div>
+            {teaserStage && <div className="progress-block" aria-live="polite">
+              <div className="progress-meta"><span>{teaserStage}</span><strong>{Math.round(teaserProgress)}%</strong></div>
+              <div className="progress-track" role="progressbar" aria-label="Загрузка тизера" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(teaserProgress)}><span style={{ width: `${teaserProgress}%` }} /></div>
+            </div>}
+          </div>
           <div className="metadata-editor-actions">
             <span>{video.release_year} · рейтинг {video.age_rating}</span>
             <button

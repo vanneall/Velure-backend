@@ -13,6 +13,7 @@ import {
   removeFromWatchLater,
 } from "../lib/api";
 import type { Genre, VideoListItem } from "../lib/types";
+import { FilmCover } from "./FilmCover";
 
 interface VideoListPageProps {
   onWatchVideo: (videoId: string) => void;
@@ -313,9 +314,7 @@ export function VideoListPage({
             : items.map((video, index) => (
               <article className="video-card" key={video.id}>
                 <button className="video-card-preview" type="button" onClick={() => onWatchVideo(video.id)}>
-                  {video.preview_url && (
-                    <img src={video.preview_url} alt="" loading="lazy" />
-                  )}
+                  <FilmCover url={video.film_cover_url} />
                   <span className="video-card-index">{String(page * PAGE_SIZE + index + 1).padStart(2, "0")}</span>
                   <span className="video-card-play" aria-hidden="true"><Play size={16} fill="currentColor" /></span>
                   <span className="video-card-duration">{formatDuration(video.duration_seconds)}</span>

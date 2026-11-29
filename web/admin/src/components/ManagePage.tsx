@@ -6,7 +6,7 @@ interface ManagePageProps {
 }
 
 const sections: { page: AppPage; Icon: LucideIcon; title: string; description: string; action: string }[] = [
-  { page: "upload", Icon: Upload, title: "Загрузить фильм", description: "Добавьте файл и заполните карточку фильма.", action: "К загрузке" },
+  { page: "upload", Icon: Upload, title: "Добавить фильм", description: "Добавьте файл и заполните карточку фильма.", action: "Открыть форму" },
   { page: "manage-videos", Icon: Clapperboard, title: "Видеотека", description: "Найдите фильм, измените данные или удалите его.", action: "Управлять видео" },
   { page: "manage-genres", Icon: Tags, title: "Жанры", description: "Добавляйте, переименовывайте и удаляйте жанры.", action: "Управлять жанрами" },
   { page: "manage-actors", Icon: UsersRound, title: "Актёры", description: "Создавайте карточки и связывайте актёров с фильмами.", action: "Управлять актёрами" },

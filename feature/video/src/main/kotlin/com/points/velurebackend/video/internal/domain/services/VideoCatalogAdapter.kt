@@ -30,6 +30,7 @@ internal class VideoCatalogAdapter(
                 tags = video.tags,
                 durationSeconds = video.durationSeconds,
                 previewUrl = videos.createPreviewUrl(video)?.url,
+                filmCoverUrl = video.filmCoverUrl?.let(java.net.URI::create),
                 sizeBytes = video.sizeBytes
             )
         }

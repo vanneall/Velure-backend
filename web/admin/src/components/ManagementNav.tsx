@@ -3,7 +3,7 @@ import type { AppPage } from "./Header";
 const links: { page: AppPage; label: string }[] = [
   { page: "manage", label: "Обзор" },
   { page: "manage-videos", label: "Фильмы" },
-  { page: "upload", label: "Загрузка" },
+  { page: "upload", label: "Добавить фильм" },
   { page: "manage-genres", label: "Жанры" },
   { page: "manage-actors", label: "Актёры" },
 ];

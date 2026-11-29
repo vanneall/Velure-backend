@@ -22,5 +22,9 @@ internal data class Video(
     val hlsManifestObjectKey: String?,
     val status: VideoStatus,
     val createdAt: Instant,
-    val updatedAt: Instant
+    val updatedAt: Instant,
+    val filmCoverUrl: String? = null,
+    val purpose: VideoPurpose = VideoPurpose.FILM,
+    val teaserVideoId: UUID? = null,
+    val teaserYoutubeUrl: String? = null
 )

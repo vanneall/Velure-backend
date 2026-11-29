@@ -312,13 +312,62 @@ class VideoServiceTest {
             releaseYear = 2025,
             ageRating = 12,
             genres = listOf(" Документальный ", "Документальный", "Путешествия"),
-            tags = listOf("север", "экспедиция")
+            tags = listOf("север", "экспедиция"),
+            filmCoverUrl = " https://images.example.com/cover.jpg "
         )
 
         assertEquals("Северный свет", result.title)
         assertEquals("История экспедиции.", result.description)
         assertEquals(listOf("Документальный", "Путешествия"), result.genres)
         assertEquals(12, result.ageRating)
+        assertEquals("https://images.example.com/cover.jpg", result.filmCoverUrl)
+    }
+
+    @Test
+    fun `update metadata rejects non https cover URL`() {
+        whenever(repository.findById(VIDEO_ID)).thenReturn(uploadingVideo())
+
+        val exception = assertThrows<VideoException> {
+            service.updateMetadata(VIDEO_ID, "Фильм", "", 2026, 0, emptyList(), emptyList(), "http://example.com/cover.jpg")
+        }
+
+        assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
+        verify(repository, never()).save(any())
+    }
+
+    @Test
+    fun `youtube teaser is saved and listed with video id`() {
+        val video = uploadingVideo().copy(status = VideoStatus.READY)
+        whenever(repository.findById(VIDEO_ID)).thenReturn(video)
+        whenever(repository.save(any())).thenAnswer { invocation -> invocation.getArgument(0) }
+        whenever(repository.findRecentTeaserFilms(10)).thenReturn(
+            listOf(video.copy(teaserYoutubeUrl = "https://www.youtube.com/watch?v=M7lc1UVf-VE"))
+        )
+
+        val updated = service.updateMetadata(
+            VIDEO_ID, "Фильм", "", 2026, 0, emptyList(), emptyList(),
+            teaserYoutubeUrl = "https://www.youtube.com/watch?v=M7lc1UVf-VE"
+        )
+
+        assertEquals("https://www.youtube.com/watch?v=M7lc1UVf-VE", updated.teaserYoutubeUrl)
+        assertEquals("M7lc1UVf-VE", service.getRecentTeasers(10).single().youtubeVideoId)
+    }
+
+    @Test
+    fun `uploaded teaser must have teaser purpose`() {
+        whenever(repository.findById(VIDEO_ID)).thenReturn(uploadingVideo())
+        val otherVideoId = UUID.randomUUID()
+        whenever(repository.findById(otherVideoId)).thenReturn(uploadingVideo().copy(id = otherVideoId))
+
+        val exception = assertThrows<VideoException> {
+            service.updateMetadata(
+                VIDEO_ID, "Фильм", "", 2026, 0, emptyList(), emptyList(),
+                teaserVideoId = otherVideoId
+            )
+        }
+
+        assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
+        verify(repository, never()).save(any())
     }
 
     @Test

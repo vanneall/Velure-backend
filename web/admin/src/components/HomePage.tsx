@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Play, Star } from "lucide-react";
-import { getGenres, getNewestVideos, getVideos, getWatchHistoryVideos } from "../lib/api";
-import type { Genre, VideoListItem } from "../lib/types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Play, Star } from "lucide-react";
+import { getContinueWatchingVideos, getNewestVideos, getRecentTeasers, getVideo, getVideos } from "../lib/api";
+import type { TeaserListItem, VideoListItem } from "../lib/types";
 import type { Preferences } from "../lib/preferences";
+import { FilmCover } from "./FilmCover";
+import { TeaserPlayer } from "./TeaserPlayer";
 
 interface HomePageProps {
+  isActive?: boolean;
   query?: string;
   selectedGenre?: string;
   onWatchVideo: (videoId: string) => void;
@@ -15,37 +18,58 @@ interface HomePageProps {
 export interface Shelf {
   id: string;
   title: string;
-  subtitle: string;
   items: VideoListItem[];
-  genre?: string;
 }
 
-const HOME_PAGE_SIZE = 100;
+const HOME_PAGE_SIZE = 20;
 
-export function HomePage({ query = "", selectedGenre = "", onWatchVideo, onOpenCatalog, preferences }: HomePageProps) {
-  const [history, setHistory] = useState<VideoListItem[]>([]);
+export function HomePage({ isActive = true, query = "", selectedGenre = "", onWatchVideo, preferences }: HomePageProps) {
+  const [continueWatching, setContinueWatching] = useState<VideoListItem[]>([]);
   const [newest, setNewest] = useState<VideoListItem[]>([]);
   const [catalog, setCatalog] = useState<VideoListItem[]>([]);
-  const [genres, setGenres] = useState<Genre[]>([]);
+  const [teasers, setTeasers] = useState<TeaserListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const nextPageRef = useRef(1);
+  const requestKeyRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+
 
   useEffect(() => {
+    if (!isActive) return;
     let active = true;
+    requestKeyRef.current += 1;
+    nextPageRef.current = 1;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    setHasMore(false);
     setLoading(true);
     setError("");
 
     Promise.all([
-      query || selectedGenre ? Promise.resolve({ items: [] }) : getWatchHistoryVideos(0, 24),
-      query || selectedGenre ? Promise.resolve({ items: [] }) : getNewestVideos(0, 24),
-      getVideos(0, HOME_PAGE_SIZE, query, selectedGenre),
-      getGenres(),
-    ]).then(([historyResponse, newestResponse, catalogResponse, genreResponse]) => {
+      query || selectedGenre ? Promise.resolve({ items: [] }) : getContinueWatchingVideos(0, 20),
+      query || selectedGenre ? Promise.resolve({ items: [] }) : getNewestVideos(0, 10),
+      getVideos(0, query || selectedGenre ? 100 : HOME_PAGE_SIZE, query, selectedGenre),
+      query || selectedGenre ? Promise.resolve({ items: [] as TeaserListItem[] }) : getRecentTeasers(100).catch(() => ({ items: [] as TeaserListItem[] })),
+    ]).then(([continueResponse, newestResponse, catalogResponse, teaserResponse]) => {
       if (!active) return;
-      setHistory(historyResponse.items);
+      setContinueWatching(continueResponse.items);
       setNewest(newestResponse.items);
       setCatalog(catalogResponse.items);
-      setGenres(genreResponse.items);
+      const playableTeasers = teaserResponse.items.filter((teaser) => teaser.source_type === "S3" && Boolean(teaser.teaser_video_id)).slice(0, 10);
+      setTeasers(playableTeasers);
+      void Promise.all(playableTeasers.map(async (teaser) => {
+        try {
+          const film = await getVideo(teaser.film_id);
+          return { ...teaser, description: film.description };
+        } catch {
+          return teaser;
+        }
+      })).then((withDescriptions) => { if (active) setTeasers(withDescriptions); });
+      setHasMore(!query && !selectedGenre && catalogResponse.items.length === HOME_PAGE_SIZE);
     }).catch((loadError: unknown) => {
       if (!active) return;
       setError(loadError instanceof Error ? loadError.message : "Не удалось загрузить главную страницу");
@@ -54,7 +78,40 @@ export function HomePage({ query = "", selectedGenre = "", onWatchVideo, onOpenC
     });
 
     return () => { active = false; };
-  }, [query, selectedGenre]);
+  }, [isActive, query, selectedGenre]);
+
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || loading || loadingMore || !hasMore || error || query || selectedGenre) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || loadingMoreRef.current) return;
+      loadingMoreRef.current = true;
+      observer.disconnect();
+      setLoadingMore(true);
+      const requestKey = requestKeyRef.current;
+      getVideos(nextPageRef.current, HOME_PAGE_SIZE)
+        .then((response) => {
+          if (requestKey !== requestKeyRef.current) return;
+          nextPageRef.current += 1;
+          setCatalog((current) => {
+            const existingIds = new Set(current.map((video) => video.id));
+            return [...current, ...response.items.filter((video) => !existingIds.has(video.id))];
+          });
+          setHasMore(response.items.length === HOME_PAGE_SIZE);
+        })
+        .catch((cause: unknown) => {
+          if (requestKey === requestKeyRef.current) setError(cause instanceof Error ? cause.message : "Не удалось загрузить фильмы");
+        })
+        .finally(() => {
+          if (requestKey === requestKeyRef.current) {
+            loadingMoreRef.current = false;
+            setLoadingMore(false);
+          }
+        });
+    }, { rootMargin: "320px 0px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [catalog.length, error, hasMore, loading, loadingMore, query, selectedGenre]);
 
   const shelves = useMemo<Shelf[]>(() => {
     if (query || selectedGenre) {
@@ -64,51 +121,37 @@ export function HomePage({ query = "", selectedGenre = "", onWatchVideo, onOpenC
       return [{
         id: "filtered",
         title,
-        subtitle: selectedGenre ? `Фильмы в жанре «${selectedGenre}»` : "Фильмы, найденные по названию",
-        genre: selectedGenre || undefined,
         items: catalog,
       }];
     }
 
-    const started = history.filter((video) =>
-      !video.watch_completed && (video.watch_progress_seconds ?? 0) > 0
-    );
-    const genreShelves = genres
-      .map((genre) => ({
-        id: `genre-${genre.id}`,
-        title: genre.name,
-        subtitle: `Фильмы в жанре «${genre.name}»`,
-        genre: genre.name,
-        items: catalog.filter((video) =>
-          video.genres.some((name) => name.toLocaleLowerCase("ru") === genre.name.toLocaleLowerCase("ru"))
-        ),
-      }))
-      .filter((shelf) => shelf.items.length > 0);
-
     return [
-      ...(preferences.showContinue && started.length > 0
-        ? [{ id: "continue", title: "Продолжить просмотр", subtitle: "С того места, где вы остановились", items: started }]
-        : []),
-      ...(preferences.showNewest ? [{ id: "new", title: "Новинки", subtitle: "Недавно добавили в Velure", items: newest }] : []),
-      ...(preferences.showGenres ? genreShelves : []),
+      ...(preferences.showNewest ? [{ id: "new", title: "Новинки", items: newest }] : []),
+      ...(preferences.showContinue ? [{ id: "continue", title: "Продолжить просмотр", items: continueWatching }] : []),
+      { id: "all", title: "Все фильмы", items: catalog },
     ];
-  }, [catalog, genres, history, newest, query, selectedGenre, preferences.showContinue, preferences.showNewest, preferences.showGenres]);
+  }, [catalog, continueWatching, newest, query, selectedGenre, preferences.showContinue, preferences.showNewest]);
 
   return (
-    <main className="home-page">
+    <main className={`home-page ${isActive && !query && !selectedGenre && teasers.length > 0 ? "has-teaser" : ""}`}>
       {error && <div className="alert error home-error">{error}</div>}
+      {isActive && !query && !selectedGenre && teasers.length > 0 && <TeaserPlayer teasers={teasers} onWatchVideo={onWatchVideo} />}
 
       <div className="home-shelves" aria-busy={loading}>
         {loading
-          ? Array.from({ length: 4 }, (_, index) => <ShelfSkeleton key={index} />)
+          ? Array.from({ length: 3 }, (_, index) => <ShelfSkeleton key={index} />)
           : shelves.map((shelf) => (
             <VideoShelf
               key={shelf.id}
               shelf={shelf}
               onWatchVideo={onWatchVideo}
-              onOpenCatalog={onOpenCatalog}
             />
           ))}
+        {!loading && !query && !selectedGenre && hasMore && (
+          <div ref={loadMoreRef} className="home-load-more" aria-live="polite">
+            {loadingMore ? "Загружаем фильмы…" : ""}
+          </div>
+        )}
         {!loading && shelves.length === 0 && !error && (
           <div className="home-custom-empty">Все разделы главной скрыты. Их можно включить в настройках.</div>
         )}
@@ -117,21 +160,17 @@ export function HomePage({ query = "", selectedGenre = "", onWatchVideo, onOpenC
   );
 }
 
-export function VideoShelf({ shelf, onWatchVideo, onOpenCatalog }: {
+export function VideoShelf({ shelf, onWatchVideo }: {
   shelf: Shelf;
   onWatchVideo: (videoId: string) => void;
-  onOpenCatalog: (genre?: string) => void;
+  onOpenCatalog?: (genre?: string) => void;
 }) {
   return (
     <section className="movie-shelf">
       <header>
         <div>
           <h2>{shelf.title}</h2>
-          <p>{shelf.subtitle}</p>
         </div>
-        {(shelf.genre || shelf.id === "new") && (
-          <button type="button" onClick={() => onOpenCatalog(shelf.genre)}>Смотреть все <ChevronRight aria-hidden="true" size={16} /></button>
-        )}
       </header>
 
       {shelf.items.length === 0 ? (
@@ -141,9 +180,9 @@ export function VideoShelf({ shelf, onWatchVideo, onOpenCatalog }: {
             : "В этой подборке пока нет фильмов"}
         </div>
       ) : (
-        <div className="movie-row">
+        <div className={shelf.id === "all" ? "movie-row movie-grid" : "movie-row"}>
           {shelf.items.map((video) => (
-            <MovieTile key={video.id} video={video} onOpen={() => onWatchVideo(video.id)} />
+            <MovieTile key={video.id} video={video} onOpen={() => onWatchVideo(video.id)} continueWatching={shelf.id === "continue"} />
           ))}
         </div>
       )}
@@ -151,21 +190,21 @@ export function VideoShelf({ shelf, onWatchVideo, onOpenCatalog }: {
   );
 }
 
-export function MovieTile({ video, onOpen, label }: { video: VideoListItem; onOpen: () => void; label?: string }) {
-  const progress = progressPercent(video);
+export function MovieTile({ video, onOpen, label, continueWatching = false }: { video: VideoListItem; onOpen: () => void; label?: string; continueWatching?: boolean }) {
+  const progress = continueWatching ? progressPercent(video) : 0;
   return (
-    <button className="movie-tile" type="button" onClick={onOpen} aria-label={`Смотреть «${video.name}»`}>
-      <span className="movie-art">
-        {video.preview_url
+    <button className={`movie-tile ${continueWatching ? "movie-tile-landscape" : "movie-tile-portrait"}`} type="button" onClick={onOpen} aria-label={`Смотреть «${video.name}»`}>
+      <span className={`movie-art ${continueWatching ? "movie-art-landscape" : "movie-art-portrait"}`}>
+        {continueWatching && video.preview_url
           ? <img src={video.preview_url} alt="" loading="lazy" />
-          : <span className="movie-placeholder">V</span>}
+          : <FilmCover url={continueWatching ? null : video.film_cover_url} />}
         <span className="movie-shade" />
-        {label && <span className="movie-kind">{label}</span>}
-        {video.average_rating != null && <strong className="movie-rating"><Star aria-hidden="true" size={12} fill="currentColor" /> {video.average_rating.toFixed(1)}</strong>}
-        <span className="movie-play" aria-hidden="true"><Play size={16} fill="currentColor" /></span>
+        {continueWatching && label && <span className="movie-kind">{label}</span>}
+        {continueWatching && video.average_rating != null && <strong className="movie-rating"><Star aria-hidden="true" size={12} fill="currentColor" /> {video.average_rating.toFixed(1)}</strong>}
+        {continueWatching && <span className="movie-play" aria-hidden="true"><Play size={16} fill="currentColor" /></span>}
         <span className="movie-copy">
           <strong>{video.name}</strong>
-          <small>{video.release_year} · {video.genres.slice(0, 2).join(" · ") || formatDuration(video.duration_seconds)}</small>
+          <small>{continueWatching ? `${video.release_year} · ${video.genres.slice(0, 2).join(" · ") || formatDuration(video.duration_seconds)}` : video.release_year}</small>
         </span>
         {progress > 0 && <span className="movie-progress"><i style={{ width: `${progress}%` }} /></span>}
       </span>
@@ -176,7 +215,7 @@ export function MovieTile({ video, onOpen, label }: { video: VideoListItem; onOp
 export function ShelfSkeleton() {
   return (
     <section className="movie-shelf shelf-skeleton">
-      <header><div><h2>Загружаем подборку</h2><p>Собираем фильмы для вас</p></div></header>
+      <header><div><h2>Загружаем подборку</h2></div></header>
       <div className="movie-row">{Array.from({ length: 5 }, (_, index) => <span className="movie-tile" key={index} />)}</div>
     </section>
   );

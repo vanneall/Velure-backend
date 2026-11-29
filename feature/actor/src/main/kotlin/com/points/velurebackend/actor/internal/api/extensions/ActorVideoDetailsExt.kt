@@ -9,4 +9,5 @@ internal fun ActorVideoDetails.toResponse() = ActorVideoResponse(
     rating = rating,
     releaseYear = releaseYear,
     previewUrl = previewUrl,
+    filmCoverUrl = filmCoverUrl,
 )

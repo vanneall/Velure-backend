@@ -35,6 +35,9 @@ export function emptyVideoMetadata(title = ""): VideoMetadataInput {
     ageRating: 0,
     genres: [],
     tags: [],
+    filmCoverUrl: "",
+    teaserVideoId: "",
+    teaserYoutubeUrl: "",
   };
 }
 
@@ -47,6 +50,9 @@ export function generateVideoMetadata(availableGenres: string[] = []): VideoMeta
     ageRating: pick([0, 6, 12, 16, 18]),
     genres: pickGenres(availableGenres),
     tags: [...concept.tags, pick(["премьера", "авторское кино", "фестиваль", "новинка"])],
+    filmCoverUrl: "",
+    teaserVideoId: "",
+    teaserYoutubeUrl: "",
   };
 }
 
@@ -63,6 +69,9 @@ export function metadataFromVideo(video: VideoMetadata): VideoMetadataInput {
     ageRating: video.age_rating,
     genres: video.genres,
     tags: video.tags,
+    filmCoverUrl: video.film_cover_url ?? "",
+    teaserVideoId: video.teaser_video_id ?? "",
+    teaserYoutubeUrl: video.teaser_youtube_url ?? "",
   };
 }
 

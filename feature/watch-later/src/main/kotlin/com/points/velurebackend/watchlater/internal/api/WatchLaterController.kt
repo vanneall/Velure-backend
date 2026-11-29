@@ -73,6 +73,7 @@ internal class WatchLaterController(
         tags = tags,
         durationSeconds = durationSeconds,
         previewUrl = previewUrl,
+        filmCoverUrl = filmCoverUrl,
         sizeBytes = sizeBytes,
         watchLater = true,
         watchProgressSeconds = progress?.positionSeconds,

@@ -50,6 +50,26 @@ internal class WatchHistoryController(
         )
     }
 
+    override fun getApiV1WatchHistoryContinue(limit: Int, offset: Int): ResponseEntity<WatchHistoryListResponse> {
+        val userId = currentUser.requireId()
+        val items = history.getContinueVideos(userId, limit, offset)
+        val videoIds = items.map { it.video.id }
+        val watchLaterIds = watchLater.findContainedVideoIds(userId, videoIds)
+        val summaries = reviews.getVideosRatingSummaries(videoIds = videoIds)
+        val userReviews = reviews.getUserReviews(userId = userId, videoIds = videoIds)
+        return ResponseEntity.ok(
+            WatchHistoryListResponse(
+                items = items.map {
+                    it.toResponse(
+                        it.video.id in watchLaterIds,
+                        summaries[it.video.id],
+                        userReviews[it.video.id]
+                    )
+                }
+            )
+        )
+    }
+
     override fun putApiV1WatchHistoryByVideoId(
         videoId: UUID,
         updateWatchProgressRequest: UpdateWatchProgressRequest
@@ -93,6 +113,7 @@ internal class WatchHistoryController(
         tags = video.tags,
         durationSeconds = video.durationSeconds,
         previewUrl = video.previewUrl,
+        filmCoverUrl = video.filmCoverUrl,
         sizeBytes = video.sizeBytes,
         watchLater = inWatchLater,
         watchProgressSeconds = progress.positionSeconds,

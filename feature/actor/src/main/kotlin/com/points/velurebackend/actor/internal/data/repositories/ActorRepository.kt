@@ -78,7 +78,8 @@ internal interface ActorRepository : JpaRepository<ActorEntity, UUID> {
                 CASE
                     WHEN video.preview_status = 'READY' THEN video.preview_object_key
                     ELSE NULL
-                END AS "previewObjectKey"
+                END AS "previewObjectKey",
+                video.film_cover_url AS "filmCoverUrl"
             FROM actor_videos actor_video
             JOIN videos video ON video.id = actor_video.video_id
             LEFT JOIN video_reviews review ON review.video_id = video.id
@@ -163,4 +164,5 @@ interface ActorVideoProjection {
     val releaseYear: Int
     val rating: Double?
     val previewObjectKey: String?
+    val filmCoverUrl: String?
 }

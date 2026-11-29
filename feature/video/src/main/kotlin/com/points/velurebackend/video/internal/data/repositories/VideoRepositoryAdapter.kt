@@ -3,6 +3,7 @@ package com.points.velurebackend.video.internal.data.repositories
 import com.points.velurebackend.video.internal.data.entities.VideoEntity
 import com.points.velurebackend.video.internal.domain.models.Video
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
+import com.points.velurebackend.video.internal.domain.models.VideoPurpose
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Repository
@@ -35,7 +36,7 @@ internal class VideoRepositoryAdapter(
             query != null && genre != null -> repository.searchByOriginalNameAndGenre(query, genre, pageable)
             query != null -> repository.searchByOriginalName(query, pageable)
             genre != null -> repository.findByGenre(genre, pageable)
-            else -> repository.findAllByOrderByCreatedAtDesc(pageable)
+            else -> repository.findAllByPurposeOrderByCreatedAtDesc(VideoPurpose.FILM, pageable)
         }
 
         return result
@@ -73,10 +74,14 @@ internal class VideoRepositoryAdapter(
         ).content.map { it.toDomain() }
 
     override fun findNewestReady(page: Int, size: Int): List<Video> =
-        repository.findAllByStatusOrderByCreatedAtDesc(
+        repository.findAllByPurposeAndStatusOrderByCreatedAtDesc(
+            VideoPurpose.FILM,
             VideoStatus.READY,
             PageRequest.of(page, size)
         ).content.map { it.toDomain() }
+
+    override fun findRecentTeaserFilms(limit: Int): List<Video> =
+        repository.findRecentTeaserFilms(PageRequest.of(0, limit)).map { it.toDomain() }
 
     override fun findByStatus(status: VideoStatus): List<Video> =
         repository.findAllByStatus(status).map { it.toDomain() }
@@ -105,6 +110,10 @@ internal class VideoRepositoryAdapter(
         sizeBytes = sizeBytes,
         durationSeconds = durationSeconds,
         previewObjectKey = previewObjectKey,
+        filmCoverUrl = filmCoverUrl,
+        purpose = purpose,
+        teaserVideoId = teaserVideoId,
+        teaserYoutubeUrl = teaserYoutubeUrl,
         previewStatus = previewStatus,
         hlsManifestObjectKey = hlsManifestObjectKey,
         status = status,
@@ -127,6 +136,10 @@ internal class VideoRepositoryAdapter(
         sizeBytes = sizeBytes,
         durationSeconds = durationSeconds,
         previewObjectKey = previewObjectKey,
+        filmCoverUrl = filmCoverUrl,
+        purpose = purpose,
+        teaserVideoId = teaserVideoId,
+        teaserYoutubeUrl = teaserYoutubeUrl,
         previewStatus = previewStatus,
         hlsManifestObjectKey = hlsManifestObjectKey,
         status = status,

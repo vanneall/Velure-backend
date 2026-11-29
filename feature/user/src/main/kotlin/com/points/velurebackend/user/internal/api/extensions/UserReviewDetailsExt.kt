@@ -8,6 +8,7 @@ internal fun UserReviewDetails.toResponse() = UserProfileReviewResponse(
     videoId = videoId,
     title = title,
     previewUrl = previewUrl,
+    filmCoverUrl = filmCoverUrl,
     releaseYear = releaseYear,
     userRating = rating,
     comment = comment,

@@ -81,6 +81,20 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
 
     @Query(
         value = """
+            SELECT history.video_id FROM user_watch_history history
+            JOIN videos video ON video.id = history.video_id
+            WHERE history.user_id = :userId
+              AND history.position_seconds > 0
+              AND history.completed = false
+              AND video.status = 'READY'
+            ORDER BY history.updated_at DESC, history.video_id
+        """,
+        nativeQuery = true
+    )
+    fun findContinueVideoIds(@Param("userId") userId: UUID, pageable: Pageable): Slice<UUID>
+
+    @Query(
+        value = """
             SELECT history.video_id
             FROM user_watch_history history
             JOIN videos video ON video.id = history.video_id

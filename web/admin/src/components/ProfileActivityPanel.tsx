@@ -9,6 +9,7 @@ import {
 import type { UserProfile, UserRatingItem, UserRatingStatistics, VideoListItem } from "../lib/types";
 import type { AppPage } from "./Header";
 import { MovieTile } from "./HomePage";
+import { FilmCover } from "./FilmCover";
 
 interface ProfileActivity {
   recentlyViewed: VideoListItem[];
@@ -260,7 +261,7 @@ function RatingCarousel({ ratings, onWatchVideo }: { ratings: UserRatingItem[]; 
           {ratings.map((rating) => (
             <article className="profile-rating-card" key={rating.review_id}>
               <button type="button" className="profile-rating-card-poster" onClick={() => onWatchVideo(rating.video.id)} aria-label={'Открыть фильм «' + rating.video.title + '»'}>
-                {rating.video.preview_url ? <img src={rating.video.preview_url} alt="" loading="lazy" /> : <span aria-hidden="true">V</span>}
+                <FilmCover url={rating.video.film_cover_url} />
               </button>
               <div className="profile-rating-card-info">
                 <div className="profile-rating-card-topline"><strong>{rating.user_rating}/10</strong><time>{formatShortDate(rating.rated_at)}</time></div>

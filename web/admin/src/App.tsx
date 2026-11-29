@@ -203,6 +203,7 @@ export default function App() {
       {(activePage.startsWith("manage") || activePage === "upload") && <ManagementNav activePage={activePage} onNavigate={navigate} />}
       <div className="persistent-home-route" hidden={activePage !== "home"}>
         <HomePage
+          isActive={activePage === "home"}
           query={route.query}
           selectedGenre={route.genre}
           onWatchVideo={watchVideo}

@@ -14,6 +14,7 @@ internal fun UserRatingDetails.toResponse() = UserRatingItemResponse(
         id = video.id,
         title = video.title,
         previewUrl = video.previewUrl,
+        filmCoverUrl = video.filmCoverUrl,
         releaseYear = video.releaseYear,
     ),
 )

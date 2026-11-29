@@ -215,6 +215,7 @@ p { line-height: 1.55; }
 .app-frame .home-page,
 .app-frame .genres-library-page,
 .app-frame .page-shell:not(.profile-page) { padding-top: max(116px, 9vw); }
+.app-frame .home-page.has-teaser { padding-top: 0; }
 .app-frame .page-shell.search-page { padding-top: 76px; }
 .app-frame > .management-nav + .page-shell { padding-top: 48px; }
 .app-frame .profile-cover { min-height: clamp(320px, 48vh, 480px); }
@@ -377,7 +378,7 @@ p { line-height: 1.55; }
 .velure-search-group button:hover, .velure-search-group button:focus-visible { background: var(--ui-surface-raised); }
 .velure-search-group img { width: 42px; height: 52px; flex: 0 0 auto; border-radius: 7px; object-fit: cover; }
 .velure-search-group .velure-search-all { color: var(--ui-accent); font-weight: 600; }
-.velure-sections-dialog { --search-body-height: 336px; --panel-body-padding: 20px; }
+.velure-sections-dialog { --search-body-height: 520px; --panel-body-padding: 20px; }
 .velure-sections-dialog-head { justify-content: space-between; }
 .velure-sections-dialog-head > svg { flex: 0 0 auto; }
 .velure-sections-dialog-head strong { flex: 1 1 auto; font-size: 20px; }
@@ -394,7 +395,10 @@ p { line-height: 1.55; }
   color: var(--ui-text);
   cursor: pointer;
 }
-.velure-sections-dialog-body { display: grid; align-content: start; gap: 6px; padding: 20px; }
+.velure-sections-dialog-body { display: grid; align-content: start; gap: 14px; max-height: min(75vh, 520px); overflow-y: auto; padding: 20px; }
+.velure-sections-group { display: grid; gap: 6px; }
+.velure-sections-group + .velure-sections-group { padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--ui-text) 15%, transparent); }
+.velure-sections-group h2 { margin: 0 0 2px; padding: 0 18px; color: var(--ui-text-muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .velure-sections-dialog-body a {
   display: flex;
   min-height: 52px;
@@ -453,6 +457,7 @@ p { line-height: 1.55; }
   .app-frame .home-page,
   .app-frame .genres-library-page,
   .app-frame .page-shell:not(.profile-page) { padding-top: 88px; }
+  .app-frame .home-page.has-teaser { padding-top: 0; }
   .app-frame .page-shell.search-page { padding-top: 66px; }
   .app-frame > .management-nav + .page-shell { padding-top: 32px; }
   .app-frame .profile-cover { min-height: clamp(280px, 42svh, 360px); }

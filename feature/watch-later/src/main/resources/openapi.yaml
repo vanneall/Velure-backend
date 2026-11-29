@@ -119,6 +119,11 @@ components:
           type: string
           format: uri
           nullable: true
+        film_cover_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Вертикальная обложка фильма; null, если не задана.
         size_bytes:
           type: integer
           format: int64

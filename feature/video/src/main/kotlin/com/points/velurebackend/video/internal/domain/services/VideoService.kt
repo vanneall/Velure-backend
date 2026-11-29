@@ -11,6 +11,8 @@ import com.points.velurebackend.video.internal.domain.models.VideoPlaybackType
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.models.VideoPreviewStatus
 import com.points.velurebackend.video.internal.domain.models.VideoUpload
+import com.points.velurebackend.video.internal.domain.models.VideoPurpose
+import com.points.velurebackend.video.internal.domain.models.Teaser
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
 import com.points.velurebackend.core.logging.Loggable
@@ -42,10 +44,15 @@ internal class VideoService(
         releaseYear: Int = Year.now().value,
         ageRating: Int = 0,
         genres: List<String> = emptyList(),
-        tags: List<String> = emptyList()
+        tags: List<String> = emptyList(),
+        filmCoverUrl: String? = null,
+        purpose: VideoPurpose = VideoPurpose.FILM,
+        teaserVideoId: UUID? = null,
+        teaserYoutubeUrl: String? = null
     ): VideoUpload {
         validateUpload(originalName, contentType, sizeBytes)
         val metadata = normalizeMetadata(title, description, releaseYear, ageRating, genres, tags)
+        val teaserSource = validateTeaserSource(purpose, teaserVideoId, teaserYoutubeUrl)
 
         val videoId = UUID.randomUUID()
         val now = Instant.now()
@@ -64,6 +71,10 @@ internal class VideoService(
             sizeBytes = sizeBytes,
             durationSeconds = null,
             previewObjectKey = null,
+            filmCoverUrl = normalizeFilmCoverUrl(filmCoverUrl),
+            purpose = purpose,
+            teaserVideoId = teaserSource.first,
+            teaserYoutubeUrl = teaserSource.second,
             previewStatus = VideoPreviewStatus.PENDING,
             hlsManifestObjectKey = null,
             status = VideoStatus.FAILED,
@@ -184,10 +195,14 @@ internal class VideoService(
         releaseYear: Int,
         ageRating: Int,
         genres: List<String>,
-        tags: List<String>
+        tags: List<String>,
+        filmCoverUrl: String? = null,
+        teaserVideoId: UUID? = null,
+        teaserYoutubeUrl: String? = null
     ): Video {
         val video = getVideo(videoId)
         val metadata = normalizeMetadata(title, description, releaseYear, ageRating, genres, tags)
+        val teaserSource = validateTeaserSource(video.purpose, teaserVideoId, teaserYoutubeUrl, videoId)
 
         val updated = repository.save(
             video.copy(
@@ -197,6 +212,9 @@ internal class VideoService(
                 ageRating = metadata.ageRating,
                 genres = metadata.genres,
                 tags = metadata.tags,
+                filmCoverUrl = normalizeFilmCoverUrl(filmCoverUrl),
+                teaserVideoId = teaserSource.first,
+                teaserYoutubeUrl = teaserSource.second,
                 updatedAt = Instant.now()
             )
         )
@@ -276,6 +294,16 @@ internal class VideoService(
         val videos = repository.findNewestReady(page, size)
         logger.debug { "Newest videos listed: page=$page, size=$size, result_count=${videos.size}" }
         return videos
+    }
+
+    @Transactional(readOnly = true)
+    fun getRecentTeasers(limit: Int): List<Teaser> {
+        if (limit !in 1..MAX_PAGE_SIZE) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Limit must be between 1 and $MAX_PAGE_SIZE")
+        }
+        return repository.findRecentTeaserFilms(limit).map { video ->
+            Teaser(video.id, video.title, video.teaserVideoId, video.teaserYoutubeUrl?.let(::youtubeVideoId))
+        }
     }
 
     @Transactional(readOnly = true)
@@ -401,6 +429,58 @@ internal class VideoService(
             throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video $field are invalid")
         }
         return normalized
+    }
+
+    private fun normalizeFilmCoverUrl(value: String?): String? {
+        val url = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        val uri = runCatching { java.net.URI.create(url) }.getOrNull()
+        if (uri?.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Film cover URL must be a valid HTTPS URL")
+        }
+        return url
+    }
+
+    private fun validateTeaserSource(
+        purpose: VideoPurpose,
+        teaserVideoId: UUID?,
+        teaserYoutubeUrl: String?,
+        filmId: UUID? = null
+    ): Pair<UUID?, String?> {
+        val youtubeUrl = teaserYoutubeUrl?.trim()?.takeIf(String::isNotEmpty)
+        if (teaserVideoId != null && youtubeUrl != null || purpose == VideoPurpose.TEASER && (teaserVideoId != null || youtubeUrl != null)) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Exactly one teaser source can be set for a film")
+        }
+        if (teaserVideoId != null) {
+            val teaser = repository.findById(teaserVideoId)
+            if (teaser == null || teaser.purpose != VideoPurpose.TEASER || teaser.id == filmId) {
+                throw VideoException(VideoErrorCode.INVALID_REQUEST, "Teaser video was not found")
+            }
+        }
+        if (youtubeUrl != null) {
+            youtubeVideoId(youtubeUrl)
+        }
+        return teaserVideoId to youtubeUrl
+    }
+
+    private fun youtubeVideoId(url: String): String {
+        val uri = runCatching { java.net.URI.create(url) }.getOrNull()
+        val host = uri?.host?.lowercase(Locale.ROOT)
+        val id = when {
+            uri?.scheme != "https" || host == null || uri.userInfo != null -> null
+            host == "youtu.be" || host == "www.youtu.be" -> uri.path?.trim('/')
+            host == "youtube.com" || host == "www.youtube.com" || host == "m.youtube.com" -> {
+                if (uri.path == "/watch") {
+                    uri.rawQuery?.split('&')?.firstOrNull { it.startsWith("v=") }?.substringAfter("v=")
+                } else {
+                    uri.path?.takeIf { it.startsWith("/shorts/") || it.startsWith("/embed/") }?.substringAfterLast('/')
+                }
+            }
+            else -> null
+        }
+        if (id == null || !id.matches(Regex("[A-Za-z0-9_-]{11}"))) {
+            throw VideoException(VideoErrorCode.INVALID_REQUEST, "YouTube teaser URL is invalid")
+        }
+        return id
     }
 
     private fun validateCompletedParts(video: Video, parts: List<CompletedUploadPart>) {

@@ -48,6 +48,38 @@ paths:
       responses:
         '204': { description: История очищена. }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/watch-history/continue:
+    get:
+      operationId: getApiV1WatchHistoryContinue
+      summary: Получить фильмы для продолжения просмотра
+      description: Возвращает только начатые, но не завершённые фильмы текущего пользователя, отсортированные по времени последнего просмотра от новых к старым. Позиция просмотра должна быть больше нуля. Если таких фильмов нет, items пустой.
+      tags: [WatchHistory]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Максимальное число фильмов в ответе.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+          example: 10
+        - name: offset
+          in: query
+          required: false
+          description: Смещение от начала списка.
+          schema: { type: integer, minimum: 0, default: 0 }
+          example: 0
+      responses:
+        '200':
+          description: Начатые фильмы, отсортированные по последнему просмотру.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WatchHistoryListResponse' }
+              examples:
+                empty:
+                  summary: Нет незавершённых фильмов
+                  value: { items: [] }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/watch-history/{videoId}:
     put:
       operationId: putApiV1WatchHistoryByVideoId
@@ -141,6 +173,11 @@ components:
           type: string
           format: uri
           nullable: true
+        film_cover_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Вертикальная обложка фильма; null, если не задана.
         size_bytes: { type: integer, format: int64, minimum: 1 }
         watch_later: { type: boolean }
         watch_progress_seconds: { type: integer, format: int64, minimum: 0 }

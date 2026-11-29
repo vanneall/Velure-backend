@@ -68,6 +68,7 @@ internal class ActorDatasource(
                 rating = video.rating,
                 releaseYear = video.releaseYear,
                 previewUrl = videoCatalog.createPreviewUrl(video.previewObjectKey),
+                filmCoverUrl = video.filmCoverUrl?.let(java.net.URI::create),
             )
         }
     }

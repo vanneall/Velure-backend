@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, typ
 import { Heart, List, Search, UserRound, X } from "lucide-react";
 import { searchCatalog } from "../lib/api";
 import type { SearchItem, UserProfile } from "../lib/types";
+import { FilmCover } from "./FilmCover";
 
 export type AppPage = "home" | "search" | "watch-later" | "watch-history" | "upload" | "genres" | "actors" | "profile" | "manage" | "manage-videos" | "manage-genres" | "manage-actors" | "settings";
 
@@ -20,7 +21,11 @@ const sections: { page: AppPage; label: string }[] = [
   { page: "actors", label: "Актёры" },
   { page: "watch-later", label: "Смотреть позже" },
   { page: "profile", label: "Профиль" },
+];
+
+const settingsSections: { page: AppPage; label: string }[] = [
   { page: "settings", label: "Настройки" },
+  { page: "upload", label: "Добавить фильм" },
 ];
 
 interface PanelGeometry {
@@ -313,17 +318,24 @@ export function Header({ activePage, profile, searchQuery, onNavigate, onSearch,
               <button type="button" onClick={() => setMenuPhase("closing")} aria-label="Закрыть разделы"><X aria-hidden="true" size={20} /></button>
             </div>
             <nav className="velure-sections-dialog-body" aria-label="Разделы сайта">
-              {sections.map(({ page, label }) => (
-                <a
-                  key={page}
-                  href={`#/${page}`}
-                  className={activePage === page ? "active" : ""}
-                  aria-current={activePage === page ? "page" : undefined}
-                  onClick={(event) => navigateTo(event, page)}
-                >
-                  {label}
-                </a>
-              ))}
+              <div className="velure-sections-group">
+                <h2>Страницы</h2>
+                {sections.map(({ page, label }) => (
+                  <a key={page} href={`#/${page}`} className={activePage === page ? "active" : ""}
+                    aria-current={activePage === page ? "page" : undefined} onClick={(event) => navigateTo(event, page)}>
+                    {label}
+                  </a>
+                ))}
+              </div>
+              <div className="velure-sections-group">
+                <h2>Настройки</h2>
+                {settingsSections.map(({ page, label }) => (
+                  <a key={page} href={`#/${page}`} className={activePage === page ? "active" : ""}
+                    aria-current={activePage === page ? "page" : undefined} onClick={(event) => navigateTo(event, page)}>
+                    {label}
+                  </a>
+                ))}
+              </div>
             </nav>
           </section>
         </div>
@@ -392,7 +404,7 @@ const SearchResultGroups = memo(function SearchResultGroups({ results, onOpen, o
   const films = results.filter((item) => item.type === "film");
   const actors = results.filter((item) => item.type === "actor");
   return <>
-    {films.length > 0 && <section className="velure-search-group"><h2>Фильмы</h2>{films.slice(0, 5).map((item) => <button key={item.id} type="button" onClick={() => onOpen(item)}>{item.preview_url && <img src={item.preview_url} alt="" />}<span>{item.text}</span></button>)}{films.length > 5 && <button className="velure-search-all" type="button" onClick={onShowAll}>Показать все</button>}</section>}
+    {films.length > 0 && <section className="velure-search-group"><h2>Фильмы</h2>{films.slice(0, 5).map((item) => <button key={item.id} type="button" onClick={() => onOpen(item)}><FilmCover url={item.film_cover_url} /><span>{item.text}</span></button>)}{films.length > 5 && <button className="velure-search-all" type="button" onClick={onShowAll}>Показать все</button>}</section>}
     {actors.length > 0 && <section className="velure-search-group"><h2>Актёры</h2>{actors.slice(0, 5).map((item) => <button key={item.id} type="button" onClick={() => onOpen(item)}>{item.avatar_url && <img src={item.avatar_url} alt="" />}<span>{item.text}</span></button>)}{actors.length > 5 && <button className="velure-search-all" type="button" onClick={onShowAll}>Показать все</button>}</section>}
   </>;
 });
@@ -405,6 +417,7 @@ function reconcileResults(current: SearchItem[], incoming: SearchItem[]): Search
     return {
       ...item,
       preview_url: existing.preview_url ?? item.preview_url,
+      film_cover_url: existing.film_cover_url ?? item.film_cover_url,
       avatar_url: existing.avatar_url ?? item.avatar_url,
     };
   });
@@ -418,6 +431,7 @@ function reconcileResults(current: SearchItem[], incoming: SearchItem[]): Search
     item.type === current[index].type &&
     item.text === current[index].text &&
     item.preview_url === current[index].preview_url &&
+    item.film_cover_url === current[index].film_cover_url &&
     item.avatar_url === current[index].avatar_url
   )) return current;
   return next;

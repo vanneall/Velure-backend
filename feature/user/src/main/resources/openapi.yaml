@@ -293,6 +293,11 @@ components:
           type: string
           format: uri
           nullable: true
+        film_cover_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Вертикальная обложка фильма; null, если не задана.
         release_year: { type: integer }
         user_rating: { type: integer, minimum: 1, maximum: 10 }
         comment:
@@ -347,6 +352,7 @@ components:
         id: { type: string, format: uuid }
         title: { type: string }
         preview_url: { type: string, format: uri, nullable: true }
+        film_cover_url: { type: string, format: uri, nullable: true, description: "Вертикальная обложка фильма; null, если не задана." }
         release_year: { type: integer }
     ErrorResponse:
       type: object

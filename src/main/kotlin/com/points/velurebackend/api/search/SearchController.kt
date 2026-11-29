@@ -23,9 +23,9 @@ class SearchController(
 
         val videos = jdbc.query(
             """
-            SELECT id, title, CASE WHEN preview_status = 'READY' THEN preview_object_key ELSE NULL END AS preview_key
+            SELECT id, title, film_cover_url, CASE WHEN preview_status = 'READY' THEN preview_object_key ELSE NULL END AS preview_key
             FROM videos
-            WHERE status = 'READY' AND (
+            WHERE status = 'READY' AND purpose = 'FILM' AND (
                 lower(title) LIKE '%' || ? || '%'
                 OR word_similarity(?, lower(title)) >= 0.3
             )
@@ -37,6 +37,7 @@ class SearchController(
                 type = "film",
                 text = rs.getString("title"),
                 previewUrl = videoCatalog.createPreviewUrl(rs.getString("preview_key"))?.toString(),
+                filmCoverUrl = rs.getString("film_cover_url"),
             ) },
             normalized, normalized, normalized,
         )
@@ -66,5 +67,6 @@ data class SearchItem(
     val type: String,
     val text: String,
     @JsonProperty("preview_url") val previewUrl: String? = null,
+    @JsonProperty("film_cover_url") val filmCoverUrl: String? = null,
     @JsonProperty("avatar_url") val avatarUrl: String? = null,
 )

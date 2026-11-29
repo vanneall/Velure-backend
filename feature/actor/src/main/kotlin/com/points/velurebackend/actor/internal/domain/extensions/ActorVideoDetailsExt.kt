@@ -9,4 +9,5 @@ internal fun VideoCatalogItem.toActorVideoDetails(rating: Double?) = ActorVideoD
     rating = rating,
     releaseYear = releaseYear,
     previewUrl = previewUrl,
+    filmCoverUrl = filmCoverUrl,
 )

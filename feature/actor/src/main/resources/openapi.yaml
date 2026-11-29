@@ -210,6 +210,7 @@ components:
         rating: { type: number, format: double, nullable: true, description: "Средний пользовательский рейтинг; null, если оценок нет." }
         release_year: { type: integer }
         preview_url: { type: string, format: uri, nullable: true }
+        film_cover_url: { type: string, format: uri, nullable: true, description: "Вертикальная обложка фильма; null, если не задана." }
     ActorResponse:
       type: object
       required: [id, full_name, birth_info, biography, filmography, created_at, updated_at]

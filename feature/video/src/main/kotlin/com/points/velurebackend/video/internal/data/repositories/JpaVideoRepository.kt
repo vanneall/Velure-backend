@@ -2,6 +2,7 @@ package com.points.velurebackend.video.internal.data.repositories
 
 import com.points.velurebackend.video.internal.data.entities.VideoEntity
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
+import com.points.velurebackend.video.internal.domain.models.VideoPurpose
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
@@ -19,16 +20,32 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
 
     fun findAllByStatus(status: VideoStatus): List<VideoEntity>
 
-    fun findAllByOrderByCreatedAtDesc(pageable: Pageable): Slice<VideoEntity>
+    fun findAllByPurposeOrderByCreatedAtDesc(purpose: VideoPurpose, pageable: Pageable): Slice<VideoEntity>
 
-    fun findAllByStatusOrderByCreatedAtDesc(status: VideoStatus, pageable: Pageable): Slice<VideoEntity>
+    fun findAllByPurposeAndStatusOrderByCreatedAtDesc(purpose: VideoPurpose, status: VideoStatus, pageable: Pageable): Slice<VideoEntity>
+
+    @Query(
+        value = """
+            SELECT film.* FROM videos film
+            WHERE film.purpose = 'FILM' AND film.status = 'READY'
+              AND (film.teaser_youtube_url IS NOT NULL OR EXISTS (
+                  SELECT 1 FROM videos teaser
+                  WHERE teaser.id = film.teaser_video_id AND teaser.purpose = 'TEASER' AND teaser.status = 'READY'
+              ))
+            ORDER BY film.created_at DESC, film.id
+        """,
+        nativeQuery = true
+    )
+    fun findRecentTeaserFilms(pageable: Pageable): List<VideoEntity>
 
     @Query(
         value = """
             SELECT *
             FROM videos
-            WHERE lower(title) LIKE concat('%', :query, '%')
-               OR word_similarity(:query, lower(title)) >= 0.3
+            WHERE purpose = 'FILM' AND (
+                lower(title) LIKE concat('%', :query, '%')
+                OR word_similarity(:query, lower(title)) >= 0.3
+            )
             ORDER BY
                 CASE WHEN lower(title) LIKE concat('%', :query, '%') THEN 0 ELSE 1 END,
                 word_similarity(:query, lower(title)) DESC,
@@ -44,7 +61,7 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
     @Query(
         value = """
             SELECT video.* FROM videos video
-            WHERE EXISTS (
+            WHERE video.purpose = 'FILM' AND EXISTS (
                 SELECT 1 FROM video_genres video_genre
                 JOIN genres genre ON genre.id = video_genre.genre_id
                 WHERE video_genre.video_id = video.id AND lower(genre.name) = :genre
@@ -58,7 +75,7 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
     @Query(
         value = """
             SELECT video.* FROM videos video
-            WHERE EXISTS (
+            WHERE video.purpose = 'FILM' AND EXISTS (
                 SELECT 1 FROM video_genres video_genre
                 JOIN genres genre ON genre.id = video_genre.genre_id
                 WHERE video_genre.video_id = video.id AND lower(genre.name) IN (:genres)
@@ -72,7 +89,7 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
     @Query(
         value = """
             SELECT video.* FROM videos video
-            WHERE (
+            WHERE video.purpose = 'FILM' AND (
                 lower(video.title) LIKE concat('%', :query, '%')
                 OR word_similarity(:query, lower(video.title)) >= 0.3
             ) AND EXISTS (
@@ -96,7 +113,7 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
     @Query(
         value = """
             SELECT video.* FROM videos video
-            WHERE (
+            WHERE video.purpose = 'FILM' AND (
                 :query = ''
                 OR lower(video.title) LIKE concat('%', :query, '%')
                 OR word_similarity(:query, lower(video.title)) >= 0.3
@@ -133,7 +150,7 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
                 FROM video_reviews
                 GROUP BY video_id
             ) score ON score.video_id = video.id
-            WHERE (
+            WHERE video.purpose = 'FILM' AND (
                 :query = ''
                 OR lower(video.title) LIKE concat('%', :query, '%')
                 OR word_similarity(:query, lower(video.title)) >= 0.3
@@ -171,7 +188,7 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
     @Query(
         value = """
             SELECT video.* FROM videos video
-            WHERE (
+            WHERE video.purpose = 'FILM' AND (
                 lower(video.title) LIKE concat('%', :query, '%')
                 OR word_similarity(:query, lower(video.title)) >= 0.3
             )

@@ -35,6 +35,7 @@ data class UserReviewDetails(
     val releaseYear: Int,
     val rating: Int,
     val comment: String?,
+    val filmCoverUrl: URI? = null,
 )
 
 data class UserRatingSummary(
@@ -65,4 +66,5 @@ data class UserRatedVideo(
     val title: String,
     val previewUrl: URI?,
     val releaseYear: Int,
+    val filmCoverUrl: URI? = null,
 )

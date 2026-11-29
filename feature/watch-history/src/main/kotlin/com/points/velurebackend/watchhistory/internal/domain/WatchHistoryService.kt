@@ -94,6 +94,19 @@ internal class WatchHistoryService(
     }
 
     @Transactional(readOnly = true)
+    fun getContinueVideos(userId: UUID, limit: Int, offset: Int): List<WatchHistoryItem> {
+        validatePagination(limit, offset)
+        val videoIds = repository.findContinueVideoIds(userId, OffsetLimitPageable(offset, limit)).content
+        val progress = findProgress(userId, videoIds)
+        val videosById = videos.findByIds(videoIds).associateBy(VideoCatalogItem::id)
+        return videoIds.mapNotNull { videoId ->
+            val video = videosById[videoId]
+            val watchProgress = progress[videoId]
+            if (video != null && watchProgress != null) WatchHistoryItem(video, watchProgress) else null
+        }
+    }
+
+    @Transactional(readOnly = true)
     override fun findProgress(userId: UUID, videoIds: Collection<UUID>): Map<UUID, WatchProgress> {
         if (videoIds.isEmpty()) return emptyMap()
 

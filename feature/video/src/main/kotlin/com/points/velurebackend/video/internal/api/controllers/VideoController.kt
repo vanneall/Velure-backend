@@ -22,9 +22,12 @@ import com.points.velurebackend.video.internal.api.generated.model.VideoListResp
 import com.points.velurebackend.video.internal.api.generated.model.VideoActorResponse
 import com.points.velurebackend.video.internal.api.generated.model.VideoResponse
 import com.points.velurebackend.video.internal.api.generated.model.VideoStatus
+import com.points.velurebackend.video.internal.api.generated.model.TeaserListResponse
+import com.points.velurebackend.video.internal.api.generated.model.TeaserListItemResponse
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.Video
 import com.points.velurebackend.video.internal.domain.models.VideoPlayback
+import com.points.velurebackend.video.internal.domain.models.VideoPurpose
 import com.points.velurebackend.video.internal.domain.services.VideoService
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -96,6 +99,20 @@ internal class VideoController(
         )
     }
 
+    override fun getApiV1VideosTeasers(limit: Int): ResponseEntity<TeaserListResponse> = ResponseEntity.ok(
+        TeaserListResponse(
+            items = videoService.getRecentTeasers(limit).map { teaser ->
+                TeaserListItemResponse(
+                    filmId = teaser.filmId,
+                    sourceType = if (teaser.teaserVideoId != null) TeaserListItemResponse.SourceType.S3 else TeaserListItemResponse.SourceType.YOUTUBE,
+                    title = teaser.title,
+                    teaserVideoId = teaser.teaserVideoId,
+                    youtubeVideoId = teaser.youtubeVideoId
+                )
+            }
+        )
+    )
+
     override fun postApiV1VideosUploads(
         createVideoUploadRequest: CreateVideoUploadRequest
     ): ResponseEntity<CreateVideoUploadResponse> {
@@ -109,7 +126,11 @@ internal class VideoController(
             releaseYear = createVideoUploadRequest.releaseYear ?: java.time.Year.now().value,
             ageRating = createVideoUploadRequest.ageRating ?: 0,
             genres = createVideoUploadRequest.genres.orEmpty(),
-            tags = createVideoUploadRequest.tags.orEmpty()
+            tags = createVideoUploadRequest.tags.orEmpty(),
+            filmCoverUrl = createVideoUploadRequest.filmCoverUrl?.toString(),
+            purpose = VideoPurpose.valueOf(createVideoUploadRequest.purpose?.name ?: "FILM"),
+            teaserVideoId = createVideoUploadRequest.teaserVideoId,
+            teaserYoutubeUrl = createVideoUploadRequest.teaserYoutubeUrl?.toString()
         )
 
         return ResponseEntity.status(HttpStatus.CREATED).body(
@@ -188,7 +209,10 @@ internal class VideoController(
             releaseYear = updateVideoMetadataRequest.releaseYear,
             ageRating = updateVideoMetadataRequest.ageRating,
             genres = updateVideoMetadataRequest.genres,
-            tags = updateVideoMetadataRequest.tags
+            tags = updateVideoMetadataRequest.tags,
+            filmCoverUrl = updateVideoMetadataRequest.filmCoverUrl?.toString(),
+            teaserVideoId = updateVideoMetadataRequest.teaserVideoId,
+            teaserYoutubeUrl = updateVideoMetadataRequest.teaserYoutubeUrl?.toString()
         ).let { video -> video.toResponse(
             isWatchLater(video.id),
             watchProgress(video.id),
@@ -223,6 +247,10 @@ internal class VideoController(
         contentType = contentType,
         sizeBytes = sizeBytes,
         durationSeconds = durationSeconds,
+        filmCoverUrl = filmCoverUrl?.let(java.net.URI::create),
+        teaserVideoId = teaserVideoId,
+        teaserYoutubeUrl = teaserYoutubeUrl?.let(java.net.URI::create),
+        purpose = VideoResponse.Purpose.valueOf(purpose.name),
         status = status.toApiStatus(),
         watchLater = watchLater,
         watchProgressSeconds = progress?.positionSeconds,
@@ -253,6 +281,9 @@ internal class VideoController(
         actors = actorSummaries.map { it.toResponse() },
         durationSeconds = durationSeconds,
         previewUrl = videoService.createPreviewUrl(this)?.url,
+        filmCoverUrl = filmCoverUrl?.let(java.net.URI::create),
+        teaserVideoId = teaserVideoId,
+        teaserYoutubeUrl = teaserYoutubeUrl?.let(java.net.URI::create),
         sizeBytes = sizeBytes,
         watchLater = watchLater,
         watchProgressSeconds = progress?.positionSeconds,

@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Play, X } from "lucide-react";
+import { X } from "lucide-react";
 import { getVideos } from "../lib/api";
 import { emptyActorInput, generateActorInput } from "../lib/actorData";
 import type { Actor, ActorFilm, ActorInput, VideoListItem } from "../lib/types";
+import { FilmCover } from "./FilmCover";
 
 interface ActorEditorModalProps {
   actor: (Actor & { films: ActorFilm[] }) | null;
@@ -131,7 +132,7 @@ export function ActorEditorModal({ actor, onClose, onSave }: ActorEditorModalPro
             <div className="genre-movie-list" aria-busy={loadingVideos}>
               {results.map((video) => (
                 <label className="genre-movie-option" key={video.id}>
-                  <span className="genre-movie-preview">{video.preview_url ? <img src={video.preview_url} alt="" loading="lazy" /> : <Play aria-hidden="true" size={20} />}</span>
+                  <span className="genre-movie-preview"><FilmCover url={video.film_cover_url} /></span>
                   <span className="genre-movie-copy"><strong>{video.name}</strong><small>{video.release_year || "Год не указан"}</small></span>
                   <input type="checkbox" checked={draft.videoIds.includes(video.id)} onChange={() => toggleVideo(video.id)} disabled={saving} aria-label={`Добавить «${video.name}» в фильмографию`} />
                 </label>

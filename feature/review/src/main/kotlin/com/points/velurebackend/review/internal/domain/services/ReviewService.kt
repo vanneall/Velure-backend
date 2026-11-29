@@ -120,6 +120,7 @@ internal class ReviewService(
                 videoId = video.id,
                 title = video.name,
                 previewUrl = video.previewUrl,
+                filmCoverUrl = video.filmCoverUrl,
                 releaseYear = video.releaseYear,
                 rating = review.rating,
                 comment = review.comment,
@@ -169,6 +170,7 @@ internal class ReviewService(
                     id = video.id,
                     title = video.name,
                     previewUrl = video.previewUrl,
+                    filmCoverUrl = video.filmCoverUrl,
                     releaseYear = video.releaseYear,
                 ),
             )

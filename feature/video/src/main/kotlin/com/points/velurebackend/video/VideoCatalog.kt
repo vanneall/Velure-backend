@@ -24,5 +24,6 @@ data class VideoCatalogItem(
     val tags: List<String>,
     val durationSeconds: Long?,
     val previewUrl: URI?,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val filmCoverUrl: URI? = null
 )

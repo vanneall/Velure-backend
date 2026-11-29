@@ -11,11 +11,13 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.never
 import org.mockito.kotlin.whenever
+import org.springframework.data.domain.SliceImpl
 import java.time.Instant
 import java.util.Optional
 import java.util.UUID
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 
 class WatchHistoryServiceTest {
 
@@ -66,6 +68,39 @@ class WatchHistoryServiceTest {
 
         kotlin.test.assertEquals(240, result.positionSeconds)
         verify(repository, never()).upsert(eq(USER_ID), eq(VIDEO_ID), eq(0L), eq(false))
+    }
+
+    @Test
+    fun `continue videos preserve recent viewing order`() {
+        val olderVideoId = UUID.randomUUID()
+        val videoIds = listOf(VIDEO_ID, olderVideoId)
+        whenever(repository.findContinueVideoIds(eq(USER_ID), org.mockito.kotlin.any())).thenReturn(SliceImpl(videoIds))
+        whenever(repository.findProgress(USER_ID, videoIds)).thenReturn(videoIds.mapIndexed { index, videoId ->
+            WatchHistoryEntity(
+                id = WatchHistoryId(USER_ID, videoId),
+                positionSeconds = (index + 1).toLong(),
+                completed = false
+            )
+        })
+        whenever(videos.findByIds(videoIds)).thenReturn(videoIds.reversed().map { videoId ->
+            VideoCatalogItem(
+                id = videoId,
+                name = "Фильм",
+                description = "",
+                releaseYear = 2026,
+                ageRating = 0,
+                genres = emptyList(),
+                tags = emptyList(),
+                durationSeconds = 100,
+                previewUrl = null,
+                sizeBytes = 1_024
+            )
+        })
+
+        val result = service.getContinueVideos(USER_ID, 20, 0)
+
+        assertEquals(videoIds, result.map { it.video.id })
+        assertEquals(listOf(1L, 2L), result.map { it.progress.positionSeconds })
     }
 
     private fun prepareVideo(durationSeconds: Long, savedPosition: Long, completed: Boolean) {

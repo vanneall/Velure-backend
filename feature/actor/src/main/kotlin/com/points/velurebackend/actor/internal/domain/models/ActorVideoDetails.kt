@@ -9,4 +9,5 @@ internal data class ActorVideoDetails(
     val rating: Double?,
     val releaseYear: Int,
     val previewUrl: URI?,
+    val filmCoverUrl: URI? = null,
 )

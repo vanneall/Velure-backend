@@ -15,7 +15,7 @@ paths:
     get:
       operationId: getApiV1Videos
       summary: Получить страницу видео
-      description: Возвращает публичный список видео, отсортированный от новых к старым.
+      description: Возвращает публичный список фильмов (без загруженных отдельно тизеров), отсортированный от новых к старым.
       tags: [Video]
       parameters:
         - name: page
@@ -107,7 +107,7 @@ paths:
     get:
       operationId: getApiV1VideosNew
       summary: Получить новые видео
-      description: Возвращает готовые к просмотру видео, отсортированные по дате добавления от новых к старым.
+      description: Возвращает готовые фильмы (без загруженных отдельно тизеров), отсортированные по дате добавления от новых к старым.
       tags: [Video]
       parameters:
         - name: page
@@ -134,6 +134,40 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/VideoListResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/videos/teasers:
+    get:
+      operationId: getApiV1VideosTeasers
+      summary: Получить последние тизеры для главной страницы
+      description: Возвращает фильмы с привязанными готовыми тизерами по дате создания фильма от новых к старым. Для S3-тизера клиент запрашивает GET /api/v1/videos/{teaserVideoId}/playback; для YouTube встраивает ролик через IFrame Player API по youtube_video_id. Пустой список означает, что плеер не показывается.
+      tags: [Video]
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Максимальное число тизеров.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+          example: 10
+      responses:
+        '200':
+          description: Последние тизеры.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeaserListResponse' }
+              examples:
+                with_teaser:
+                  value:
+                    items:
+                      - film_id: 2d418f1d-5d37-4140-afe8-f810c1c80b82
+                        teaser_video_id: b7829143-ed18-4d9a-9159-38033937d730
+                        source_type: S3
+                        title: Северный свет
+                      - film_id: 8c957db9-26ec-44dc-81c5-3a2748aef141
+                        youtube_video_id: M7lc1UVf-VE
+                        source_type: YOUTUBE
+                        title: Город огней
+                empty:
+                  value: { items: [] }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /api/v1/videos/uploads:
     post:
       operationId: postApiV1VideosUploads
@@ -152,6 +186,15 @@ paths:
                   original_name: movie.mp4
                   content_type: video/mp4
                   size_bytes: 104857600
+                  purpose: FILM
+                  film_cover_url: https://images.example.com/covers/film.jpg
+                  teaser_youtube_url: https://www.youtube.com/watch?v=M7lc1UVf-VE
+              teaser:
+                value:
+                  original_name: teaser.mp4
+                  content_type: video/mp4
+                  size_bytes: 10485760
+                  purpose: TEASER
       responses:
         '201':
           description: Multipart-загрузка создана.
@@ -278,6 +321,53 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
         '502': { $ref: '#/components/responses/StorageUnavailable' }
+  /api/v1/videos/{videoId}/cover:
+    put:
+      operationId: putApiV1VideosByVideoIdCover
+      summary: Загрузить обложку фильма
+      description: Загружает вертикальную обложку фильма в S3. При повторной загрузке заменяет прежний файл или внешний URL. Поддерживает JPEG, PNG и WebP размером до 10 МБ. Файл должен соответствовать заявленному MIME-типу.
+      tags: [Video]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/UploadFilmCoverRequest' }
+            encoding:
+              file:
+                contentType: image/jpeg, image/png, image/webp
+      responses:
+        '200':
+          description: Обложка сохранена, возвращена свежая ссылка на изображение.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VideoResponse' }
+              example:
+                id: 2d418f1d-5d37-4140-afe8-f810c1c80b82
+                original_name: movie.mp4
+                title: Северный свет
+                description: История экспедиции.
+                release_year: 2026
+                age_rating: 12
+                genres: []
+                tags: []
+                actors: []
+                content_type: video/mp4
+                size_bytes: 104857600
+                status: READY
+                watch_later: false
+                watch_completed: false
+                ratings_count: 0
+                film_cover_url: https://media.example.com/covers/film.jpg?signature=example
+                created_at: '2026-11-29T12:00:00Z'
+                updated_at: '2026-11-29T12:05:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/{videoId}/playback:
     get:
       operationId: getApiV1VideosByVideoIdPlayback
@@ -315,6 +405,15 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateVideoMetadataRequest' }
+            example:
+              title: Фильм
+              description: История путешествия.
+              release_year: 2026
+              age_rating: 12
+              genres: []
+              tags: []
+              film_cover_url: https://images.example.com/covers/film.jpg
+              teaser_video_id: b7829143-ed18-4d9a-9159-38033937d730
       responses:
         '200':
           description: Метаданные обновлены.
@@ -466,6 +565,11 @@ components:
           minimum: 1
           description: Полный размер исходного файла в байтах.
           example: 104857600
+        purpose:
+          type: string
+          enum: [FILM, TEASER]
+          default: FILM
+          description: TEASER загружается тем же multipart-процессом, но не появляется в каталоге фильмов. После обработки его ID можно привязать к фильму.
         title:
           type: string
           minLength: 1
@@ -488,6 +592,21 @@ components:
           type: array
           maxItems: 20
           items: { type: string, maxLength: 50 }
+        teaser_video_id:
+          type: string
+          format: uuid
+          description: Идентификатор загруженного S3-тизера в обработке или готового к просмотру. Нельзя указывать вместе с teaser_youtube_url. В списке главной он появится после завершения обработки.
+          example: b7829143-ed18-4d9a-9159-38033937d730
+        teaser_youtube_url:
+          type: string
+          format: uri
+          description: HTTPS-ссылка на ролик youtube.com или youtu.be. Нельзя указывать вместе с teaser_video_id.
+          example: https://www.youtube.com/watch?v=M7lc1UVf-VE
+        film_cover_url:
+          type: string
+          format: uri
+          description: HTTPS-ссылка на вертикальную обложку фильма. Необязательна.
+          example: https://images.example.com/covers/film.jpg
     CreateVideoUploadResponse:
       type: object
       required: [video_id, status, part_size_bytes]
@@ -579,6 +698,22 @@ components:
           minimum: 0
           nullable: true
           description: Продолжительность видео в секундах.
+        film_cover_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Ссылка на вертикальную обложку; для загруженного файла временная подписанная ссылка, null при отсутствии обложки.
+        teaser_video_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Идентификатор S3-тизера; null для YouTube или без тизера.
+        teaser_youtube_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Ссылка на YouTube-тизер; null для S3 или без тизера.
+        purpose: { type: string, enum: [FILM, TEASER] }
         status: { $ref: '#/components/schemas/VideoStatus' }
         watch_later:
           type: boolean
@@ -667,6 +802,21 @@ components:
           format: uri
           nullable: true
           description: Временная ссылка на JPEG-превью; null, если превью ещё не создано.
+        film_cover_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Ссылка на вертикальную обложку; для загруженного файла временная подписанная ссылка, null при отсутствии обложки.
+        teaser_video_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Идентификатор видео-тизера; null, если он не задан.
+        teaser_youtube_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Ссылка на YouTube-тизер; null, если он не задан.
         size_bytes:
           type: integer
           format: int64
@@ -742,6 +892,48 @@ components:
           type: array
           maxItems: 20
           items: { type: string, maxLength: 50 }
+        teaser_video_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Идентификатор загруженного S3-тизера в обработке или готового к просмотру. Нельзя указывать вместе с teaser_youtube_url. При отсутствии обоих полей или null прежняя привязка удаляется.
+          example: b7829143-ed18-4d9a-9159-38033937d730
+        teaser_youtube_url:
+          type: string
+          format: uri
+          nullable: true
+          description: HTTPS-ссылка на ролик youtube.com или youtu.be. Нельзя указывать вместе с teaser_video_id.
+          example: https://www.youtube.com/watch?v=M7lc1UVf-VE
+        film_cover_url:
+          type: string
+          format: uri
+          nullable: true
+          description: HTTPS-ссылка на вертикальную обложку. При отсутствии поля или null обложка удаляется, включая ранее загруженный файл.
+          example: https://images.example.com/covers/film.jpg
+    UploadFilmCoverRequest:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Файл обложки JPEG, PNG или WebP размером от 1 байта до 10 МБ.
+    TeaserListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/TeaserListItemResponse' }
+    TeaserListItemResponse:
+      type: object
+      required: [film_id, source_type, title]
+      properties:
+        film_id: { type: string, format: uuid }
+        source_type: { type: string, enum: [S3, YOUTUBE] }
+        teaser_video_id: { type: string, format: uuid, nullable: true }
+        youtube_video_id: { type: string, nullable: true, description: "Идентификатор ролика YouTube для IFrame Player API." }
+        title: { type: string }
     PlaybackUrlResponse:
       type: object
       required: [playback_type, expires_at]
@@ -810,6 +1002,11 @@ components:
   responses:
     BadRequest:
       description: Некорректные параметры запроса.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    PayloadTooLarge:
+      description: Файл обложки превышает 10 МБ.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }

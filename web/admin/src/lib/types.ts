@@ -6,6 +6,7 @@ export interface SearchItem {
   type: "film" | "actor";
   text: string;
   preview_url: string | null;
+  film_cover_url?: string | null;
   avatar_url: string | null;
 }
 
@@ -22,6 +23,10 @@ export interface VideoMetadata {
   content_type: string;
   size_bytes: number;
   duration_seconds: number | null;
+  film_cover_url?: string | null;
+  teaser_video_id?: string | null;
+  teaser_youtube_url?: string | null;
+  purpose?: "FILM" | "TEASER";
   status: VideoStatus;
   watch_later: boolean;
   watch_progress_seconds: number | null;
@@ -46,6 +51,7 @@ export interface VideoListItem {
   actors?: VideoActor[];
   duration_seconds: number | null;
   preview_url: string | null;
+  film_cover_url?: string | null;
   size_bytes: number;
   watch_later: boolean;
   watch_progress_seconds: number | null;
@@ -70,6 +76,7 @@ export interface ActorFilm {
   rating: number | null;
   release_year: number;
   preview_url: string | null;
+  film_cover_url?: string | null;
 }
 
 export interface ActorVideoListResponse {
@@ -141,6 +148,7 @@ export interface UserProfileReview {
   video_id: string;
   title: string;
   preview_url: string | null;
+  film_cover_url?: string | null;
   release_year: number;
   user_rating: number;
   comment: string | null;
@@ -172,6 +180,7 @@ export interface UserRatingItem {
     id: string;
     title: string;
     preview_url: string | null;
+    film_cover_url?: string | null;
     release_year: number;
   };
 }
@@ -228,4 +237,16 @@ export interface VideoMetadataInput {
   ageRating: number;
   genres: string[];
   tags: string[];
+  filmCoverUrl?: string;
+  teaserVideoId?: string;
+  teaserYoutubeUrl?: string;
+}
+
+export interface TeaserListItem {
+  film_id: string;
+  title: string;
+  description?: string;
+  source_type: "S3" | "YOUTUBE";
+  teaser_video_id?: string | null;
+  youtube_video_id?: string | null;
 }

@@ -23,6 +23,7 @@ import type {
   VideoListResponse,
   VideoMetadata,
   VideoMetadataInput,
+  TeaserListItem,
   VideoReview,
   VideoReviewListResponse,
 } from "./types";
@@ -186,6 +187,7 @@ export async function uploadVideo(
   file: File,
   metadata: VideoMetadataInput,
   callbacks: UploadCallbacks,
+  purpose: "FILM" | "TEASER" = "FILM",
 ): Promise<UploadResult> {
   callbacks.onStage("Создаём multipart-загрузку");
 
@@ -203,6 +205,10 @@ export async function uploadVideo(
         age_rating: metadata.ageRating,
         genres: metadata.genres.filter(Boolean),
         tags: metadata.tags.filter(Boolean),
+        film_cover_url: metadata.filmCoverUrl?.trim() || null,
+        teaser_video_id: metadata.teaserVideoId?.trim() || null,
+        teaser_youtube_url: metadata.teaserYoutubeUrl?.trim() || null,
+        purpose,
       }),
     },
   );
@@ -303,6 +309,10 @@ export function getNewestVideos(page = 0, size = 20): Promise<VideoListResponse>
   );
 }
 
+export function getRecentTeasers(limit = 10): Promise<{ items: TeaserListItem[] }> {
+  return apiRequest<{ items: TeaserListItem[] }>(`/api/v1/videos/teasers?limit=${limit}`);
+}
+
 export function getWatchLaterVideos(
   page: number,
   size: number,
@@ -339,6 +349,11 @@ export function getWatchHistoryVideos(
   return apiRequest<VideoListResponse>(
     `/api/v1/watch-history?${parameters.toString()}`,
   );
+}
+
+export function getContinueWatchingVideos(offset = 0, limit = 20): Promise<VideoListResponse> {
+  const parameters = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return apiRequest<VideoListResponse>(`/api/v1/watch-history/continue?${parameters.toString()}`);
 }
 
 interface WatchProgressResponse {
@@ -526,6 +541,9 @@ export function updateVideoMetadata(
       age_rating: metadata.ageRating,
       genres: metadata.genres.filter(Boolean),
       tags: metadata.tags.filter(Boolean),
+      film_cover_url: metadata.filmCoverUrl?.trim() || null,
+      teaser_video_id: metadata.teaserVideoId?.trim() || null,
+      teaser_youtube_url: metadata.teaserYoutubeUrl?.trim() || null,
     }),
   });
 }
