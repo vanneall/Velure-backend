@@ -281,19 +281,19 @@ internal class VideoController(
         }.orEmpty()
 
     private fun ratingSummary(videoId: UUID): VideoRatingSummary? =
-        reviews.findSummaries(listOf(videoId))[videoId]
+        reviews.getVideosRatingSummaries(videoIds = listOf(videoId))[videoId]
 
     private fun ratingSummaries(videoIds: List<UUID>): Map<UUID, VideoRatingSummary> =
-        reviews.findSummaries(videoIds)
+        reviews.getVideosRatingSummaries(videoIds = videoIds)
 
     private fun userReview(videoId: UUID): UserVideoReview? =
         currentUser.idOrNull()?.let { userId ->
-            reviews.findUserReviews(userId, listOf(videoId))[videoId]
+            reviews.getUserReviews(userId = userId, videoIds = listOf(videoId))[videoId]
         }
 
     private fun userReviews(videoIds: List<UUID>): Map<UUID, UserVideoReview> =
         currentUser.idOrNull()?.let { userId ->
-            reviews.findUserReviews(userId, videoIds)
+            reviews.getUserReviews(userId = userId, videoIds = videoIds)
         }.orEmpty()
 
     private fun actorSummaries(videoId: UUID): List<ActorSummary> =

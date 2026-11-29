@@ -23,7 +23,7 @@ paths:
           schema: { $ref: '#/components/schemas/ReviewListQuery' }
       responses:
         '200':
-          description: Отзывы от новых к старым.
+          description: Отзывы с сортировкой по параметру sort; по умолчанию от новых к старым.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ReviewListResponse' }
@@ -60,6 +60,20 @@ paths:
       responses:
         '204': { description: Отзыв удалён. }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/videos/{videoId}/reviews/distribution:
+    get:
+      operationId: getApiV1VideosByVideoIdReviewsDistribution
+      summary: Получить распределение оценок видео
+      tags: [Review]
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      responses:
+        '200':
+          description: Доли отзывов для оценок от 1 до 5.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RatingDistributionResponse' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
 components:
   securitySchemes:
     bearerAuth:
@@ -79,6 +93,32 @@ components:
       properties:
         page: { type: integer, minimum: 0, default: 0 }
         size: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        sort:
+          type: string
+          description: NEWEST — сначала новые, OLDEST — сначала старые, LOWEST_RATING — сначала низкие оценки, HIGHEST_RATING — сначала высокие.
+          enum: [NEWEST, OLDEST, LOWEST_RATING, HIGHEST_RATING]
+          default: NEWEST
+    RatingDistributionResponse:
+      type: object
+      required: [ratings_count, items]
+      properties:
+        ratings_count: { type: integer, format: int64, minimum: 0 }
+        items:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items: { $ref: '#/components/schemas/RatingDistributionItem' }
+    RatingDistributionItem:
+      type: object
+      required: [rating, share]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        share:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Доля оценок с таким значением в диапазоне от 0 до 1.
     UpsertReviewRequest:
       type: object
       required: [rating]

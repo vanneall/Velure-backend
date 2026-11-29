@@ -33,8 +33,8 @@ internal class WatchLaterController(
         val videos = watchLater.getVideos(userId, page, size, query, genre)
         val videoIds = videos.map(VideoCatalogItem::id)
         val progress = watchHistory.findProgress(userId, videoIds)
-        val summaries = reviews.findSummaries(videoIds)
-        val userReviews = reviews.findUserReviews(userId, videoIds)
+        val summaries = reviews.getVideosRatingSummaries(videoIds = videoIds)
+        val userReviews = reviews.getUserReviews(userId = userId, videoIds = videoIds)
         return ResponseEntity.ok(
             WatchLaterListResponse(
                 items = videos.map {

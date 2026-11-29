@@ -4,9 +4,9 @@ import java.util.UUID
 
 interface ReviewRegistry {
 
-    fun findSummaries(videoIds: Collection<UUID>): Map<UUID, VideoRatingSummary>
+    fun getVideosRatingSummaries(videoIds: Collection<UUID>): Map<UUID, VideoRatingSummary>
 
-    fun findUserReviews(userId: UUID, videoIds: Collection<UUID>): Map<UUID, UserVideoReview>
+    fun getUserReviews(userId: UUID, videoIds: Collection<UUID>): Map<UUID, UserVideoReview>
 }
 
 data class VideoRatingSummary(

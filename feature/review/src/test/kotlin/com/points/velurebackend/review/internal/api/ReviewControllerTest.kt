@@ -4,12 +4,11 @@ import com.points.velurebackend.auth.CurrentUserProvider
 import com.points.velurebackend.review.internal.ReviewTestHelper.review
 import com.points.velurebackend.review.internal.ReviewTestHelper.userId
 import com.points.velurebackend.review.internal.ReviewTestHelper.videoId
+import com.points.velurebackend.review.internal.api.extensions.toResponse
+import com.points.velurebackend.review.internal.api.generated.model.ReviewListResponse
 import com.points.velurebackend.review.internal.domain.errors.ReviewErrorCode
 import com.points.velurebackend.review.internal.domain.errors.ReviewException
 import com.points.velurebackend.review.internal.domain.services.ReviewService
-import com.points.velurebackend.review.internal.domain.models.ReviewListResult
-import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -61,9 +60,8 @@ class ReviewControllerTest {
 
     @Test
     fun `get reviews returns contract response`() {
-        coEvery { service.getByVideoWithAuthors(any()) } returns ReviewListResult(
-            reviews = listOf(review()),
-            authorNames = mapOf(userId to "Иван Петров"),
+        every { service.getReviews(any()) } returns ReviewListResponse(
+            items = listOf(review().toResponse("Иван Петров")),
         )
 
         val result = mockMvc.perform(
@@ -77,14 +75,13 @@ class ReviewControllerTest {
             .andReturn()
 
         assertJsonResponse(result, "controller/review-list-response.json")
-        coVerify { service.getByVideoWithAuthors(any()) }
+        verify { service.getReviews(any()) }
     }
 
     @Test
     fun `put review returns contract response`() {
         every { currentUser.requireId() } returns userId
-        every { service.upsert(any()) } returns review()
-        every { service.findAuthorNames(listOf(userId)) } returns mapOf(userId to "Иван Петров")
+        every { service.upsertWithAuthor(any()) } returns review().toResponse("Иван Петров")
 
         val result = mockMvc.perform(
             put("/api/v1/videos/{videoId}/reviews", videoId)
@@ -97,7 +94,7 @@ class ReviewControllerTest {
             .andReturn()
 
         assertJsonResponse(result, "controller/review-response.json")
-        verify { service.upsert(any()) }
+        verify { service.upsertWithAuthor(any()) }
     }
 
     @Test
@@ -114,7 +111,7 @@ class ReviewControllerTest {
 
     @Test
     fun `missing video returns typed not found response`() {
-        coEvery { service.getByVideoWithAuthors(any()) } throws ReviewException(
+        every { service.getReviews(any()) } throws ReviewException(
             ReviewErrorCode.VIDEO_NOT_FOUND,
             "Video was not found",
         )
@@ -145,7 +142,7 @@ class ReviewControllerTest {
             .andReturn()
 
         assertJsonResponseIgnoringTimestamp(result, "controller/review-type-mismatch-response.json")
-        coVerify(exactly = 0) { service.getByVideoWithAuthors(any()) }
+        verify(exactly = 0) { service.getReviews(any()) }
     }
 
     @Test
@@ -161,7 +158,7 @@ class ReviewControllerTest {
             .andReturn()
 
         assertJsonResponseIgnoringTimestamp(result, "controller/review-query-validation-error-response.json")
-        coVerify(exactly = 0) { service.getByVideoWithAuthors(any()) }
+        verify(exactly = 0) { service.getReviews(any()) }
     }
 
     @Test
@@ -177,7 +174,7 @@ class ReviewControllerTest {
             .andReturn()
 
         assertJsonResponseIgnoringTimestamp(result, "controller/review-validation-error-response.json")
-        verify(exactly = 0) { service.upsert(any()) }
+        verify(exactly = 0) { service.upsertWithAuthor(any()) }
     }
 
     private fun assertJsonResponse(result: MvcResult, resource: String) {

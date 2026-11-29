@@ -35,8 +35,8 @@ internal class WatchHistoryController(
         val items = history.getVideos(userId, page, size, query, genre)
         val videoIds = items.map { it.video.id }
         val watchLaterIds = watchLater.findContainedVideoIds(userId, videoIds)
-        val summaries = reviews.findSummaries(videoIds)
-        val userReviews = reviews.findUserReviews(userId, videoIds)
+        val summaries = reviews.getVideosRatingSummaries(videoIds = videoIds)
+        val userReviews = reviews.getUserReviews(userId = userId, videoIds = videoIds)
         return ResponseEntity.ok(
             WatchHistoryListResponse(
                 items = items.map {

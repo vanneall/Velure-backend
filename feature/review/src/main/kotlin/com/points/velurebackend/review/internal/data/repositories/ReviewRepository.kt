@@ -1,8 +1,6 @@
 package com.points.velurebackend.review.internal.data.repositories
 
 import com.points.velurebackend.review.internal.data.entities.ReviewEntity
-import org.springframework.data.domain.Pageable
-import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -13,19 +11,63 @@ internal interface ReviewRepository : JpaRepository<ReviewEntity, UUID> {
 
     fun findByUserIdAndVideoId(userId: UUID, videoId: UUID): ReviewEntity?
 
-    fun findAllByVideoIdOrderByCreatedAtDesc(videoId: UUID, pageable: Pageable): Slice<ReviewEntity>
-
     fun findAllByUserIdAndVideoIdIn(userId: UUID, videoIds: Collection<UUID>): List<ReviewEntity>
 
     @Query(
         value = """
-            SELECT id AS "userId", first_name AS "firstName", last_name AS "lastName"
+            SELECT
+                id AS "userId",
+                first_name AS "firstName",
+                last_name AS "lastName"
             FROM users
-            WHERE id IN (:userIds)
+            WHERE id = :userId
         """,
-        nativeQuery = true
+        nativeQuery = true,
     )
-    fun findAuthorNames(@Param("userIds") userIds: Collection<UUID>): List<ReviewAuthorProjection>
+    fun findAuthorNameByUserId(@Param("userId") userId: UUID): ReviewAuthorProjection?
+
+    @Query(
+        value = """
+            SELECT review.id AS "id",
+                   review.user_id AS "userId",
+                   review.video_id AS "videoId",
+                   review.rating AS "rating",
+                   review.comment AS "comment",
+                   review.created_at AS "createdAt",
+                   review.updated_at AS "updatedAt",
+                   author.first_name AS "firstName",
+                   author.last_name AS "lastName"
+            FROM video_reviews review
+            JOIN users author ON author.id = review.user_id
+            WHERE review.video_id = :videoId
+            ORDER BY
+                CASE WHEN :sort = 'NEWEST' THEN review.created_at END DESC,
+                CASE WHEN :sort = 'OLDEST' THEN review.created_at END ASC,
+                CASE WHEN :sort = 'LOWEST_RATING' THEN review.rating END ASC,
+                CASE WHEN :sort = 'HIGHEST_RATING' THEN review.rating END DESC,
+                review.created_at DESC,
+                review.id DESC
+            LIMIT :limit OFFSET :offset
+        """,
+        nativeQuery = true,
+    )
+    fun findReviewDetailsByVideoId(
+        @Param("videoId") videoId: UUID,
+        @Param("sort") sort: String,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Long,
+    ): List<ReviewWithAuthorProjection>
+
+    @Query(
+        """
+            SELECT review.rating AS rating,
+                   COUNT(review) AS ratingsCount
+            FROM ReviewEntity review
+            WHERE review.videoId = :videoId
+            GROUP BY review.rating
+        """
+    )
+    fun findRatingCountsByVideoId(@Param("videoId") videoId: UUID): List<RatingCountProjection>
 
     @Modifying
     @Query("DELETE FROM ReviewEntity review WHERE review.userId = :userId AND review.videoId = :videoId")

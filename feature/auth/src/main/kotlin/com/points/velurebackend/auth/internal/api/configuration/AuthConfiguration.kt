@@ -36,6 +36,7 @@ internal class AuthConfiguration {
                     .requestMatchers(HttpMethod.GET, "/api/v1/videos").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/videos/new").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/videos/*/reviews").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/videos/*/reviews/distribution").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/actors", "/api/v1/actors/*").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/genres").permitAll()
                     .anyRequest().authenticated()
