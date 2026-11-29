@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
 import { Heart, List, Search, UserRound, X } from "lucide-react";
-import type { UserProfile } from "../lib/types";
+import { searchCatalog } from "../lib/api";
+import type { SearchItem, UserProfile } from "../lib/types";
 
 export type AppPage = "home" | "search" | "watch-later" | "watch-history" | "upload" | "genres" | "actors" | "profile" | "manage" | "manage-videos" | "manage-genres" | "manage-actors" | "settings";
 
@@ -10,6 +11,8 @@ interface HeaderProps {
   searchQuery: string;
   onNavigate: (page: AppPage) => void;
   onSearch: (query: string) => void;
+  onWatchVideo: (videoId: string) => void;
+  onOpenActor: (actorId: string, query: string) => void;
 }
 
 const sections: { page: AppPage; label: string }[] = [
@@ -30,21 +33,49 @@ interface PanelGeometry {
   originHeight: number;
 }
 
-export function Header({ activePage, profile, searchQuery, onNavigate, onSearch }: HeaderProps) {
+export function Header({ activePage, profile, searchQuery, onNavigate, onSearch, onWatchVideo, onOpenActor }: HeaderProps) {
   const [menuPhase, setMenuPhase] = useState<"closed" | "open" | "closing">("closed");
   const [menuGeometry, setMenuGeometry] = useState<PanelGeometry | null>(null);
   const [searchPhase, setSearchPhase] = useState<"closed" | "open" | "closing">("closed");
   const [searchGeometry, setSearchGeometry] = useState<PanelGeometry | null>(null);
   const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchItem[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const navBarRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const queryRef = useRef(query);
+  queryRef.current = query;
   const previousSearchPhase = useRef(searchPhase);
+  const restoreSearchTriggerFocus = useRef(true);
   const previousMenuPhase = useRef(menuPhase);
   const displayName = profile.firstName || profile.email.split("@")[0];
+
+  useEffect(() => {
+    const normalized = query.trim();
+    setSearchError(false);
+    if (searchPhase !== "open" || !normalized) {
+      setResults([]);
+      setSearchLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setSearchLoading(true);
+    const timer = window.setTimeout(() => {
+      void searchCatalog(normalized).then((items) => {
+        if (!cancelled) setResults((current) => reconcileResults(current, items));
+      }).catch(() => {
+        if (!cancelled) setSearchError(true);
+      }).finally(() => {
+        if (!cancelled) setSearchLoading(false);
+      });
+    }, 350);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [query, searchPhase]);
 
   useEffect(() => {
     setQuery(activePage === "search" ? searchQuery : "");
@@ -107,7 +138,10 @@ export function Header({ activePage, profile, searchQuery, onNavigate, onSearch 
   }, [searchPhase, menuPhase]);
 
   useEffect(() => {
-    if (searchPhase === "closed" && previousSearchPhase.current !== "closed") searchTriggerRef.current?.focus();
+    if (searchPhase === "closed" && previousSearchPhase.current !== "closed") {
+      if (restoreSearchTriggerFocus.current) searchTriggerRef.current?.focus();
+      restoreSearchTriggerFocus.current = true;
+    }
     previousSearchPhase.current = searchPhase;
   }, [searchPhase]);
 
@@ -163,6 +197,7 @@ export function Header({ activePage, profile, searchQuery, onNavigate, onSearch 
 
   function navigateTo(event: MouseEvent<HTMLAnchorElement>, page: AppPage) {
     event.preventDefault();
+    if (searchPhase !== "closed") restoreSearchTriggerFocus.current = false;
     setMenuPhase((phase) => phase === "open" ? "closing" : phase);
     setSearchPhase((phase) => phase === "open" ? "closing" : phase);
     onNavigate(page);
@@ -170,9 +205,23 @@ export function Header({ activePage, profile, searchQuery, onNavigate, onSearch 
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();
+    restoreSearchTriggerFocus.current = false;
     setSearchPhase("closing");
     onSearch(query.trim());
   }
+
+  const openResult = useCallback((item: SearchItem) => {
+    restoreSearchTriggerFocus.current = false;
+    setSearchPhase("closing");
+    if (item.type === "film") onWatchVideo(item.id);
+    else onOpenActor(item.id, queryRef.current.trim());
+  }, [onWatchVideo, onOpenActor]);
+
+  const showAll = useCallback(() => {
+    restoreSearchTriggerFocus.current = false;
+    setSearchPhase("closing");
+    onSearch(queryRef.current.trim());
+  }, [onSearch]);
 
   return (
     <header ref={headerRef} className={`app-header velure-header ${searchPhase !== "closed" || menuPhase !== "closed" ? "panel-is-open" : ""}`}>
@@ -311,9 +360,10 @@ export function Header({ activePage, profile, searchQuery, onNavigate, onSearch 
               <input
                 ref={searchInputRef}
                 type="search"
+                autoFocus
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Найти фильм, актёра или жанр"
+                placeholder="Найти фильм или актёра"
                 aria-label="Поисковый запрос"
                 maxLength={255}
               />
@@ -321,12 +371,54 @@ export function Header({ activePage, profile, searchQuery, onNavigate, onSearch 
               <button className="velure-search-close" type="button" onClick={() => setSearchPhase("closing")} aria-label="Закрыть поиск"><X aria-hidden="true" size={20} /></button>
             </form>
             <div className="velure-search-dialog-body">
-              <h2>{query.trim() ? "Поиск" : "Что найти?"}</h2>
-              <p>{query.trim() ? `Нажмите Enter, чтобы найти «${query.trim()}»` : "Ищите фильмы, актёров и жанры в вашей медиатеке."}</p>
+              {!query.trim() && <><h2>Что найти?</h2><p>Ищите фильмы и актёров в медиатеке.</p></>}
+              {searchLoading && results.length === 0 && <p role="status">Ищем…</p>}
+              {searchError && <p role="alert">Не удалось выполнить поиск. Попробуйте ещё раз.</p>}
+              {!searchLoading && !searchError && query.trim() && results.length === 0 && <p>Ничего не нашли.</p>}
+              {query.trim() && <SearchResultGroups results={results} onOpen={openResult} onShowAll={showAll} />}
             </div>
           </section>
         </div>
       )}
     </header>
   );
+}
+
+const SearchResultGroups = memo(function SearchResultGroups({ results, onOpen, onShowAll }: {
+  results: SearchItem[];
+  onOpen: (item: SearchItem) => void;
+  onShowAll: () => void;
+}) {
+  const films = results.filter((item) => item.type === "film");
+  const actors = results.filter((item) => item.type === "actor");
+  return <>
+    {films.length > 0 && <section className="velure-search-group"><h2>Фильмы</h2>{films.slice(0, 5).map((item) => <button key={item.id} type="button" onClick={() => onOpen(item)}>{item.preview_url && <img src={item.preview_url} alt="" />}<span>{item.text}</span></button>)}{films.length > 5 && <button className="velure-search-all" type="button" onClick={onShowAll}>Показать все</button>}</section>}
+    {actors.length > 0 && <section className="velure-search-group"><h2>Актёры</h2>{actors.slice(0, 5).map((item) => <button key={item.id} type="button" onClick={() => onOpen(item)}>{item.avatar_url && <img src={item.avatar_url} alt="" />}<span>{item.text}</span></button>)}{actors.length > 5 && <button className="velure-search-all" type="button" onClick={onShowAll}>Показать все</button>}</section>}
+  </>;
+});
+
+function reconcileResults(current: SearchItem[], incoming: SearchItem[]): SearchItem[] {
+  const previous = new Map(current.map((item) => [`${item.type}:${item.id}`, item]));
+  const mapped = incoming.map((item) => {
+    const existing = previous.get(`${item.type}:${item.id}`);
+    if (!existing || existing.text !== item.text) return item;
+    return {
+      ...item,
+      preview_url: existing.preview_url ?? item.preview_url,
+      avatar_url: existing.avatar_url ?? item.avatar_url,
+    };
+  });
+  const incomingByKey = new Map(mapped.map((item) => [`${item.type}:${item.id}`, item]));
+  const next = [
+    ...current.filter((item) => incomingByKey.has(`${item.type}:${item.id}`)).map((item) => incomingByKey.get(`${item.type}:${item.id}`)!),
+    ...mapped.filter((item) => !previous.has(`${item.type}:${item.id}`)),
+  ];
+  if (next.length === current.length && next.every((item, index) =>
+    item.id === current[index].id &&
+    item.type === current[index].type &&
+    item.text === current[index].text &&
+    item.preview_url === current[index].preview_url &&
+    item.avatar_url === current[index].avatar_url
+  )) return current;
+  return next;
 }

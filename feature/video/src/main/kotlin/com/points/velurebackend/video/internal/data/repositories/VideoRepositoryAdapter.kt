@@ -43,6 +43,35 @@ internal class VideoRepositoryAdapter(
         .map { it.toDomain() }
     }
 
+    override fun findPageByGenres(page: Int, size: Int, query: String?, genres: List<String>): List<Video> {
+        val pageable = PageRequest.of(page, size)
+        val result = if (query == null) repository.findByGenres(genres, pageable)
+            else repository.searchByNameAndGenres(query, genres, pageable)
+        return result.content.map { it.toDomain() }
+    }
+
+    override fun findPageByRatings(page: Int, size: Int, query: String?, genres: List<String>, ratings: List<Int>): List<Video> =
+        repository.findByRatings(
+            query.orEmpty(),
+            genres.ifEmpty { listOf("__no_genre_filter__") },
+            genres.isNotEmpty(),
+            ratings,
+            PageRequest.of(page, size)
+        ).content.map { it.toDomain() }
+
+    override fun findPageByRanges(page: Int, size: Int, query: String?, genres: List<String>, ratings: List<Int>, minRating: Int?, yearFrom: Int?, yearTo: Int?): List<Video> =
+        repository.findByRanges(
+            query.orEmpty(),
+            genres.ifEmpty { listOf("__no_genre_filter__") },
+            genres.isNotEmpty(),
+            ratings.ifEmpty { listOf(0) },
+            ratings.isNotEmpty(),
+            minRating ?: 0,
+            yearFrom ?: 1888,
+            yearTo ?: 2100,
+            PageRequest.of(page, size)
+        ).content.map { it.toDomain() }
+
     override fun findNewestReady(page: Int, size: Int): List<Video> =
         repository.findAllByStatusOrderByCreatedAtDesc(
             VideoStatus.READY,

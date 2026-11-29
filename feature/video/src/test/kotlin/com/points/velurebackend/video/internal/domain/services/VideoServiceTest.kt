@@ -236,6 +236,39 @@ class VideoServiceTest {
     }
 
     @Test
+    fun `get videos searches across selected genres`() {
+        val expected = listOf(uploadingVideo())
+        whenever(repository.findPageByGenres(0, 10, "my movie", listOf("драма", "комедия"))).thenReturn(expected)
+
+        assertEquals(
+            expected,
+            service.getVideos(0, 10, " MY MOVIE ", genres = listOf(" Драма ", "КОМЕДИЯ", "драма"))
+        )
+    }
+
+    @Test
+    fun `get videos applies selected rating buckets with genres`() {
+        val expected = listOf(uploadingVideo())
+        whenever(repository.findPageByRatings(0, 10, "my movie", listOf("драма"), listOf(7, 8))).thenReturn(expected)
+
+        assertEquals(
+            expected,
+            service.getVideos(0, 10, " MY MOVIE ", genres = listOf("Драма"), ratings = listOf(7, 8, 7))
+        )
+    }
+
+    @Test
+    fun `get videos applies minimum rating and release year range`() {
+        val expected = listOf(uploadingVideo())
+        whenever(repository.findPageByRanges(0, 10, "movie", listOf("драма"), emptyList(), 7, 1990, 2020)).thenReturn(expected)
+
+        assertEquals(
+            expected,
+            service.getVideos(0, 10, " MOVIE ", genres = listOf("Драма"), minRating = 7, yearFrom = 1990, yearTo = 2020)
+        )
+    }
+
+    @Test
     fun `get videos rejects size above maximum`() {
         val exception = assertThrows<VideoException> {
             service.getVideos(page = 0, size = 101)
