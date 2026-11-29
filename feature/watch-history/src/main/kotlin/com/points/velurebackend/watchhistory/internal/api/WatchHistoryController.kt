@@ -26,13 +26,13 @@ internal class WatchHistoryController(
 ) : WatchHistoryApi {
 
     override fun getApiV1WatchHistory(
-        page: Int,
-        size: Int,
+        limit: Int,
+        offset: Int,
         query: String?,
         genre: String?
     ): ResponseEntity<WatchHistoryListResponse> {
         val userId = currentUser.requireId()
-        val items = history.getVideos(userId, page, size, query, genre)
+        val items = history.getVideos(userId, limit, offset, query, genre)
         val videoIds = items.map { it.video.id }
         val watchLaterIds = watchLater.findContainedVideoIds(userId, videoIds)
         val summaries = reviews.getVideosRatingSummaries(videoIds = videoIds)

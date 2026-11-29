@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Play, X } from "lucide-react";
 import { getVideos } from "../lib/api";
 import { emptyActorInput, generateActorInput } from "../lib/actorData";
 import type { Actor, ActorFilm, ActorInput, VideoListItem } from "../lib/types";
@@ -103,7 +104,7 @@ export function ActorEditorModal({ actor, onClose, onSave }: ActorEditorModalPro
       <section className="genre-editor-dialog actor-editor-dialog" role="dialog" aria-modal="true" aria-label={actor ? `Редактирование актёра ${actor.full_name}` : "Создание актёра"}>
         <header className="genre-editor-heading">
           <div><span className="eyebrow">Управление медиатекой</span><h2>{actor ? "Редактировать актёра" : "Новый актёр"}</h2><p>Заполните карточку и выберите фильмы с участием актёра.</p></div>
-          <button className="genre-editor-close" type="button" onClick={onClose} disabled={saving} aria-label="Закрыть окно актёра"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button>
+          <button className="genre-editor-close" type="button" onClick={onClose} disabled={saving} aria-label="Закрыть окно актёра"><X aria-hidden="true" size={21} /></button>
         </header>
         <form onSubmit={(event) => void submit(event)}>
           <div className="genre-editor-content actor-editor-content">
@@ -123,14 +124,14 @@ export function ActorEditorModal({ actor, onClose, onSave }: ActorEditorModalPro
             <div className="actor-editor-film-section">
               <div className="genre-editor-section-title"><h3>Фильмография</h3><span>{draft.videoIds.length} выбрано</span></div>
               {draft.videoIds.length > 0 ? <div className="genre-selected-films">{draft.videoIds.map((id) => (
-                <button type="button" key={id} onClick={() => toggleVideo(id)} disabled={saving} title="Убрать из фильмографии">{knownFilms[id] ?? `Фильм ${id.slice(0, 8)}`}<span aria-hidden="true">×</span></button>
+                <button type="button" key={id} onClick={() => toggleVideo(id)} disabled={saving} title="Убрать из фильмографии">{knownFilms[id] ?? `Фильм ${id.slice(0, 8)}`}<X aria-hidden="true" size={14} /></button>
               ))}</div> : <p className="genre-selection-empty">Пока нет фильмов. Найдите их ниже и отметьте нужные.</p>}
             </div>
             <label className="genre-editor-search"><span>Найти фильм</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск по названию" disabled={saving} /></label>
             <div className="genre-movie-list" aria-busy={loadingVideos}>
               {results.map((video) => (
                 <label className="genre-movie-option" key={video.id}>
-                  <span className="genre-movie-preview">{video.preview_url ? <img src={video.preview_url} alt="" loading="lazy" /> : <span aria-hidden="true">▶</span>}</span>
+                  <span className="genre-movie-preview">{video.preview_url ? <img src={video.preview_url} alt="" loading="lazy" /> : <Play aria-hidden="true" size={20} />}</span>
                   <span className="genre-movie-copy"><strong>{video.name}</strong><small>{video.release_year || "Год не указан"}</small></span>
                   <input type="checkbox" checked={draft.videoIds.includes(video.id)} onChange={() => toggleVideo(video.id)} disabled={saving} aria-label={`Добавить «${video.name}» в фильмографию`} />
                 </label>

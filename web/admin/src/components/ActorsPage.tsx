@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { createActor, deleteActor, deleteActors, getActor, getActorVideos, getActors, updateActor } from "../lib/api";
 import type { Actor, ActorFilm, ActorInput, ActorListItem } from "../lib/types";
 import { ActorDetailsModal } from "./ActorDetailsModal";
@@ -190,8 +191,8 @@ export function ActorsPage({ managementMode = false, confirmDelete = true, onWat
           <p>{managementMode ? "Создавайте карточки актёров и связывайте их с фильмами." : "Узнайте больше об актёрах и фильмах с их участием."}</p>
           <div className="actor-heading-buttons">
             {managementMode && selectedActorIds.size > 0 && <button className="button button-danger" type="button" onClick={() => void removeSelected()} disabled={saving}>Удалить выбранных ({selectedActorIds.size})</button>}
-            {!managementMode && <button className="button button-primary" type="button" onClick={() => setEditor("new")}>+ Добавить актёра</button>}
-            <button className="button button-ghost" type="button" onClick={managementMode ? onBrowse : onManage}>{managementMode ? "← К актёрам" : "Настроить актёров"}</button>
+            {!managementMode && <button className="button button-primary" type="button" onClick={() => setEditor("new")}><Plus aria-hidden="true" size={16} /> Добавить актёра</button>}
+            <button className="button button-ghost" type="button" onClick={managementMode ? onBrowse : onManage}>{managementMode ? <><ArrowLeft aria-hidden="true" size={16} /> К актёрам</> : "Настроить актёров"}</button>
           </div>
         </div>
       </section>
@@ -200,7 +201,7 @@ export function ActorsPage({ managementMode = false, confirmDelete = true, onWat
 
       <section className={`actor-workspace ${managementMode ? "" : "browse-mode"}`}>
         <section className="actor-directory">
-          <header><div className="actor-directory-heading"><span className="panel-label">Справочник</span><h2>Все актёры</h2></div><div className="actor-directory-tools"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по имени" aria-label="Поиск актёров по имени" />{managementMode && <button className="button button-primary" type="button" onClick={() => setEditor("new")}>+ Добавить актёра</button>}</div></header>
+          <header><div className="actor-directory-heading"><span className="panel-label">Справочник</span><h2>Все актёры</h2></div><div className="actor-directory-tools"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по имени" aria-label="Поиск актёров по имени" />{managementMode && <button className="button button-primary" type="button" onClick={() => setEditor("new")}><Plus aria-hidden="true" size={16} /> Добавить актёра</button>}</div></header>
           {managementMode && actors.length > 0 && <div className="actor-selection-tools"><label><input type="checkbox" checked={actors.length > 0 && actors.every((actor) => selectedActorIds.has(actor.id))} onChange={toggleAllLoaded} /> Выбрать загруженных ({actors.length})</label>{selectedActorIds.size > 0 && <span>Выбрано: {selectedActorIds.size}</span>}</div>}
           <div className="actor-filters">
             <label><span>Родился не раньше</span><input type="date" min="1800-01-01" max={listRequest.bornBefore || undefined} value={listRequest.bornAfter} onChange={(event) => changeBirthFilter("bornAfter", event.target.value)} /></label>

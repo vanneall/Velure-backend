@@ -5,6 +5,7 @@ import {
 } from "./auth";
 import type {
   AuthSession,
+  ProfileImageKind,
   Actor,
   ActorInput,
   ActorListItem,
@@ -15,6 +16,9 @@ import type {
   UploadCallbacks,
   UploadResult,
   UserProfile,
+  UserProfileReviewsResponse,
+  UserRatingStatistics,
+  UserRatingsResponse,
   VideoListResponse,
   VideoMetadata,
   VideoMetadataInput,
@@ -105,6 +109,7 @@ interface UserProfileResponse {
   last_name: string;
   email: string;
   avatar_url: string | null;
+  wallpaper_url: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -117,7 +122,6 @@ export async function updateProfile(profile: {
   firstName: string;
   lastName: string;
   email: string;
-  avatarUrl: string | null;
 }): Promise<UserProfile> {
   const response = await apiRequest<UserProfileResponse>("/api/v1/profile", {
     method: "PUT",
@@ -125,10 +129,43 @@ export async function updateProfile(profile: {
       first_name: profile.firstName,
       last_name: profile.lastName,
       email: profile.email,
-      avatar_url: profile.avatarUrl || null,
     }),
   });
   return mapUserProfile(response);
+}
+
+export async function setProfileImageUrl(kind: ProfileImageKind, url: string | null): Promise<UserProfile> {
+  const response = url
+    ? await apiRequest<UserProfileResponse>(`/api/v1/profile/${kind}/url`, {
+        method: "PUT",
+        body: JSON.stringify({ url }),
+      })
+    : await apiRequest<UserProfileResponse>(`/api/v1/profile/${kind}`, { method: "DELETE" });
+  return mapUserProfile(response);
+}
+
+export async function uploadProfileImage(kind: ProfileImageKind, file: File): Promise<UserProfile> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await apiRequest<UserProfileResponse>(`/api/v1/profile/${kind}`, {
+    method: "PUT",
+    body: formData,
+  });
+  return mapUserProfile(response);
+}
+
+export function getUserProfileReviews(page = 0, size = 5): Promise<UserProfileReviewsResponse> {
+  const parameters = new URLSearchParams({ page: String(page), size: String(size) });
+  return apiRequest<UserProfileReviewsResponse>(`/api/v1/profile/reviews?${parameters.toString()}`);
+}
+
+export function getUserRatingStatistics(): Promise<UserRatingStatistics> {
+  return apiRequest<UserRatingStatistics>("/api/v1/profile/rating-statistics");
+}
+
+export function getUserRatings(page = 0, size = 10): Promise<UserRatingsResponse> {
+  const parameters = new URLSearchParams({ page: String(page), size: String(size) });
+  return apiRequest<UserRatingsResponse>(`/api/v1/profile/ratings?${parameters.toString()}`);
 }
 
 function mapUserProfile(profile: UserProfileResponse): UserProfile {
@@ -138,6 +175,7 @@ function mapUserProfile(profile: UserProfileResponse): UserProfile {
     lastName: profile.last_name,
     email: profile.email,
     avatarUrl: profile.avatar_url,
+    wallpaperUrl: profile.wallpaper_url,
     createdAt: profile.created_at,
     updatedAt: profile.updated_at,
   };
@@ -279,12 +317,14 @@ export function clearWatchLater(): Promise<void> {
 }
 
 export function getWatchHistoryVideos(
-  page: number,
-  size: number,
+  offset: number,
+  limit: number,
   query = "",
   genre = "",
 ): Promise<VideoListResponse> {
-  const parameters = videoListParameters(page, size, query, genre);
+  const parameters = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (query) parameters.set("query", query.toLowerCase());
+  if (genre) parameters.set("genre", genre.toLowerCase());
   return apiRequest<VideoListResponse>(
     `/api/v1/watch-history?${parameters.toString()}`,
   );
@@ -512,7 +552,7 @@ function executeRequest(
   return fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(authenticated && session
         ? { "X-User-Authorization": `Bearer ${session.accessToken}` }
         : {}),

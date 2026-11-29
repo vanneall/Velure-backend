@@ -1,6 +1,7 @@
 package com.points.velurebackend.watchhistory.internal.data
 
 import org.springframework.data.domain.Pageable
+import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -76,7 +77,7 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
         """,
         nativeQuery = true
     )
-    fun findVideoIds(@Param("userId") userId: UUID, pageable: Pageable): List<UUID>
+    fun findVideoIds(@Param("userId") userId: UUID, pageable: Pageable): Slice<UUID>
 
     @Query(
         value = """
@@ -98,7 +99,7 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
         @Param("userId") userId: UUID,
         @Param("query") query: String,
         pageable: Pageable
-    ): List<UUID>
+    ): Slice<UUID>
 
     @Query(
         value = """
@@ -117,7 +118,7 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
         @Param("userId") userId: UUID,
         @Param("genre") genre: String,
         pageable: Pageable
-    ): List<UUID>
+    ): Slice<UUID>
 
     @Query(
         value = """
@@ -145,5 +146,5 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
         @Param("query") query: String,
         @Param("genre") genre: String,
         pageable: Pageable
-    ): List<UUID>
+    ): Slice<UUID>
 }

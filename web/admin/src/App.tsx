@@ -246,6 +246,7 @@ export default function App() {
           onProfileUpdated={profileUpdated}
           onLoggedOut={loggedOut}
           onNavigate={navigate}
+          onWatchVideo={watchVideo}
         />
       )}
       <footer className="app-footer">

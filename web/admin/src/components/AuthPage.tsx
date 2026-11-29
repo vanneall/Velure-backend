@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { SunMoon } from "lucide-react";
 import { createAuthSession, saveAuthSession } from "../lib/auth";
 import { login, register } from "../lib/api";
 import type { AuthSession } from "../lib/types";
@@ -64,7 +65,7 @@ export function AuthPage({ mode, themeMode, onThemeModeChange, onAuthenticated, 
   return (
     <main className="auth-page">
       <label className="theme-picker auth-theme-picker" title="Тема оформления">
-        <span aria-hidden="true">◐</span>
+        <SunMoon aria-hidden="true" size={18} />
         <select
           value={themeMode}
           onChange={(event) => onThemeModeChange(event.target.value as "system" | "light" | "dark")}

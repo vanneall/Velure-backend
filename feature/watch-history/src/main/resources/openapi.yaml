@@ -15,14 +15,14 @@ paths:
       tags: [WatchHistory]
       security: [{ bearerAuth: [] }]
       parameters:
-        - name: page
-          in: query
-          required: false
-          schema: { type: integer, minimum: 0, default: 0 }
-        - name: size
+        - name: limit
           in: query
           required: false
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, default: 0 }
         - name: query
           in: query
           required: false
@@ -150,13 +150,13 @@ components:
           type: number
           format: double
           minimum: 1
-          maximum: 5
+          maximum: 10
           nullable: true
         ratings_count: { type: integer, format: int64, minimum: 0 }
         user_rating:
           type: integer
           minimum: 1
-          maximum: 5
+          maximum: 10
           nullable: true
         user_review_comment:
           type: string

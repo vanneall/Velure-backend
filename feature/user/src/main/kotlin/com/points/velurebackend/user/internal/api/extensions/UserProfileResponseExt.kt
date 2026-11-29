@@ -10,6 +10,7 @@ internal fun UserProfile.toResponse() = UserProfileResponse(
     lastName = lastName,
     email = email,
     avatarUrl = avatarUrl,
+    wallpaperUrl = wallpaperUrl,
     createdAt = createdAt.atOffset(ZoneOffset.UTC),
     updatedAt = updatedAt.atOffset(ZoneOffset.UTC),
 )

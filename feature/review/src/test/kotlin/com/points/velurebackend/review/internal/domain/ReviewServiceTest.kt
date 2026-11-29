@@ -66,12 +66,12 @@ class ReviewServiceTest {
     }
 
     @Test
-    fun `rejects rating outside one to five`() {
+    fun `rejects rating outside one to ten`() {
         val exception = assertThrows<IllegalArgumentException> {
-            service.upsertWithAuthor(reviewInput(rating = 6))
+            service.upsertWithAuthor(reviewInput(rating = 11))
         }
 
-        assertEquals("Rating must be between 1 and 5", exception.message)
+        assertEquals("Rating must be between 1 and 10", exception.message)
         verify(exactly = 0) { videos.exists(any()) }
         verify(exactly = 0) { datasource.upsert(any()) }
     }

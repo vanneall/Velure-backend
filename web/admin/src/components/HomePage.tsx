@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ChevronRight, Play, Star } from "lucide-react";
 import { getGenres, getNewestVideos, getVideos, getWatchHistoryVideos } from "../lib/api";
 import type { Genre, VideoListItem } from "../lib/types";
 import type { Preferences } from "../lib/preferences";
@@ -129,7 +130,7 @@ export function VideoShelf({ shelf, onWatchVideo, onOpenCatalog }: {
           <p>{shelf.subtitle}</p>
         </div>
         {(shelf.genre || shelf.id === "new") && (
-          <button type="button" onClick={() => onOpenCatalog(shelf.genre)}>Смотреть все <span>→</span></button>
+          <button type="button" onClick={() => onOpenCatalog(shelf.genre)}>Смотреть все <ChevronRight aria-hidden="true" size={16} /></button>
         )}
       </header>
 
@@ -160,8 +161,8 @@ export function MovieTile({ video, onOpen, label }: { video: VideoListItem; onOp
           : <span className="movie-placeholder">V</span>}
         <span className="movie-shade" />
         {label && <span className="movie-kind">{label}</span>}
-        {video.average_rating != null && <strong className="movie-rating">★ {video.average_rating.toFixed(1)}</strong>}
-        <span className="movie-play" aria-hidden="true">▶</span>
+        {video.average_rating != null && <strong className="movie-rating"><Star aria-hidden="true" size={12} fill="currentColor" /> {video.average_rating.toFixed(1)}</strong>}
+        <span className="movie-play" aria-hidden="true"><Play size={16} fill="currentColor" /></span>
         <span className="movie-copy">
           <strong>{video.name}</strong>
           <small>{video.release_year} · {video.genres.slice(0, 2).join(" · ") || formatDuration(video.duration_seconds)}</small>

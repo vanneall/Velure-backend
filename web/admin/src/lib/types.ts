@@ -1,4 +1,5 @@
 export type VideoStatus = "UPLOADING" | "PROCESSING" | "READY" | "FAILED";
+export type ProfileImageKind = "avatar" | "wallpaper";
 
 export interface VideoMetadata {
   id: string;
@@ -127,6 +128,50 @@ export interface VideoReviewListResponse {
   items: VideoReview[];
 }
 
+export interface UserProfileReview {
+  review_id: string;
+  video_id: string;
+  title: string;
+  preview_url: string | null;
+  release_year: number;
+  user_rating: number;
+  comment: string | null;
+}
+
+export interface UserProfileReviewsResponse {
+  items: UserProfileReview[];
+}
+
+export interface UserRatingDistributionItem {
+  rating: number;
+  count: number;
+}
+
+export interface UserRatingStatistics {
+  average_rating: number;
+  ratings_count: number;
+  completed_videos_count: number;
+  watched_seconds: number;
+  distribution: UserRatingDistributionItem[];
+}
+
+export interface UserRatingItem {
+  review_id: string;
+  user_rating: number;
+  rated_at: string;
+  comment: string | null;
+  video: {
+    id: string;
+    title: string;
+    preview_url: string | null;
+    release_year: number;
+  };
+}
+
+export interface UserRatingsResponse {
+  items: UserRatingItem[];
+}
+
 export interface Genre {
   id: string;
   name: string;
@@ -148,6 +193,7 @@ export interface UserProfile {
   firstName?: string;
   lastName?: string;
   avatarUrl?: string | null;
+  wallpaperUrl?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }

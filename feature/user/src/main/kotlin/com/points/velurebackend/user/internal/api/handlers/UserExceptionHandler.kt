@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.multipart.MaxUploadSizeExceededException
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
@@ -31,6 +32,17 @@ internal class UserExceptionHandler {
             ErrorResponse(
                 code = "USER.EMAIL_ALREADY_EXISTS",
                 description = "Email is already used by another account",
+                details = emptyList(),
+                timestamp = OffsetDateTime.now(ZoneOffset.UTC)
+            )
+        )
+
+    @ExceptionHandler(MaxUploadSizeExceededException::class)
+    fun handleUploadTooLarge(exception: MaxUploadSizeExceededException): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(
+            ErrorResponse(
+                code = "USER.INVALID_PROFILE",
+                description = "Image must be no larger than 10 MB",
                 details = emptyList(),
                 timestamp = OffsetDateTime.now(ZoneOffset.UTC)
             )

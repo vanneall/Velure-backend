@@ -9,7 +9,24 @@ internal data class UpdateUserProfileInput(
     val firstName: String,
     val lastName: String,
     val email: String,
-    val avatarUrl: String?,
+)
+
+internal enum class ProfileImageKind(val key: String) {
+    AVATAR("avatar"),
+    WALLPAPER("wallpaper")
+}
+
+internal data class UpdateProfileImageUrlInput(
+    val userId: UUID,
+    val imageKind: ProfileImageKind,
+    val url: String?
+)
+
+internal data class UploadProfileImageInput(
+    val userId: UUID,
+    val imageKind: ProfileImageKind,
+    val contentType: String?,
+    val bytes: ByteArray
 )
 
 internal data class UserProfileReviewsInput(
@@ -24,6 +41,20 @@ internal data class UserProfile(
     val lastName: String,
     val email: String,
     val avatarUrl: URI?,
+    val wallpaperUrl: URI?,
+    val createdAt: Instant,
+    val updatedAt: Instant
+)
+
+internal data class UserProfileRecord(
+    val id: UUID,
+    val firstName: String,
+    val lastName: String,
+    val email: String,
+    val avatarUrl: String?,
+    val avatarObjectKey: String?,
+    val wallpaperUrl: String?,
+    val wallpaperObjectKey: String?,
     val createdAt: Instant,
     val updatedAt: Instant
 )

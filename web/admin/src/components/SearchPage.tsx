@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ChevronRight, Search } from "lucide-react";
 import { getActor, getActors, getGenres, getVideos } from "../lib/api";
 import type { Actor, ActorListItem, Genre, VideoListItem } from "../lib/types";
 import { ActorDetailsModal } from "./ActorDetailsModal";
@@ -160,14 +161,14 @@ export function SearchPage({ query, onSearch, onWatchVideo, onOpenGenre }: Searc
         <h1>Поиск</h1>
         <p>Найдите фильм, актёра или жанр в одном месте.</p>
         <form role="search" onSubmit={submit}>
-          <span aria-hidden="true">⌕</span>
+          <Search aria-hidden="true" size={19} />
           <input type="search" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Название фильма, имя актёра или жанр" aria-label="Поиск по медиатеке" autoComplete="off" maxLength={255} />
           <button className="button button-primary" type="submit">Найти</button>
         </form>
       </header>
 
       {!query.trim() ? (
-        <div className="search-page-empty"><span aria-hidden="true">⌕</span><h2>Что будем искать?</h2><p>Введите название фильма, имя актёра или жанр.</p></div>
+        <div className="search-page-empty"><span aria-hidden="true"><Search size={38} /></span><h2>Что будем искать?</h2><p>Введите название фильма, имя актёра или жанр.</p></div>
       ) : (
         <div className="search-results" aria-busy={loading}>
           <p className="search-results-query">Результаты по запросу <strong>«{query.trim()}»</strong></p>
@@ -196,12 +197,12 @@ export function SearchPage({ query, onSearch, onWatchVideo, onOpenGenre }: Searc
           {(genres.length > 0 || genreError) && <section className="search-result-section" aria-labelledby="search-genres-title">
             <div className="search-section-heading"><div><h2 id="search-genres-title">Жанры</h2><span>Подборки фильмов</span></div><small>{genres.length} найдено</small></div>
             {genreError && <p className="alert error" role="alert">{genreError}</p>}
-            {genres.length > 0 && <div className="search-genre-list">{genres.map((genre) => <button key={genre.id} type="button" onClick={() => onOpenGenre(genre.name)}>{genre.name}<span aria-hidden="true">→</span></button>)}</div>}
+            {genres.length > 0 && <div className="search-genre-list">{genres.map((genre) => <button key={genre.id} type="button" onClick={() => onOpenGenre(genre.name)}>{genre.name}<ChevronRight aria-hidden="true" size={16} /></button>)}</div>}
           </section>}
 
           {loading && <p className="search-loading" role="status">Ищем в медиатеке…</p>}
           {!loading && videos.length === 0 && actors.length === 0 && genres.length === 0 && !videoError && !actorError && !genreError && (
-            <div className="search-page-empty"><span aria-hidden="true">⌕</span><h2>Ничего не нашли</h2><p>Попробуйте другой запрос или проверьте написание.</p></div>
+            <div className="search-page-empty"><span aria-hidden="true"><Search size={38} /></span><h2>Ничего не нашли</h2><p>Попробуйте другой запрос или проверьте написание.</p></div>
           )}
         </div>
       )}

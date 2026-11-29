@@ -140,13 +140,13 @@ components:
           type: number
           format: double
           minimum: 1
-          maximum: 5
+          maximum: 10
           nullable: true
         ratings_count: { type: integer, format: int64, minimum: 0 }
         user_rating:
           type: integer
           minimum: 1
-          maximum: 5
+          maximum: 10
           nullable: true
         user_review_comment:
           type: string

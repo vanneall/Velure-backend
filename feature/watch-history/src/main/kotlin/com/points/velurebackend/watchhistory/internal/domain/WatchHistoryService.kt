@@ -8,7 +8,9 @@ import com.points.velurebackend.video.VideoCatalogItem
 import com.points.velurebackend.watchhistory.internal.data.WatchHistoryId
 import com.points.velurebackend.watchhistory.internal.data.WatchHistoryRepository
 import com.points.velurebackend.core.logging.Loggable
-import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Pageable
+import org.springframework.data.domain.Slice
+import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.Locale
@@ -63,30 +65,31 @@ internal class WatchHistoryService(
     @Transactional(readOnly = true)
     fun getVideos(
         userId: UUID,
-        page: Int,
-        size: Int,
+        limit: Int,
+        offset: Int,
         query: String?,
         genre: String?
     ): List<WatchHistoryItem> {
-        validatePage(page, size)
+        validatePagination(limit, offset)
         val normalizedQuery = normalize(query)
         val normalizedGenre = normalize(genre)
         if (normalizedQuery != null && normalizedQuery.length > MAX_QUERY_LENGTH) invalid("Search query is too long")
         if (normalizedGenre != null && normalizedGenre.length > MAX_GENRE_LENGTH) invalid("Genre is too long")
 
-        val pageable = PageRequest.of(page, size)
-        val videoIds = when {
+        val pageable = OffsetLimitPageable(offset = offset, limit = limit)
+        val videoIdSlice: Slice<UUID> = when {
             normalizedQuery != null && normalizedGenre != null ->
                 repository.searchVideoIdsByGenre(userId, normalizedQuery, normalizedGenre, pageable)
             normalizedQuery != null -> repository.searchVideoIds(userId, normalizedQuery, pageable)
             normalizedGenre != null -> repository.findVideoIdsByGenre(userId, normalizedGenre, pageable)
             else -> repository.findVideoIds(userId, pageable)
         }
+        val videoIds = videoIdSlice.content
         val progress = findProgress(userId, videoIds)
         val items = videos.findByIds(videoIds).mapNotNull { video ->
             progress[video.id]?.let { WatchHistoryItem(video, it) }
         }
-        logger.debug { "Watch history listed: user_id=$userId, page=$page, size=$size, result_count=${items.size}" }
+        logger.debug { "Watch history listed: user_id=$userId, limit=$limit, offset=$offset, result_count=${items.size}" }
         return items
     }
 
@@ -114,9 +117,9 @@ internal class WatchHistoryService(
     private fun completionThreshold(durationSeconds: Long): Long =
         (durationSeconds * COMPLETION_PERCENT + 99) / 100
 
-    private fun validatePage(page: Int, size: Int) {
-        if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
-            invalid("Page must be non-negative and size must be between 1 and $MAX_PAGE_SIZE")
+    private fun validatePagination(limit: Int, offset: Int) {
+        if (offset < 0 || limit !in 1..MAX_PAGE_SIZE) {
+            invalid("Offset must be non-negative and limit must be between 1 and $MAX_PAGE_SIZE")
         }
     }
 
@@ -134,6 +137,22 @@ internal class WatchHistoryService(
         const val MAX_QUERY_LENGTH = 255
         const val MAX_GENRE_LENGTH = 100
     }
+}
+
+private data class OffsetLimitPageable(
+    private val offset: Int,
+    private val limit: Int,
+    private val sort: Sort = Sort.unsorted()
+) : Pageable {
+    override fun getPageNumber(): Int = offset / limit
+    override fun getPageSize(): Int = limit
+    override fun getOffset(): Long = offset.toLong()
+    override fun getSort(): Sort = sort
+    override fun next(): Pageable = OffsetLimitPageable(offset + limit, limit, sort)
+    override fun previousOrFirst(): Pageable = if (hasPrevious()) OffsetLimitPageable(offset - limit, limit, sort) else first()
+    override fun first(): Pageable = OffsetLimitPageable(0, limit, sort)
+    override fun withPage(pageNumber: Int): Pageable = OffsetLimitPageable(pageNumber * limit, limit, sort)
+    override fun hasPrevious(): Boolean = offset > 0
 }
 
 internal data class WatchHistoryItem(

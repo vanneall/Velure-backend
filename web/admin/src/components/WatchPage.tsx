@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { ChevronDown, CirclePlay, ClockArrowDown, ClockArrowUp, Pause, Play, Star, X } from "lucide-react";
 import Hls from "hls.js";
 import {
   addToWatchLater,
@@ -521,7 +522,7 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
     event.preventDefault();
     if (!video) return;
     if (reviewRating < 1 || reviewRating > 5) {
-      setReviewError("Выберите оценку от 1 до 5.");
+      setReviewError("Выберите оценку от 1 до 10.");
       return;
     }
 
@@ -581,9 +582,7 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
     >
       <article className="watch-modal">
         <button className="watch-close" type="button" onClick={onClose} aria-label="Закрыть страницу фильма" title="Закрыть (Esc)">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-            <path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
+          <X aria-hidden="true" size={22} />
         </button>
 
         {error && <div className="alert error watch-overlay-error">{error}</div>}
@@ -616,7 +615,7 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
           </>
         ) : (
           <div className="player-empty">
-            <span className="play-symbol" aria-hidden="true">▶</span>
+            <CirclePlay className="play-symbol" aria-hidden="true" size={48} />
             <strong>{video ? statusMessage(video.status) : "Видео появится здесь"}</strong>
             <p>
               {video
@@ -639,7 +638,7 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
             aria-label={`Перемотать на ${seekSeconds} секунд назад`}
             title={`Назад на ${seekSeconds} секунд (←)`}
           >
-            <span aria-hidden="true">↶</span>
+            <ClockArrowDown aria-hidden="true" size={18} />
             {seekSeconds} сек
           </button>
           <button
@@ -649,7 +648,7 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
             aria-label={isPlaying ? "Поставить видео на паузу" : "Воспроизвести видео"}
             title={isPlaying ? "Пауза (пробел)" : "Воспроизвести (пробел)"}
           >
-            <span aria-hidden="true">{isPlaying ? "❚❚" : "▶"}</span>
+            {isPlaying ? <Pause aria-hidden="true" size={16} /> : <Play aria-hidden="true" size={16} fill="currentColor" />}
             {isPlaying ? "Пауза" : "Смотреть"}
           </button>
           <button
@@ -660,7 +659,7 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
             title={`Вперёд на ${seekSeconds} секунд (→)`}
           >
             {seekSeconds} сек
-            <span aria-hidden="true">↷</span>
+            <ClockArrowUp aria-hidden="true" size={18} />
           </button>
           <label className="seek-timeline">
             <span className="sr-only">Позиция воспроизведения</span>
@@ -694,7 +693,7 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
               <span>{video.release_year}</span>
               <span>{video.age_rating}+</span>
               <span>{formatTime(video.duration_seconds ?? duration)}</span>
-              {video.average_rating !== null && <span className="movie-fact-rating">★ {video.average_rating.toFixed(1)}</span>}
+              {video.average_rating !== null && <span className="movie-fact-rating"><Star aria-hidden="true" size={14} fill="currentColor" /> {video.average_rating.toFixed(1)}</span>}
               {video.genres.map((genre) => <span key={genre}>{genre}</span>)}
             </div>
 
@@ -719,7 +718,7 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
 
           <aside className="movie-details-actions">
             <div className="watch-rating-summary" aria-label={ratingSummaryLabel(video)}>
-              <span aria-hidden="true">★</span>
+              <Star aria-hidden="true" size={16} fill="currentColor" />
               <strong>{video.average_rating?.toFixed(1) ?? "—"}</strong>
               <small>{formatReviewCount(video.ratings_count)}</small>
             </div>
@@ -775,7 +774,7 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
             </div>
             <div className="reviews-overview-actions">
               {video.average_rating !== null && (
-                <strong><span aria-hidden="true">★</span> {video.average_rating.toFixed(1)}</strong>
+                <strong><Star aria-hidden="true" size={14} fill="currentColor" /> {video.average_rating.toFixed(1)}</strong>
               )}
               <button
                 type="button"
@@ -792,22 +791,22 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
           {showReviewForm && (
             <div className="review-editor">
               <form onSubmit={(event) => void submitReview(event)}>
-                <div className="review-stars" role="radiogroup" aria-label="Оценка от 1 до 5">
-                  {[1, 2, 3, 4, 5].map((rating) => (
+                <div className="review-stars" role="radiogroup" aria-label="Оценка от 1 до 10">
+                  {Array.from({ length: 10 }, (_, index) => index + 1).map((rating) => (
                     <button
                       key={rating}
                       type="button"
                       role="radio"
                       aria-checked={reviewRating === rating}
-                      aria-label={`${rating} из 5`}
+                      aria-label={`${rating} из 10`}
                       className={rating <= reviewRating ? "active" : ""}
                       onClick={() => setReviewRating(rating)}
                       disabled={savingReview || deletingReview}
                     >
-                      ★
+                      <Star size={22} fill={rating <= reviewRating ? "currentColor" : "none"} />
                     </button>
                   ))}
-                  <output>{reviewRating > 0 ? `${reviewRating}/5` : "Не выбрано"}</output>
+                  <output>{reviewRating > 0 ? `${reviewRating}/10` : "Не выбрано"}</output>
                 </div>
                 <label className="review-comment-field">
                   <span>Комментарий · необязательно</span>
@@ -861,9 +860,9 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
                       <span className="review-author-avatar" aria-hidden="true">{review.user_id === currentUserId ? "В" : (review.author_name?.trim()[0] ?? "З")}</span>
                       <strong>{review.user_id === currentUserId ? "Ваш отзыв" : review.author_name?.trim() || "Зритель"}</strong>
                     </div>
-                    <div className="review-item-rating" aria-label={`Оценка ${review.rating} из 5`}>
-                      <span aria-hidden="true">{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</span>
-                      <strong>{review.rating} из 5</strong>
+                    <div className="review-item-rating" aria-label={`Оценка ${review.rating} из 10`}>
+                      <span aria-hidden="true">{Array.from({ length: 10 }, (_, index) => <Star key={index} size={13} fill={index < review.rating ? "currentColor" : "none"} />)}</span>
+                      <strong>{review.rating} из 10</strong>
                     </div>
                     <p>{review.comment ?? "Оценка без комментария."}</p>
                     <time dateTime={review.updated_at}>{formatReviewDate(review.updated_at)}</time>
@@ -892,7 +891,7 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
         <summary>
           <span>Техническая информация</span>
           <small>ID, файл, статус и параметры загрузки</small>
-          <span className="technical-details-chevron" aria-hidden="true">⌄</span>
+          <ChevronDown className="technical-details-chevron" aria-hidden="true" size={18} />
         </summary>
         <section className="metadata-strip">
           <button
@@ -1021,7 +1020,7 @@ function formatTime(value: number): string {
 
 function ratingSummaryLabel(video: VideoMetadata): string {
   if (video.average_rating === null) return "У видео пока нет оценок";
-  return `Средняя оценка ${video.average_rating.toFixed(1)} из 5, ${formatReviewCount(video.ratings_count)}`;
+  return `Средняя оценка ${video.average_rating.toFixed(1)} из 10, ${formatReviewCount(video.ratings_count)}`;
 }
 
 function formatReviewCount(count: number): string {

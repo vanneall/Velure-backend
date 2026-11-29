@@ -138,7 +138,7 @@ internal class ReviewService(
         val totalRating = ratingCounts.entries.sumOf { (rating, count) -> rating * count }
 
         return UserRatingSummary(
-            averageRating = if (ratingsCount == 0L) 0.0 else totalRating.toDouble() / ratingsCount * 2,
+            averageRating = if (ratingsCount == 0L) 0.0 else totalRating.toDouble() / ratingsCount,
             ratingsCount = ratingsCount,
             distribution = (MIN_RATING..MAX_RATING).map { rating ->
                 UserRatingDistribution(rating = rating, count = ratingCounts[rating] ?: 0L)
@@ -188,7 +188,7 @@ internal class ReviewService(
 
     private companion object : Loggable() {
         const val MIN_RATING = 1
-        const val MAX_RATING = 5
+        const val MAX_RATING = 10
         const val MIN_REVIEW_PAGE_SIZE = 1
         const val MAX_REVIEW_PAGE_SIZE = 100
     }

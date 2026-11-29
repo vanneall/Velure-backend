@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, ExternalLink, Play, Star, Video } from "lucide-react";
 import {
   addToWatchLater,
   clearWatchHistory,
@@ -83,7 +84,7 @@ export function VideoListPage({
       const response = watchLaterOnly
         ? await getWatchLaterVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre)
         : watchHistoryOnly
-          ? await getWatchHistoryVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre)
+          ? await getWatchHistoryVideos(pageNumber * PAGE_SIZE, PAGE_SIZE, debouncedQuery, selectedGenre)
           : await getVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre);
       pageCache.current.set(cacheKey, response.items);
       return response.items;
@@ -287,7 +288,7 @@ export function VideoListPage({
 
       {!loading && items.length === 0 ? (
         <section className="catalog-empty">
-          <span aria-hidden="true">□</span>
+          <Video aria-hidden="true" size={20} />
           <h2>
             {query
               ? "Ничего не найдено"
@@ -316,14 +317,14 @@ export function VideoListPage({
                     <img src={video.preview_url} alt="" loading="lazy" />
                   )}
                   <span className="video-card-index">{String(page * PAGE_SIZE + index + 1).padStart(2, "0")}</span>
-                  <span className="video-card-play" aria-hidden="true">▶</span>
+                  <span className="video-card-play" aria-hidden="true"><Play size={16} fill="currentColor" /></span>
                   <span className="video-card-duration">{formatDuration(video.duration_seconds)}</span>
                 </button>
                 <div className="video-card-body">
                   <h2 title={video.name}>{video.name}</h2>
                   <p className="video-card-description">{video.description || "Описание не добавлено"}</p>
                   <div className="video-card-rating" aria-label={ratingLabel(video)}>
-                    <span aria-hidden="true">★</span>
+                    <Star aria-hidden="true" size={14} fill="currentColor" />
                     <strong>{video.average_rating?.toFixed(1) ?? "—"}</strong>
                     <small>{formatReviewCount(video.ratings_count ?? 0)}</small>
                   </div>
@@ -349,7 +350,7 @@ export function VideoListPage({
                   {managementMode && <code title={video.id}>{video.id}</code>}
                   <div className="card-actions">
                     <button className="card-open" type="button" onClick={() => onWatchVideo(video.id)}>
-                      Открыть <span aria-hidden="true">↗</span>
+                      Открыть <ExternalLink aria-hidden="true" size={14} />
                     </button>
                     <div className="card-secondary-actions">
                       <button
@@ -393,11 +394,11 @@ export function VideoListPage({
 
       <nav className="pagination" aria-label="Пагинация видео">
         <button type="button" onClick={() => setPage((value) => value - 1)} disabled={page === 0 || loading}>
-          ← Назад
+          <ChevronLeft aria-hidden="true" size={16} /> Назад
         </button>
         <span>{String(page + 1).padStart(2, "0")}</span>
         <button type="button" onClick={() => setPage((value) => value + 1)} disabled={!hasNextPage || loading}>
-          Вперёд →
+          Вперёд <ChevronRight aria-hidden="true" size={16} />
         </button>
       </nav>
     </main>
@@ -441,7 +442,7 @@ function watchProgressLabel(video: VideoListItem): string {
 function ratingLabel(video: VideoListItem): string {
   const count = video.ratings_count ?? 0;
   if (!count || video.average_rating == null) return "У видео пока нет оценок";
-  return `Средняя оценка ${video.average_rating.toFixed(1)} из 5, ${formatReviewCount(count)}`;
+  return `Средняя оценка ${video.average_rating.toFixed(1)} из 10, ${formatReviewCount(count)}`;
 }
 
 function formatReviewCount(count: number): string {

@@ -9,5 +9,4 @@ internal fun UpdateUserProfileRequest.toInput(userId: UUID) = UpdateUserProfileI
     firstName = firstName,
     lastName = lastName,
     email = email,
-    avatarUrl = avatarUrl?.toString(),
 )

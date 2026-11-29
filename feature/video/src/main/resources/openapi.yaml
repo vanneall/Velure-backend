@@ -554,7 +554,7 @@ components:
           type: number
           format: double
           minimum: 1
-          maximum: 5
+          maximum: 10
           nullable: true
           description: Средняя пользовательская оценка; null, если отзывов ещё нет.
         ratings_count:
@@ -564,7 +564,7 @@ components:
         user_rating:
           type: integer
           minimum: 1
-          maximum: 5
+          maximum: 10
           nullable: true
           description: Оценка текущего пользователя; null для гостя или при отсутствии отзыва.
         user_review_comment:
@@ -643,7 +643,7 @@ components:
           type: number
           format: double
           minimum: 1
-          maximum: 5
+          maximum: 10
           nullable: true
         ratings_count:
           type: integer
@@ -652,7 +652,7 @@ components:
         user_rating:
           type: integer
           minimum: 1
-          maximum: 5
+          maximum: 10
           nullable: true
         user_review_comment:
           type: string

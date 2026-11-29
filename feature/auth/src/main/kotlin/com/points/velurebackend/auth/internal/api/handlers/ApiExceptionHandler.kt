@@ -10,10 +10,13 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 @RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
 internal class ApiExceptionHandler {
 
     @ExceptionHandler(AuthException::class)

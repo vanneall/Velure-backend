@@ -1,4 +1,5 @@
 import { defaultPreferences, type Preferences } from "../lib/preferences";
+import { Clapperboard, MonitorCog, Play } from "lucide-react";
 
 interface SettingsPageProps {
   value: Preferences;
@@ -17,7 +18,7 @@ export function SettingsPage({ value, onChange, onReset }: SettingsPageProps) {
 
       <div className="settings-grid">
         <section className="settings-panel">
-          <div className="settings-panel-heading"><span aria-hidden="true">◐</span><div><h2>Внешний вид</h2><p>Настройте настроение и плотность интерфейса.</p></div></div>
+          <div className="settings-panel-heading"><span aria-hidden="true"><MonitorCog /></span><div><h2>Внешний вид</h2><p>Настройте настроение и плотность интерфейса.</p></div></div>
           <label className="settings-field">
             <span><strong>Тема</strong><small>Системная переключается вместе с устройством.</small></span>
             <select value={value.theme} onChange={(event) => onChange({ theme: event.target.value as Preferences["theme"] })}>
@@ -45,14 +46,14 @@ export function SettingsPage({ value, onChange, onReset }: SettingsPageProps) {
         </section>
 
         <section className="settings-panel">
-          <div className="settings-panel-heading"><span aria-hidden="true">▣</span><div><h2>Главная страница</h2><p>Выберите полки, которые хотите видеть.</p></div></div>
+          <div className="settings-panel-heading"><span aria-hidden="true"><Clapperboard /></span><div><h2>Главная страница</h2><p>Выберите полки, которые хотите видеть.</p></div></div>
           <Toggle label="Продолжить просмотр" description="Фильмы, которые вы начали смотреть." checked={value.showContinue} onChange={(showContinue) => onChange({ showContinue })} />
           <Toggle label="Новинки" description="Недавно добавленные фильмы." checked={value.showNewest} onChange={(showNewest) => onChange({ showNewest })} />
           <Toggle label="Жанры" description="Подборки фильмов по жанрам." checked={value.showGenres} onChange={(showGenres) => onChange({ showGenres })} />
         </section>
 
         <section className="settings-panel">
-          <div className="settings-panel-heading"><span aria-hidden="true">▶</span><div><h2>Просмотр</h2><p>Управление фильмом и действиями в каталоге.</p></div></div>
+          <div className="settings-panel-heading"><span aria-hidden="true"><Play /></span><div><h2>Просмотр</h2><p>Управление фильмом и действиями в каталоге.</p></div></div>
           <label className="settings-field">
             <span><strong>Шаг перемотки</strong><small>Кнопки плеера и стрелки на клавиатуре.</small></span>
             <select value={value.seekSeconds} onChange={(event) => onChange({ seekSeconds: Number(event.target.value) as Preferences["seekSeconds"] })}>

@@ -17,7 +17,7 @@ internal class ReviewValidator {
 
     private companion object {
         const val MIN_RATING = 1
-        const val MAX_RATING = 5
+        const val MAX_RATING = 10
         const val MAX_COMMENT_LENGTH = 255
     }
 }

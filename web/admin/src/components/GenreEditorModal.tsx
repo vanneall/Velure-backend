@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Play, X } from "lucide-react";
 import { getVideo, getVideos } from "../lib/api";
 import type { Genre, VideoListItem } from "../lib/types";
 
@@ -129,7 +130,7 @@ export function GenreEditorModal({ genre, genres, initialVideos, onClose, onSave
             <p>Назовите жанр и выберите фильмы, которые в него входят.</p>
           </div>
           <button className="genre-editor-close" type="button" onClick={onClose} disabled={saving} aria-label="Закрыть окно жанра">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            <X aria-hidden="true" size={21} />
           </button>
         </header>
 
@@ -146,7 +147,7 @@ export function GenreEditorModal({ genre, genres, initialVideos, onClose, onSave
                 <div className="genre-selected-films">
                   {selected.map((video) => (
                     <button type="button" key={video.id} onClick={() => toggleVideo(video.id)} disabled={saving} title="Убрать из жанра">
-                      {video.name}<span aria-hidden="true">×</span>
+                      {video.name}<X aria-hidden="true" size={14} />
                     </button>
                   ))}
                 </div>
@@ -161,7 +162,7 @@ export function GenreEditorModal({ genre, genres, initialVideos, onClose, onSave
             <div className="genre-movie-list" aria-busy={loadingVideos}>
               {results.map((video) => (
                 <label className="genre-movie-option" key={video.id}>
-                  <span className="genre-movie-preview">{video.preview_url ? <img src={video.preview_url} alt="" loading="lazy" /> : <span aria-hidden="true">▶</span>}</span>
+                  <span className="genre-movie-preview">{video.preview_url ? <img src={video.preview_url} alt="" loading="lazy" /> : <Play aria-hidden="true" size={20} />}</span>
                   <span className="genre-movie-copy"><strong>{video.name}</strong><small>{video.release_year || "Год не указан"}</small></span>
                   <input type="checkbox" checked={selectedIds.has(video.id)} onChange={() => toggleVideo(video.id)} disabled={saving} aria-label={`Добавить «${video.name}» в жанр`} />
                 </label>

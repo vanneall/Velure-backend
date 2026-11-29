@@ -41,5 +41,6 @@ out/
 
 ### Web admin ###
 **/node_modules/
+**/.pnpm-store/
 web/admin/dist/
 *.tsbuildinfo

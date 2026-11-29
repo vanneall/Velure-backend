@@ -45,6 +45,122 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/UserNotFound' }
         '409': { $ref: '#/components/responses/EmailConflict' }
+  /api/v1/profile/avatar:
+    put:
+      operationId: putApiV1ProfileAvatarUpload
+      summary: Загрузить аватар текущего пользователя
+      tags: [UserProfile]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Аватар загружен, возвращена свежая ссылка на изображение.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfileResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/UserNotFound' }
+    delete:
+      operationId: deleteApiV1ProfileAvatar
+      summary: Удалить аватар текущего пользователя
+      tags: [UserProfile]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Аватар удалён.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfileResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/UserNotFound' }
+  /api/v1/profile/avatar/url:
+    put:
+      operationId: putApiV1ProfileAvatarUrl
+      summary: Установить URL аватара
+      tags: [UserProfile]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfileImageUrlRequest' }
+      responses:
+        '200':
+          description: Аватар обновлён.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfileResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/UserNotFound' }
+  /api/v1/profile/wallpaper:
+    put:
+      operationId: putApiV1ProfileWallpaperUpload
+      summary: Загрузить обои профиля
+      tags: [UserProfile]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Обои загружены, возвращена свежая ссылка на изображение.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfileResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/UserNotFound' }
+    delete:
+      operationId: deleteApiV1ProfileWallpaper
+      summary: Удалить обои профиля
+      tags: [UserProfile]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Обои удалены.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfileResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/UserNotFound' }
+  /api/v1/profile/wallpaper/url:
+    put:
+      operationId: putApiV1ProfileWallpaperUrl
+      summary: Установить URL обоев профиля
+      tags: [UserProfile]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfileImageUrlRequest' }
+      responses:
+        '200':
+          description: Обои обновлены.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfileResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/UserNotFound' }
   /api/v1/profile/reviews:
     get:
       operationId: getApiV1ProfileReviews
@@ -133,11 +249,14 @@ components:
           type: string
           format: email
           maxLength: 320
-        avatar_url:
+    UpdateProfileImageUrlRequest:
+      type: object
+      required: [url]
+      properties:
+        url:
           type: string
           format: uri
-          nullable: true
-          description: Публичный URL изображения профиля; null удаляет аватар.
+          description: HTTP(S) URL изображения.
     UserProfileResponse:
       type: object
       required: [id, first_name, last_name, email, created_at, updated_at]
@@ -147,6 +266,10 @@ components:
         last_name: { type: string }
         email: { type: string, format: email }
         avatar_url:
+          type: string
+          format: uri
+          nullable: true
+        wallpaper_url:
           type: string
           format: uri
           nullable: true
@@ -171,7 +294,7 @@ components:
           format: uri
           nullable: true
         release_year: { type: integer }
-        user_rating: { type: integer, minimum: 1, maximum: 5 }
+        user_rating: { type: integer, minimum: 1, maximum: 10 }
         comment:
           type: string
           maxLength: 255
@@ -199,7 +322,7 @@ components:
       type: object
       required: [rating, count]
       properties:
-        rating: { type: integer, minimum: 1, maximum: 5 }
+        rating: { type: integer, minimum: 1, maximum: 10 }
         count: { type: integer, format: int64 }
     UserRatingsResponse:
       type: object
@@ -213,7 +336,7 @@ components:
       required: [review_id, user_rating, rated_at, video]
       properties:
         review_id: { type: string, format: uuid }
-        user_rating: { type: integer, minimum: 1, maximum: 5 }
+        user_rating: { type: integer, minimum: 1, maximum: 10 }
         rated_at: { type: string, format: date-time }
         comment: { type: string, maxLength: 255, nullable: true }
         video: { $ref: '#/components/schemas/UserRatedVideoResponse' }
@@ -245,6 +368,11 @@ components:
   responses:
     BadRequest:
       description: Некорректные данные профиля.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    PayloadTooLarge:
+      description: Изображение превышает 10 МБ.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Play, Star, X } from "lucide-react";
 import { getActorVideos } from "../lib/api";
 import type { Actor, ActorFilm, ActorListItem } from "../lib/types";
 
@@ -115,7 +116,7 @@ export function ActorDetailsModal({ preview, actor, loading, error, onClose, onR
     <div className="actor-profile-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="actor-profile-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Актёр ${name}`}>
         <button className="actor-profile-close" ref={closeRef} type="button" onClick={onClose} aria-label="Закрыть карточку актёра">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          <X aria-hidden="true" size={21} />
         </button>
         <div className="actor-profile-hero">
           <div className="actor-profile-photo">{avatarUrl ? <img src={avatarUrl} alt="" /> : <span>{initials(name)}</span>}</div>
@@ -146,8 +147,8 @@ export function ActorDetailsModal({ preview, actor, loading, error, onClose, onR
             <label className="actor-film-search"><span className="visually-hidden">Поиск по фильмам актёра</span><input type="search" value={filmQuery} onChange={(event) => setFilmQuery(event.target.value)} placeholder="Найти фильм в фильмографии" /></label>
             {films.length > 0 ? <div className="actor-film-row">{films.map((film) => (
               <button className="actor-film-tile" type="button" key={film.id} onClick={() => watchVideo(film.id)} aria-label={`Открыть фильм «${film.title}»`}>
-                <span className="actor-film-art">{film.preview_url ? <img src={film.preview_url} alt="" loading="lazy" /> : <span className="actor-film-placeholder">▶</span>}</span>
-                <span className="actor-film-copy"><strong>{film.title}</strong><small>{film.release_year}{film.rating != null ? ` · ★ ${film.rating.toFixed(1)}` : " · Без оценок"}</small></span>
+                <span className="actor-film-art">{film.preview_url ? <img src={film.preview_url} alt="" loading="lazy" /> : <span className="actor-film-placeholder"><Play aria-hidden="true" size={20} /></span>}</span>
+                <span className="actor-film-copy"><strong>{film.title}</strong><small>{film.release_year}{film.rating != null ? <> · <Star aria-hidden="true" size={12} fill="currentColor" /> {film.rating.toFixed(1)}</> : " · Без оценок"}</small></span>
               </button>
             ))}</div> : <p className="actor-profile-muted">{filmsLoading ? "Загружаем фильмы…" : activeFilmQuery ? "Фильмы по этому запросу не найдены." : "Фильмов с участием актёра пока нет."}</p>}
             {filmsError && <div className="actor-profile-error" role="alert"><span>{filmsError}</span><button className="button button-ghost" type="button" onClick={() => setFilmReload((current) => current + 1)}>Повторить</button></div>}

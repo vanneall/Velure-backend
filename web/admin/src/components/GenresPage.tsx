@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Clapperboard, Plus, Search } from "lucide-react";
 import { createGenre, deleteGenre, getGenres, getVideos, updateGenre } from "../lib/api";
 import type { Genre, VideoListItem } from "../lib/types";
 import { GenreEditorModal } from "./GenreEditorModal";
@@ -100,7 +101,7 @@ export function GenresPage({ onWatchVideo, onOpenCatalog, managementMode = false
           </div>
           <div className="genres-library-tools">
             <label className="genres-search">
-              <span aria-hidden="true">⌕</span>
+              <Search aria-hidden="true" size={19} />
               <input
                 type="search"
                 value={search}
@@ -166,10 +167,10 @@ export function GenresPage({ onWatchVideo, onOpenCatalog, managementMode = false
       <section className="genres-manager">
         <div className="genres-manager-toolbar">
           <label className="genres-search">
-            <span aria-hidden="true">⌕</span>
+            <Search aria-hidden="true" size={22} />
             <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Поиск жанров" aria-label="Поиск жанров" />
           </label>
-          <button className="button button-primary" type="button" onClick={() => setEditor("new")}>+ Создать жанр</button>
+          <button className="button button-primary" type="button" onClick={() => setEditor("new")}><Plus aria-hidden="true" size={16} /> Создать жанр</button>
         </div>
 
         {error && <div className="alert error wide-alert">{error}</div>}
@@ -217,11 +218,7 @@ function GenreEmptyState({ searched, query = "", onAction }: { searched: boolean
   return (
     <div className="genres-library-empty genre-empty-state">
       <span className="genre-empty-art" aria-hidden="true">
-        <svg viewBox="0 0 96 96" fill="none">
-          <rect x="20" y="22" width="56" height="52" rx="11" stroke="currentColor" strokeWidth="3" />
-          <path d="M33 23v50M63 23v50M21 37h11m-11 22h11m32-22h11m-11 22h11" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-          <path d="m42 41 16 7-16 7V41Z" fill="currentColor" />
-        </svg>
+        <Clapperboard size={54} strokeWidth={1.5} />
       </span>
       <h2>{searched ? "Жанр не найден" : "Жанров пока нет"}</h2>
       <p>{searched ? `По запросу «${query.trim()}» ничего не нашлось. Попробуйте другое название.` : "Создайте первый жанр и соберите в нём фильмы — здесь появится новая подборка."}</p>

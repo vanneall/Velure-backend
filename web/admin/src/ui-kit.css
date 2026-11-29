@@ -1,0 +1,470 @@
+/* Velure UI kit. Values are centralized here so every existing screen shares one visual system. */
+:root {
+  --ui-bg: #08090d;
+  --ui-surface: #111318;
+  --ui-surface-raised: #1b1e25;
+  --ui-surface-hover: #252a33;
+  --ui-text: #f6f7f9;
+  --ui-text-muted: #a4aab5;
+  --ui-accent: #f1d986;
+  --ui-accent-hover: #ffe6a0;
+  --ui-accent-text: #17150e;
+  --ui-danger: #ff8b8b;
+  --ui-radius-sm: 10px;
+  --ui-radius-md: 16px;
+  --ui-radius-lg: 24px;
+  --ui-radius-xl: 32px;
+  --ui-radius-pill: 999px;
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-space-12: 48px;
+  --ui-text-xs: 12px;
+  --ui-text-sm: 14px;
+  --ui-text-md: 16px;
+  --ui-text-lg: 20px;
+  --ui-text-xl: 28px;
+  --ui-text-display: clamp(32px, 4vw, 52px);
+
+  --md-sys-color-primary: var(--ui-accent);
+  --md-sys-color-on-primary: var(--ui-accent-text);
+  --md-sys-color-primary-container: #3a3321;
+  --md-sys-color-on-primary-container: #fff0bf;
+  --md-sys-color-secondary-container: var(--ui-surface-raised);
+  --md-sys-color-on-secondary-container: var(--ui-text);
+  --md-sys-color-surface: var(--ui-bg);
+  --md-sys-color-surface-container-low: var(--ui-surface);
+  --md-sys-color-surface-container: var(--ui-surface-raised);
+  --md-sys-color-surface-container-high: var(--ui-surface-hover);
+  --md-sys-color-surface-container-highest: #343944;
+  --md-sys-color-on-surface: var(--ui-text);
+  --md-sys-color-on-surface-variant: var(--ui-text-muted);
+  --md-sys-color-outline: #626977;
+  --md-sys-color-outline-variant: #343943;
+  --md-sys-color-error: var(--ui-danger);
+  --md-sys-color-error-container: #4b2529;
+  --md-sys-shadow: rgba(0, 0, 0, .55);
+  --md-shape-small: var(--ui-radius-sm);
+  --md-shape-medium: var(--ui-radius-md);
+  --md-shape-large: var(--ui-radius-lg);
+  --md-shape-extra-large: var(--ui-radius-xl);
+  --md-shape-full: var(--ui-radius-pill);
+  --body-glow: rgba(241, 217, 134, .035);
+  --acid-dark: #c8ad60;
+  --ink: var(--ui-bg);
+  --paper: var(--ui-text);
+  --muted: var(--ui-text-muted);
+  --line: var(--md-sys-color-outline-variant);
+  --acid: var(--ui-accent);
+  --danger: var(--ui-danger);
+  color: var(--ui-text);
+  background: var(--ui-bg);
+  color-scheme: dark;
+  font-family: Inter, sans-serif;
+}
+
+:root[data-theme="light"] {
+  --ui-bg: #f8f8f5;
+  --ui-surface: #ffffff;
+  --ui-surface-raised: #eeefed;
+  --ui-surface-hover: #e3e5e3;
+  --ui-text: #15181d;
+  --ui-text-muted: #616874;
+  --ui-accent: #776126;
+  --ui-accent-hover: #624e1a;
+  --ui-accent-text: #ffffff;
+  --ui-danger: #b83e49;
+  --md-sys-color-primary: var(--ui-accent);
+  --md-sys-color-on-primary: var(--ui-accent-text);
+  --md-sys-color-primary-container: #f5e9be;
+  --md-sys-color-on-primary-container: #3e3219;
+  --md-sys-color-secondary-container: var(--ui-surface-raised);
+  --md-sys-color-on-secondary-container: var(--ui-text);
+  --md-sys-color-surface: var(--ui-bg);
+  --md-sys-color-surface-container-low: var(--ui-surface);
+  --md-sys-color-surface-container: var(--ui-surface-raised);
+  --md-sys-color-surface-container-high: var(--ui-surface-hover);
+  --md-sys-color-surface-container-highest: #d3d6d8;
+  --md-sys-color-on-surface: var(--ui-text);
+  --md-sys-color-on-surface-variant: var(--ui-text-muted);
+  --md-sys-color-outline: #777d85;
+  --md-sys-color-outline-variant: #d7dadd;
+  --md-sys-color-error: var(--ui-danger);
+  --md-sys-color-error-container: #f9dfe1;
+  --md-sys-shadow: rgba(21, 24, 29, .13);
+  --body-glow: rgba(196, 164, 73, .04);
+  color-scheme: light;
+}
+
+body { background: var(--ui-bg); }
+button, input, textarea, select { font-family: Inter, sans-serif; }
+h1, h2, h3 { color: var(--ui-text); letter-spacing: -.035em; }
+h1 { font-size: var(--ui-text-display); line-height: 1.08; font-weight: 700; }
+h2 { line-height: 1.18; font-weight: 700; }
+p { line-height: 1.55; }
+
+/* Common components: action, field, surface, navigation and media tile. */
+.button, .auth-submit, .profile-action {
+  border-radius: var(--ui-radius-pill);
+  font-size: var(--ui-text-sm);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.button-primary, .auth-submit {
+  border: 0;
+  background: var(--ui-accent);
+  color: var(--ui-accent-text);
+}
+.button-primary:hover:not(:disabled), .auth-submit:hover:not(:disabled) { background: var(--ui-accent-hover); }
+.button-secondary, .button-ghost, .profile-action {
+  border: 0;
+  background: var(--ui-surface-raised);
+  color: var(--ui-text);
+}
+.button-secondary:hover:not(:disabled), .button-ghost:hover:not(:disabled), .profile-action:hover:not(:disabled) {
+  background: var(--ui-surface-hover);
+}
+.button-danger { border: 0; background: var(--md-sys-color-error-container); color: var(--ui-danger); }
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select) {
+  border-color: transparent;
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-raised);
+  color: var(--ui-text);
+}
+:where(input, textarea, select)::placeholder { color: var(--ui-text-muted); }
+:where(input, textarea, select):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+
+.app-header {
+  border-bottom: 0;
+  background: color-mix(in srgb, var(--ui-bg) 92%, transparent);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .12);
+}
+:root[data-theme="light"] .app-header { box-shadow: 0 10px 28px rgba(21, 24, 29, .06); }
+.brand-mark { border-radius: var(--ui-radius-sm); }
+.main-nav a.active::after { height: 2px; border-radius: var(--ui-radius-pill); }
+.management-nav { border: 0; background: var(--ui-bg); }
+.header-search, .search-page-heading form, .genres-search, .actor-film-search input { border-color: transparent; background: var(--ui-surface-raised); }
+.auth-visual { border-right: 0; background: radial-gradient(circle at 20% 80%, #2b2631, transparent 55%), var(--ui-bg); }
+:root[data-theme="light"] .auth-visual { background: radial-gradient(circle at 20% 80%, #eee2c0, transparent 55%), var(--ui-bg); }
+.auth-visual::after { border-color: transparent; }
+.auth-signal span { border-color: transparent; border-radius: var(--ui-radius-sm); background: var(--ui-surface-raised); }
+.auth-signal span:first-child { border-color: transparent; background: var(--md-sys-color-primary-container); }
+.auth-form-panel { background: var(--ui-surface); }
+.profile-cover-user h1 {
+  color: #fff;
+  mix-blend-mode: difference;
+  text-shadow: none;
+}
+
+.movie-tile, .movie-art, .video-card, .actor-card, .actor-feature-card, .genre-card,
+.manage-tile, .settings-panel, .profile-card, .profile-overview, .watch-modal,
+.actor-profile-dialog, .genre-editor-dialog, .profile-editor-dialog {
+  border-radius: var(--ui-radius-lg);
+}
+.movie-tile, .video-card, .actor-card, .actor-feature-card, .genre-card { border: 0; }
+.movie-tile:hover, .actor-feature-card:hover, .video-card:hover { transform: translateY(-3px); }
+.movie-kind, .search-actor-kind { background: color-mix(in srgb, var(--ui-bg) 85%, transparent); }
+.movie-rating { color: var(--ui-accent); }
+
+/* Use space and surface changes to separate groups; retain focus and selected-state rings. */
+.app-header, .management-nav, .page-heading, .genres-library-heading,
+.metadata-form-heading, .genre-editor-heading, .genre-editor-footer,
+.profile-editor-heading, .settings-field, .genre-row, .review-item,
+.video-card-body dl div, .card-actions, .profile-image-field,
+.profile-overview, .profile-card, .manage-tile, .settings-panel,
+.search-page-empty, .genre-selection-empty, .genre-movie-option,
+.actor-genre-tag, .search-genre-list button { border-color: transparent; }
+.genre-row, .review-item, .settings-field { padding-block: max(16px, var(--ui-space-4)); }
+.genre-movie-option, .search-genre-list button { background: var(--ui-surface-raised); }
+.genre-movie-option:has(input:checked) { box-shadow: 0 0 0 2px var(--ui-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .movie-tile:hover, .actor-feature-card:hover, .video-card:hover { transform: none; }
+}
+
+/* The navigation floats above page content; its controls follow the active theme. */
+:root {
+  --ui-nav-bg: var(--ui-surface-raised);
+  --ui-nav-field: var(--ui-surface-hover);
+  --ui-nav-profile: var(--ui-accent);
+}
+.app-header.velure-header {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 100;
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px clamp(16px, 3vw, 48px);
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+:root[data-theme="light"] .app-header.velure-header { background: transparent; box-shadow: none; }
+.velure-header > * { pointer-events: auto; }
+.app-frame > .management-nav { margin-top: 96px; }
+.app-frame .home-page,
+.app-frame .genres-library-page,
+.app-frame .page-shell:not(.profile-page) { padding-top: max(116px, 9vw); }
+.app-frame > .management-nav + .page-shell { padding-top: 48px; }
+.app-frame .profile-cover { min-height: clamp(320px, 48vh, 480px); }
+.app-frame .profile-cover-edit { top: 96px; }
+.velure-nav-bar {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  height: 64px;
+  align-items: center;
+  gap: clamp(8px, 1.5vw, 20px);
+  padding: 6px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-nav-bg);
+  color: var(--ui-text);
+  box-shadow: 0 12px 36px var(--md-sys-shadow);
+}
+.velure-nav-brand {
+  display: grid;
+  min-width: clamp(140px, 16vw, 190px);
+  height: 100%;
+  place-items: center;
+  padding: 0 20px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-accent);
+  color: var(--ui-accent-text);
+  font-size: clamp(23px, 2.2vw, 30px);
+  font-weight: 800;
+  letter-spacing: -.065em;
+  line-height: 1;
+  text-decoration: none;
+}
+.velure-nav-action-wrap { position: relative; display: flex; flex: 0 0 auto; }
+.velure-nav-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ui-text);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 180ms ease, transform 180ms ease;
+}
+.velure-nav-icon svg, .velure-profile-button svg { width: 25px; height: 25px; stroke-width: 2.4; }
+.velure-nav-icon:hover, .velure-nav-icon.active { background: color-mix(in srgb, var(--ui-text) 12%, transparent); }
+.velure-search-wrap { width: 46px; min-width: 46px; flex: 0 0 46px; }
+.velure-search-trigger {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-nav-field);
+  color: var(--ui-text);
+  cursor: pointer;
+  transition: background 180ms ease;
+}
+.velure-search-trigger svg { width: 23px; height: 23px; flex: 0 0 auto; stroke-width: 2.4; }
+.velure-search-trigger:hover, .velure-search-trigger.active { background: color-mix(in srgb, var(--ui-nav-field) 84%, var(--ui-text)); }
+.velure-profile-button {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--ui-nav-profile);
+  color: var(--ui-accent-text);
+  text-decoration: none;
+  transition: background 180ms ease, transform 180ms ease;
+}
+.velure-profile-button img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.velure-profile-button:hover, .velure-profile-button.active { background: var(--ui-accent-hover); transform: translateY(-2px); }
+.app-header.velure-header.panel-is-open { z-index: 250; }
+.velure-search-overlay,
+.velure-sections-overlay {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  overflow-y: auto;
+  background: rgb(0 0 0 / 56%);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  animation: velure-search-backdrop-in 180ms ease both;
+}
+.velure-search-overlay.is-closing,
+.velure-sections-overlay.is-closing {
+  pointer-events: none;
+  animation: velure-search-backdrop-out 520ms ease both;
+}
+.velure-search-dialog,
+.velure-sections-dialog {
+  --search-body-height: 260px;
+  --panel-body-padding: 28px;
+  position: absolute;
+  max-width: calc(100vw - 32px);
+  padding-bottom: 24px;
+}
+.velure-search-dialog-form,
+.velure-sections-dialog-head {
+  display: flex;
+  width: 100%;
+  height: 64px;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px 8px 24px;
+  overflow: hidden;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  box-shadow: 0 12px 38px var(--md-sys-shadow);
+  animation: velure-search-width-open 300ms cubic-bezier(.18, .8, .2, 1) both;
+}
+.velure-search-overlay.is-closing .velure-search-dialog-form,
+.velure-sections-overlay.is-closing .velure-sections-dialog-head {
+  animation: velure-search-width-close 300ms cubic-bezier(.4, 0, .8, .2) 220ms both;
+}
+.velure-search-dialog-form > *,
+.velure-sections-dialog-head > * { animation: velure-search-content-in 120ms ease 180ms both; }
+.velure-search-overlay.is-closing .velure-search-dialog-form > *,
+.velure-sections-overlay.is-closing .velure-sections-dialog-head > * {
+  animation: velure-search-content-out 80ms ease 220ms both;
+}
+.velure-search-dialog-form > svg { flex: 0 0 auto; }
+.velure-search-dialog-form input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ui-text); font-size: 18px; }
+.velure-search-dialog-form button { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--ui-surface-raised); color: var(--ui-text); cursor: pointer; }
+.velure-search-dialog-form .velure-search-submit { background: var(--ui-accent); color: var(--ui-accent-text); }
+.velure-search-dialog-body,
+.velure-sections-dialog-body {
+  height: var(--search-body-height);
+  margin-top: 16px;
+  padding: 28px 32px;
+  overflow: hidden;
+  border-radius: var(--ui-radius-xl);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  box-shadow: 0 12px 38px var(--md-sys-shadow);
+  animation: velure-search-body-open 270ms cubic-bezier(.18, .8, .2, 1) 300ms both;
+}
+.velure-search-overlay.is-closing .velure-search-dialog-body,
+.velure-sections-overlay.is-closing .velure-sections-dialog-body {
+  animation: velure-search-body-close 220ms cubic-bezier(.4, 0, .8, .2) both;
+}
+.velure-search-dialog-body h2 { margin: 0 0 24px; font-size: 22px; }
+.velure-search-dialog-body p { margin: 0; color: var(--ui-text-muted); font-size: 16px; }
+.velure-sections-dialog { --search-body-height: 336px; --panel-body-padding: 20px; }
+.velure-sections-dialog-head { justify-content: space-between; }
+.velure-sections-dialog-head > svg { flex: 0 0 auto; }
+.velure-sections-dialog-head strong { flex: 1 1 auto; font-size: 20px; }
+.velure-sections-dialog-head button {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ui-surface-raised);
+  color: var(--ui-text);
+  cursor: pointer;
+}
+.velure-sections-dialog-body { display: grid; align-content: start; gap: 6px; padding: 20px; }
+.velure-sections-dialog-body a {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  padding: 0 18px;
+  border-radius: var(--ui-radius-md);
+  color: var(--ui-text);
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.velure-sections-dialog-body a:hover,
+.velure-sections-dialog-body a.active { background: var(--ui-surface-raised); color: var(--ui-accent); }
+@keyframes velure-search-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes velure-search-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes velure-search-width-open {
+  from { width: var(--search-origin-width); height: var(--search-origin-height); transform: translate(var(--search-origin-x), var(--search-origin-y)); }
+  to { width: 100%; height: 64px; transform: translate(0, 0); }
+}
+@keyframes velure-search-width-close {
+  from { width: 100%; height: 64px; transform: translate(0, 0); }
+  to { width: var(--search-origin-width); height: var(--search-origin-height); transform: translate(var(--search-origin-x), var(--search-origin-y)); }
+}
+@keyframes velure-search-body-open {
+  from { height: 0; margin-top: 0; padding-block: 0; opacity: 0; }
+  to { height: var(--search-body-height); margin-top: 16px; padding-block: var(--panel-body-padding); opacity: 1; }
+}
+@keyframes velure-search-body-close {
+  from { height: var(--search-body-height); margin-top: 16px; padding-block: var(--panel-body-padding); opacity: 1; }
+  to { height: 0; margin-top: 0; padding-block: 0; opacity: 0; }
+}
+@keyframes velure-search-content-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes velure-search-content-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .velure-search-overlay,
+  .velure-search-overlay.is-closing,
+  .velure-sections-overlay,
+  .velure-sections-overlay.is-closing,
+  .velure-search-dialog-form,
+  .velure-search-overlay.is-closing .velure-search-dialog-form,
+  .velure-sections-dialog-head,
+  .velure-sections-overlay.is-closing .velure-sections-dialog-head,
+  .velure-search-dialog-form > *,
+  .velure-search-overlay.is-closing .velure-search-dialog-form > *,
+  .velure-sections-dialog-head > *,
+  .velure-sections-overlay.is-closing .velure-sections-dialog-head > *,
+  .velure-search-dialog-body,
+  .velure-search-overlay.is-closing .velure-search-dialog-body,
+  .velure-sections-dialog-body,
+  .velure-sections-overlay.is-closing .velure-sections-dialog-body { animation-duration: 1ms; animation-delay: 0ms; }
+}
+
+@media (max-width: 700px) {
+  .app-header.velure-header { gap: 8px; padding: 8px 12px; }
+  .app-frame > .management-nav { margin-top: 68px; }
+  .app-frame .home-page,
+  .app-frame .genres-library-page,
+  .app-frame .page-shell:not(.profile-page) { padding-top: 88px; }
+  .app-frame > .management-nav + .page-shell { padding-top: 32px; }
+  .app-frame .profile-cover { min-height: clamp(280px, 42svh, 360px); }
+  .app-frame .profile-cover-edit { top: 70px; }
+  .velure-nav-bar { height: 52px; gap: 2px; padding: 4px; }
+  .velure-nav-brand { min-width: 0; height: 44px; padding: 0 12px; font-size: 21px; }
+  .velure-nav-icon { width: 40px; height: 40px; flex-basis: 40px; }
+  .velure-nav-icon svg, .velure-profile-button svg { width: 23px; height: 23px; }
+  .velure-search-wrap { width: 40px; min-width: 40px; flex: 0 0 40px; }
+  .velure-search-trigger { width: 40px; height: 40px; }
+  .velure-search-trigger svg { width: 23px; height: 23px; }
+  .velure-profile-button { width: 52px; height: 52px; flex-basis: 52px; }
+  .velure-search-dialog-form { gap: 8px; padding: 6px 8px 6px 16px; }
+  .velure-search-dialog-form input { font-size: 15px; }
+  .velure-search-dialog-form button { width: 36px; height: 36px; flex-basis: 36px; }
+  .velure-search-dialog { --search-body-height: 220px; --panel-body-padding: 24px; }
+  .velure-search-dialog-body { padding: 24px; }
+}
+@media (max-width: 400px) {
+  .velure-nav-brand { padding: 0 10px; font-size: 19px; }
+  .velure-nav-icon { width: 36px; flex-basis: 36px; }
+  .velure-profile-button { width: 48px; height: 48px; flex-basis: 48px; }
+  .velure-search-wrap { width: 36px; min-width: 36px; flex-basis: 36px; }
+  .velure-search-trigger { width: 36px; height: 36px; }
+}

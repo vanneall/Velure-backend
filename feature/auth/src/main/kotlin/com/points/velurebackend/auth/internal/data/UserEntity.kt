@@ -48,6 +48,15 @@ class UserEntity(
     @Column(name = "avatar_url", length = 2_048)
     var avatarUrl: String? = null,
 
+    @Column(name = "avatar_object_key", length = 1_024)
+    var avatarObjectKey: String? = null,
+
+    @Column(name = "wallpaper_url", length = 2_048)
+    var wallpaperUrl: String? = null,
+
+    @Column(name = "wallpaper_object_key", length = 1_024)
+    var wallpaperObjectKey: String? = null,
+
     @Column(name = "created_at", nullable = false, updatable = false)
     var createdAt: Instant = Instant.now(),
 

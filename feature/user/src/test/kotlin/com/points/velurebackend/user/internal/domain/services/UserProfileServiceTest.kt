@@ -1,12 +1,15 @@
 package com.points.velurebackend.user.internal.domain.services
 
 import com.points.velurebackend.user.internal.data.UserProfileDatasource
+import com.points.velurebackend.user.internal.data.ProfileImageStorage
 import com.points.velurebackend.user.internal.data.UserProfileUpdateResult
 import com.points.velurebackend.core.api.review.ReviewRegistry
 import com.points.velurebackend.user.internal.domain.errors.UserErrorCode
 import com.points.velurebackend.user.internal.domain.errors.UserException
 import com.points.velurebackend.user.internal.domain.models.UpdateUserProfileInput
-import com.points.velurebackend.user.internal.domain.models.UserProfile
+import com.points.velurebackend.user.internal.domain.models.ProfileImageKind
+import com.points.velurebackend.user.internal.domain.models.UpdateProfileImageUrlInput
+import com.points.velurebackend.user.internal.domain.models.UserProfileRecord
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
@@ -14,7 +17,6 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import java.net.URI
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -23,8 +25,9 @@ import kotlin.test.assertNull
 class UserProfileServiceTest {
 
     private val datasource: UserProfileDatasource = mock()
+    private val imageStorage: ProfileImageStorage = mock()
     private val reviews: ReviewRegistry = mock()
-    private val service = UserProfileService(datasource, reviews)
+    private val service = UserProfileService(datasource, imageStorage, reviews)
 
     @Test
     fun `returns current user profile`() {
@@ -49,7 +52,6 @@ class UserProfileServiceTest {
                     firstName = input.firstName,
                     lastName = input.lastName,
                     email = input.email,
-                    avatarUrl = input.avatarUrl?.let(URI::create),
                 )
             )
         }
@@ -60,7 +62,6 @@ class UserProfileServiceTest {
                 firstName = " Jane ",
                 lastName = " Smith ",
                 email = " NEW@EXAMPLE.COM ",
-                avatarUrl = "   ",
             )
         )
 
@@ -68,9 +69,8 @@ class UserProfileServiceTest {
         assertEquals("Jane", normalizedInput.firstValue.firstName)
         assertEquals("Smith", normalizedInput.firstValue.lastName)
         assertEquals("new@example.com", normalizedInput.firstValue.email)
-        assertNull(normalizedInput.firstValue.avatarUrl)
         assertEquals("new@example.com", updatedProfile.email)
-        assertNull(updatedProfile.avatarUrl)
+        assertEquals("https://example.com/avatar.jpg", updatedProfile.avatarUrl.toString())
     }
 
     @Test
@@ -87,7 +87,13 @@ class UserProfileServiceTest {
     @Test
     fun `rejects non-http avatar URL`() {
         val exception = assertThrows<UserException> {
-            service.update(updateInput(avatarUrl = "javascript:alert(1)"))
+            service.updateImageUrl(
+                UpdateProfileImageUrlInput(
+                    userId = USER_ID,
+                    imageKind = ProfileImageKind.AVATAR,
+                    url = "javascript:alert(1)",
+                )
+            )
         }
 
         assertEquals(UserErrorCode.INVALID_PROFILE, exception.errorCode)
@@ -97,26 +103,27 @@ class UserProfileServiceTest {
         firstName: String = "John",
         lastName: String = "Doe",
         email: String = "john@example.com",
-        avatarUrl: URI? = URI.create("https://example.com/avatar.jpg"),
-    ) = UserProfile(
+        avatarUrl: String? = "https://example.com/avatar.jpg",
+    ) = UserProfileRecord(
         id = USER_ID,
         firstName = firstName,
         lastName = lastName,
         email = email,
         avatarUrl = avatarUrl,
+        avatarObjectKey = null,
+        wallpaperUrl = null,
+        wallpaperObjectKey = null,
         createdAt = Instant.parse("2026-10-12T10:00:00Z"),
         updatedAt = Instant.parse("2026-10-12T10:00:00Z"),
     )
 
     private fun updateInput(
         email: String = "john@example.com",
-        avatarUrl: String? = null,
     ) = UpdateUserProfileInput(
         userId = USER_ID,
         firstName = "John",
         lastName = "Doe",
         email = email,
-        avatarUrl = avatarUrl,
     )
 
     private companion object {
