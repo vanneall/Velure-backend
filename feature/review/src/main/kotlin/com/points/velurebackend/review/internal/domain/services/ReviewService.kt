@@ -1,5 +1,6 @@
 package com.points.velurebackend.review.internal.domain.services
 
+import com.points.velurebackend.core.api.errors.requireValidInput
 import com.points.velurebackend.core.api.review.ReviewRegistry
 import com.points.velurebackend.core.api.review.UserReviewDetails
 import com.points.velurebackend.core.api.review.UserRatingDetails
@@ -105,7 +106,7 @@ internal class ReviewService(
         }
 
     override fun getUserReviewDetails(userId: UUID, page: Int, size: Int): List<UserReviewDetails> {
-        require(page >= 0 && size in MIN_REVIEW_PAGE_SIZE..MAX_REVIEW_PAGE_SIZE) {
+        requireValidInput(page >= 0 && size in MIN_REVIEW_PAGE_SIZE..MAX_REVIEW_PAGE_SIZE) {
             "Page must be non-negative and size must be between $MIN_REVIEW_PAGE_SIZE and $MAX_REVIEW_PAGE_SIZE"
         }
 
@@ -148,7 +149,7 @@ internal class ReviewService(
     }
 
     override fun getUserRatings(userId: UUID, page: Int, size: Int): UserRatingsPage {
-        require(page >= 0 && size in MIN_REVIEW_PAGE_SIZE..MAX_REVIEW_PAGE_SIZE) {
+        requireValidInput(page >= 0 && size in MIN_REVIEW_PAGE_SIZE..MAX_REVIEW_PAGE_SIZE) {
             "Page must be non-negative and size must be between $MIN_REVIEW_PAGE_SIZE and $MAX_REVIEW_PAGE_SIZE"
         }
 

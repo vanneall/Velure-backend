@@ -3,6 +3,7 @@ package com.points.velurebackend.watchhistory.internal.api
 import com.points.velurebackend.watchhistory.internal.api.generated.model.ErrorResponse
 import com.points.velurebackend.watchhistory.internal.domain.WatchHistoryErrorCode
 import com.points.velurebackend.watchhistory.internal.domain.WatchHistoryException
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -11,6 +12,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 @RestControllerAdvice(basePackages = ["com.points.velurebackend.watchhistory"])
+@Order(0)
 internal class WatchHistoryExceptionHandler {
 
     @ExceptionHandler(WatchHistoryException::class)

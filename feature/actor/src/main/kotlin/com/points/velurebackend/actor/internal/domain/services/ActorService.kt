@@ -6,6 +6,7 @@ import com.points.velurebackend.actor.internal.data.repositories.ActorVideoRepos
 import com.points.velurebackend.actor.internal.domain.models.*
 import com.points.velurebackend.core.api.actor.ActorRegistry
 import com.points.velurebackend.core.api.actor.ActorSummary
+import com.points.velurebackend.core.api.errors.requireValidInput
 import com.points.velurebackend.core.db.DEFAULT_DB_BATCH_SIZE
 import com.points.velurebackend.core.db.findAllByIdInBatches
 import com.points.velurebackend.core.logging.Loggable
@@ -140,7 +141,7 @@ internal class ActorService(
         validatePageableBorders(input.page, input.size)
         val normalizedQuery = normalizedAndValidateQuery(input.query)
 
-        require(
+        requireValidInput(
             input.bornAfter == null ||
                     input.bornBefore == null ||
                     !input.bornAfter.isAfter(input.bornBefore)
@@ -151,7 +152,7 @@ internal class ActorService(
     }
 
     private fun validatePageableBorders(page: Int, pageSize: Int) {
-        require(page >= MIN_PAGE && pageSize in MIN_PAGE_SIZE..MAX_PAGE_SIZE) {
+        requireValidInput(page >= MIN_PAGE && pageSize in MIN_PAGE_SIZE..MAX_PAGE_SIZE) {
             "Page must be non-negative and size must be between $MIN_PAGE_SIZE and $MAX_PAGE_SIZE"
         }
     }
@@ -162,8 +163,8 @@ internal class ActorService(
             ?.lowercase(Locale.ROOT)
             .orEmpty()
             .also { normalizedQuery ->
-                require(normalizedQuery.length <= MAX_QUERY_LENGTH) {
-                    "Max query length is $MAX_QUERY_LENGTH"
+                requireValidInput(normalizedQuery.length <= MAX_QUERY_LENGTH) {
+                    "Search query is too long"
                 }
             }
     }

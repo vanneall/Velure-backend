@@ -1,6 +1,12 @@
 {
-  "code": "AUTH.TYPE_MISMATCH",
-  "description": "Request parameter videoId has an invalid type",
-  "details": [],
+  "code": "APPLICATION.VALIDATION_FAILED",
+  "description": "Request validation failed",
+  "details": [
+    {
+      "code": "VALIDATION.FAILED",
+      "description": "Field video_id is invalid",
+      "field_name": "video_id"
+    }
+  ],
   "timestamp": "{{timestamp}}"
 }

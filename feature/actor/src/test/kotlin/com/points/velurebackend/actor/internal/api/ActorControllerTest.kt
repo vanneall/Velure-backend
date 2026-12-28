@@ -8,15 +8,19 @@ import com.points.velurebackend.actor.internal.domain.models.ActorListInput
 import com.points.velurebackend.actor.internal.domain.models.ActorVideoDetails
 import com.points.velurebackend.actor.internal.domain.models.ActorVideoListInput
 import com.points.velurebackend.actor.internal.domain.services.ActorService
+import com.points.velurebackend.core.api.errors.ApplicationExceptionHandler
+import com.points.velurebackend.core.api.errors.InvalidInputException
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
@@ -26,8 +30,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
 
@@ -39,14 +41,9 @@ class ActorControllerTest {
 
     @BeforeEach
     fun setUp() {
-        val exceptionHandler = Class.forName(
-            "com.points.velurebackend.auth.internal.api.handlers.ApiExceptionHandler"
-        ).getDeclaredConstructor().apply {
-            isAccessible = true
-        }.newInstance()
         mockMvc = MockMvcBuilders
             .standaloneSetup(controller)
-            .setControllerAdvice(exceptionHandler)
+            .setControllerAdvice(ActorExceptionHandler(), ApplicationExceptionHandler())
             .setMessageConverters(
                 JacksonJsonHttpMessageConverter(
                     JsonMapper.builder()
@@ -234,7 +231,7 @@ class ActorControllerTest {
 
     @Test
     fun `invalid service argument returns typed error response`() {
-        every { service.createActor(any()) } throws IllegalArgumentException("Full name is invalid")
+        every { service.createActor(any()) } throws InvalidInputException("Full name is invalid")
 
         val result = mockMvc.perform(
             post("/api/v1/actors")

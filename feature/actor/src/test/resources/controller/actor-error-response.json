@@ -1,6 +1,6 @@
 {
-  "code": "AUTH.ILLEGAL_ARGUMENT",
-  "description": "Full name is invalid",
+  "code": "APPLICATION.VALIDATION_FAILED",
+  "description": "Request validation failed",
   "details": [],
   "timestamp": "{{timestamp}}"
 }

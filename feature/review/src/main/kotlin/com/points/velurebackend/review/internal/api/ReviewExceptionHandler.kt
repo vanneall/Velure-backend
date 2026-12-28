@@ -3,6 +3,7 @@ package com.points.velurebackend.review.internal.api
 import com.points.velurebackend.review.internal.api.generated.model.ErrorResponse
 import com.points.velurebackend.review.internal.domain.errors.ReviewErrorCode
 import com.points.velurebackend.review.internal.domain.errors.ReviewException
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -11,6 +12,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 @RestControllerAdvice(basePackages = ["com.points.velurebackend.review"])
+@Order(0)
 internal class ReviewExceptionHandler {
 
     @ExceptionHandler(ReviewException::class)

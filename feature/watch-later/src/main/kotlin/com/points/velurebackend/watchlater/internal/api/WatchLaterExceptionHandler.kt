@@ -3,6 +3,7 @@ package com.points.velurebackend.watchlater.internal.api
 import com.points.velurebackend.watchlater.internal.api.generated.model.ErrorResponse
 import com.points.velurebackend.watchlater.internal.domain.WatchLaterErrorCode
 import com.points.velurebackend.watchlater.internal.domain.WatchLaterException
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -11,6 +12,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 @RestControllerAdvice(basePackages = ["com.points.velurebackend.watchlater"])
+@Order(0)
 internal class WatchLaterExceptionHandler {
 
     @ExceptionHandler(WatchLaterException::class)

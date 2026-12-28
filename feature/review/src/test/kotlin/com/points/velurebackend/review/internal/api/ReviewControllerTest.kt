@@ -1,6 +1,7 @@
 package com.points.velurebackend.review.internal.api
 
 import com.points.velurebackend.auth.CurrentUserProvider
+import com.points.velurebackend.core.api.errors.ApplicationExceptionHandler
 import com.points.velurebackend.review.internal.ReviewTestHelper.review
 import com.points.velurebackend.review.internal.ReviewTestHelper.userId
 import com.points.velurebackend.review.internal.ReviewTestHelper.videoId
@@ -14,6 +15,8 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
@@ -28,8 +31,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 
 class ReviewControllerTest {
 
@@ -40,14 +41,9 @@ class ReviewControllerTest {
 
     @BeforeEach
     fun setUp() {
-        val authExceptionHandler = Class.forName(
-            "com.points.velurebackend.auth.internal.api.handlers.ApiExceptionHandler"
-        ).getDeclaredConstructor().apply {
-            isAccessible = true
-        }.newInstance()
         mockMvc = MockMvcBuilders
             .standaloneSetup(controller)
-            .setControllerAdvice(authExceptionHandler, ReviewExceptionHandler())
+            .setControllerAdvice(ReviewExceptionHandler(), ApplicationExceptionHandler())
             .setMessageConverters(
                 JacksonJsonHttpMessageConverter(
                     JsonMapper.builder()
@@ -166,7 +162,7 @@ class ReviewControllerTest {
         val result = mockMvc.perform(
             put("/api/v1/videos/{videoId}/reviews", videoId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"rating\":6}")
+                .content("{\"rating\":11}")
                 .accept(MediaType.APPLICATION_JSON)
         )
             .andExpect(status().isBadRequest)

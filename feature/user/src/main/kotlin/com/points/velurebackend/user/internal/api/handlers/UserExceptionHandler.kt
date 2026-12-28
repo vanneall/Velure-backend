@@ -3,6 +3,7 @@ package com.points.velurebackend.user.internal.api.handlers
 import com.points.velurebackend.user.internal.api.generated.model.ErrorResponse
 import com.points.velurebackend.user.internal.domain.errors.UserErrorCode
 import com.points.velurebackend.user.internal.domain.errors.UserException
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.dao.DataIntegrityViolationException
@@ -13,6 +14,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 @RestControllerAdvice
+@Order(0)
 internal class UserExceptionHandler {
 
     @ExceptionHandler(UserException::class)
