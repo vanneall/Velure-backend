@@ -33,41 +33,13 @@ internal class WatchHistoryController(
     ): ResponseEntity<WatchHistoryListResponse> {
         val userId = currentUser.requireId()
         val items = history.getVideos(userId, limit, offset, query, genre)
-        val videoIds = items.map { it.video.id }
-        val watchLaterIds = watchLater.findContainedVideoIds(userId, videoIds)
-        val summaries = reviews.getVideosRatingSummaries(videoIds = videoIds)
-        val userReviews = reviews.getUserReviews(userId = userId, videoIds = videoIds)
-        return ResponseEntity.ok(
-            WatchHistoryListResponse(
-                items = items.map {
-                    it.toResponse(
-                        it.video.id in watchLaterIds,
-                        summaries[it.video.id],
-                        userReviews[it.video.id]
-                    )
-                }
-            )
-        )
+        return toListResponse(userId, items)
     }
 
     override fun getApiV1WatchHistoryContinue(limit: Int, offset: Int): ResponseEntity<WatchHistoryListResponse> {
         val userId = currentUser.requireId()
         val items = history.getContinueVideos(userId, limit, offset)
-        val videoIds = items.map { it.video.id }
-        val watchLaterIds = watchLater.findContainedVideoIds(userId, videoIds)
-        val summaries = reviews.getVideosRatingSummaries(videoIds = videoIds)
-        val userReviews = reviews.getUserReviews(userId = userId, videoIds = videoIds)
-        return ResponseEntity.ok(
-            WatchHistoryListResponse(
-                items = items.map {
-                    it.toResponse(
-                        it.video.id in watchLaterIds,
-                        summaries[it.video.id],
-                        userReviews[it.video.id]
-                    )
-                }
-            )
-        )
+        return toListResponse(userId, items)
     }
 
     override fun putApiV1WatchHistoryByVideoId(
@@ -97,6 +69,25 @@ internal class WatchHistoryController(
     override fun deleteApiV1WatchHistory(): ResponseEntity<Unit> {
         history.clear(currentUser.requireId())
         return ResponseEntity.noContent().build()
+    }
+
+    private fun toListResponse(userId: UUID, items: List<WatchHistoryItem>): ResponseEntity<WatchHistoryListResponse> {
+        if (items.isEmpty()) return ResponseEntity.ok(WatchHistoryListResponse(items = emptyList()))
+        val videoIds = items.map { it.video.id }
+        val watchLaterIds = watchLater.findContainedVideoIds(userId, videoIds)
+        val summaries = reviews.getVideosRatingSummaries(videoIds = videoIds)
+        val userReviews = reviews.getUserReviews(userId = userId, videoIds = videoIds)
+        return ResponseEntity.ok(
+            WatchHistoryListResponse(
+                items = items.map {
+                    it.toResponse(
+                        it.video.id in watchLaterIds,
+                        summaries[it.video.id],
+                        userReviews[it.video.id]
+                    )
+                }
+            )
+        )
     }
 
     private fun WatchHistoryItem.toResponse(

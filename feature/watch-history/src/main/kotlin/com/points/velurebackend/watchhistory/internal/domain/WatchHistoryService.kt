@@ -3,11 +3,13 @@ package com.points.velurebackend.watchhistory.internal.domain
 import com.points.velurebackend.core.api.watchhistory.WatchHistoryRegistry
 import com.points.velurebackend.core.api.watchhistory.WatchHistoryStatistics
 import com.points.velurebackend.core.api.watchhistory.WatchProgress
+import com.points.velurebackend.core.logging.Loggable
 import com.points.velurebackend.video.VideoCatalog
 import com.points.velurebackend.video.VideoCatalogItem
+import com.points.velurebackend.watchhistory.internal.data.WatchHistoryEntity
 import com.points.velurebackend.watchhistory.internal.data.WatchHistoryId
 import com.points.velurebackend.watchhistory.internal.data.WatchHistoryRepository
-import com.points.velurebackend.core.logging.Loggable
+import com.points.velurebackend.watchhistory.internal.errors.WatchHistoryVideoNotFoundException
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Slice
 import org.springframework.data.domain.Sort
@@ -19,17 +21,13 @@ import java.util.UUID
 @Service
 internal class WatchHistoryService(
     private val repository: WatchHistoryRepository,
-    private val videos: VideoCatalog
+    private val videos: VideoCatalog,
+    private val validator: WatchHistoryValidator,
 ) : WatchHistoryRegistry, Loggable() {
 
     @Transactional
     fun update(userId: UUID, videoId: UUID, requestedPositionSeconds: Long): WatchProgress {
-        if (requestedPositionSeconds < 0) {
-            throw WatchHistoryException(
-                WatchHistoryErrorCode.INVALID_REQUEST,
-                "Watch position must be non-negative"
-            )
-        }
+        validator.validatePosition(requestedPositionSeconds)
 
         if (requestedPositionSeconds == 0L) {
             repository.findById(WatchHistoryId(userId, videoId)).orElse(null)?.let {
@@ -38,14 +36,16 @@ internal class WatchHistoryService(
         }
 
         val video = videos.findByIds(listOf(videoId)).singleOrNull()
-            ?: throw WatchHistoryException(WatchHistoryErrorCode.VIDEO_NOT_FOUND, "Video was not found")
+            ?: throw WatchHistoryVideoNotFoundException()
         val duration = video.durationSeconds?.takeIf { it > 0 }
         val position = duration?.let { requestedPositionSeconds.coerceAtMost(it) }
             ?: requestedPositionSeconds
         val completed = duration?.let { position >= completionThreshold(it) } ?: false
 
         repository.upsert(userId, videoId, position, completed)
-        val progress = requireNotNull(repository.findById(WatchHistoryId(userId, videoId)).orElse(null)).toProgress()
+        val progress = repository.findById(WatchHistoryId(userId, videoId))
+            .orElseThrow { IllegalStateException("Watch progress was missing after upsert") }
+            .toProgress()
         logger.debug { "Watch progress updated: user_id=$userId, video_id=$videoId, position_seconds=$position, completed=$completed" }
         return progress
     }
@@ -70,11 +70,10 @@ internal class WatchHistoryService(
         query: String?,
         genre: String?
     ): List<WatchHistoryItem> {
-        validatePagination(limit, offset)
         val normalizedQuery = normalize(query)
         val normalizedGenre = normalize(genre)
-        if (normalizedQuery != null && normalizedQuery.length > MAX_QUERY_LENGTH) invalid("Search query is too long")
-        if (normalizedGenre != null && normalizedGenre.length > MAX_GENRE_LENGTH) invalid("Genre is too long")
+        validator.validateFilters(limit, normalizedQuery, normalizedGenre)
+        if (offset < 0 || limit <= 0) return emptyList()
 
         val pageable = OffsetLimitPageable(offset = offset, limit = limit)
         val videoIdSlice: Slice<UUID> = when {
@@ -95,7 +94,9 @@ internal class WatchHistoryService(
 
     @Transactional(readOnly = true)
     fun getContinueVideos(userId: UUID, limit: Int, offset: Int): List<WatchHistoryItem> {
-        validatePagination(limit, offset)
+        validator.validateFilters(limit)
+        if (offset < 0 || limit <= 0) return emptyList()
+
         val videoIds = repository.findContinueVideoIds(userId, OffsetLimitPageable(offset, limit)).content
         val progress = findProgress(userId, videoIds)
         val videosById = videos.findByIds(videoIds).associateBy(VideoCatalogItem::id)
@@ -124,20 +125,11 @@ internal class WatchHistoryService(
         )
     }
 
-    private fun com.points.velurebackend.watchhistory.internal.data.WatchHistoryEntity.toProgress() =
+    private fun WatchHistoryEntity.toProgress() =
         WatchProgress(positionSeconds, completed, updatedAt)
 
     private fun completionThreshold(durationSeconds: Long): Long =
         (durationSeconds * COMPLETION_PERCENT + 99) / 100
-
-    private fun validatePagination(limit: Int, offset: Int) {
-        if (offset < 0 || limit !in 1..MAX_PAGE_SIZE) {
-            invalid("Offset must be non-negative and limit must be between 1 and $MAX_PAGE_SIZE")
-        }
-    }
-
-    private fun invalid(message: String): Nothing =
-        throw WatchHistoryException(WatchHistoryErrorCode.INVALID_REQUEST, message)
 
     private fun normalize(value: String?): String? = value
         ?.trim()
@@ -146,9 +138,6 @@ internal class WatchHistoryService(
 
     private companion object {
         const val COMPLETION_PERCENT = 98L
-        const val MAX_PAGE_SIZE = 100
-        const val MAX_QUERY_LENGTH = 255
-        const val MAX_GENRE_LENGTH = 100
     }
 }
 
