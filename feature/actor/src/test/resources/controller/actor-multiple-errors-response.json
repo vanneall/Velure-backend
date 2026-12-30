@@ -1,0 +1,22 @@
+{
+  "code": "ACTOR.VALIDATION_FAILED",
+  "description": "Actor validation failed",
+  "details": [
+    {
+      "code": "ACTOR.INVALID_FULL_NAME",
+      "description": "Full name is invalid",
+      "field_name": "full_name"
+    },
+    {
+      "code": "ACTOR.INVALID_BIRTH_DATE",
+      "description": "Birth date is invalid",
+      "field_name": "birth_info.date"
+    },
+    {
+      "code": "ACTOR.INVALID_AVATAR_URL",
+      "description": "Avatar URL is invalid",
+      "field_name": "avatar_url"
+    }
+  ],
+  "timestamp": "{{timestamp}}"
+}

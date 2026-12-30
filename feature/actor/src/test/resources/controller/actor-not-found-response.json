@@ -1,6 +1,6 @@
 {
-  "code": "AUTH.NOT_FOUND",
-  "description": "Resource was not found",
+  "code": "ACTOR.NOT_FOUND",
+  "description": "Actor was not found",
   "details": [],
   "timestamp": "{{timestamp}}"
 }

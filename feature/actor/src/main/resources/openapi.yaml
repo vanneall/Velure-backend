@@ -18,6 +18,7 @@ paths:
         '200':
           description: Список актёров.
           content: { application/json: { schema: { $ref: '#/components/schemas/ActorListResponse' } } }
+        '400': { $ref: '#/components/responses/InvalidActorListQuery' }
     delete:
       operationId: deleteApiV1Actors
       summary: Удалить актёров по списку ID
@@ -25,6 +26,7 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - name: ids
+          description: "`ACTOR.NOT_FOUND` — хотя бы один актёр из списка не найден."
           in: query
           required: true
           style: form
@@ -36,6 +38,8 @@ paths:
             items: { type: string, format: uuid }
       responses:
         '204': { description: Актёры удалены. }
+        '400': { $ref: '#/components/responses/InvalidParameters' }
+        '404': { $ref: '#/components/responses/ActorsNotFound' }
     post:
       operationId: postApiV1Actors
       summary: Создать актёра
@@ -48,6 +52,8 @@ paths:
         '201':
           description: Актёр создан.
           content: { application/json: { schema: { $ref: '#/components/schemas/ActorResponse' } } }
+        '400': { $ref: '#/components/responses/InvalidActor' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
   /api/v1/actors/{actorId}:
     get:
       operationId: getApiV1ActorsByActorId
@@ -58,6 +64,7 @@ paths:
         '200':
           description: Актёр найден.
           content: { application/json: { schema: { $ref: '#/components/schemas/ActorResponse' } } }
+        '400': { $ref: '#/components/responses/InvalidParameters' }
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       operationId: putApiV1ActorsByActorId
@@ -72,6 +79,8 @@ paths:
         '200':
           description: Актёр изменён.
           content: { application/json: { schema: { $ref: '#/components/schemas/ActorResponse' } } }
+        '400': { $ref: '#/components/responses/InvalidActor' }
+        '404': { $ref: '#/components/responses/ActorOrVideoNotFound' }
     delete:
       operationId: deleteApiV1ActorsByActorId
       summary: Удалить актёра
@@ -81,6 +90,8 @@ paths:
       parameters: [{ $ref: '#/components/parameters/ActorId' }]
       responses:
         '204': { description: Актёр удалён. }
+        '400': { $ref: '#/components/responses/InvalidParameters' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/actors/{actorId}/videos:
     get:
       operationId: getApiV1ActorsByActorIdVideos
@@ -98,6 +109,7 @@ paths:
         '200':
           description: Фильмы актёра.
           content: { application/json: { schema: { $ref: '#/components/schemas/ActorVideoListResponse' } } }
+        '400': { $ref: '#/components/responses/InvalidVideoQuery' }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/actors/by-ids:
     get:
@@ -106,6 +118,7 @@ paths:
       tags: [Actor]
       parameters:
         - name: ids
+          description: "`ACTOR.NOT_FOUND` — хотя бы один актёр из списка не найден."
           in: query
           required: true
           style: form
@@ -119,21 +132,23 @@ paths:
         '200':
           description: Найденные актёры.
           content: { application/json: { schema: { $ref: '#/components/schemas/ActorListResponse' } } }
+        '400': { $ref: '#/components/responses/InvalidParameters' }
+        '404': { $ref: '#/components/responses/ActorsNotFound' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
   parameters:
-    ActorId: { name: actorId, in: path, required: true, schema: { type: string, format: uuid } }
+    ActorId: { name: actorId, description: "`ACTOR.NOT_FOUND` — актёр с указанным идентификатором не найден.", in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
     ActorListQuery:
       type: object
       required: [page, size]
       properties:
-        page: { type: integer, minimum: 0, default: 0 }
-        size: { type: integer, minimum: 1, maximum: 100, default: 20 }
-        query: { type: string, maxLength: 255 }
-        born_after: { type: string, format: date, description: Родился не раньше этой даты. }
-        born_before: { type: string, format: date, description: Родился не позже этой даты. }
+        page: { type: integer, minimum: 0, default: 0, description: "`ACTOR.INVALID_PAGINATION` — номер страницы меньше 0." }
+        size: { type: integer, minimum: 1, maximum: 100, default: 20, description: "`ACTOR.INVALID_PAGINATION` — размер страницы вне диапазона от 1 до 100." }
+        query: { type: string, maxLength: 255, description: "`ACTOR.QUERY_TOO_LONG` — поисковый запрос длиннее 255 символов." }
+        born_after: { type: string, format: date, description: "Родился не раньше этой даты. `ACTOR.INVALID_BIRTH_DATE_RANGE` — начало диапазона дат рождения позже его окончания." }
+        born_before: { type: string, format: date, description: "Родился не позже этой даты. `ACTOR.INVALID_BIRTH_DATE_RANGE` — начало диапазона дат рождения позже его окончания." }
     ActorVideoQuery:
       type: object
       properties:
@@ -142,42 +157,43 @@ components:
           minimum: 1
           maximum: 100
           default: 20
-          description: Максимальное количество фильмов в ответе.
+          description: "Максимальное количество фильмов в ответе. `ACTOR.INVALID_PAGINATION` — лимит вне диапазона от 1 до 100."
         offset:
           type: integer
           minimum: 0
           default: 0
-          description: Количество фильмов, которое нужно пропустить.
+          description: "Количество фильмов, которое нужно пропустить. `ACTOR.INVALID_PAGINATION` — смещение меньше 0."
         query:
           type: string
           maxLength: 255
-          description: Поиск по названию фильма; пустая строка отключает фильтр.
+          description: "Поиск по названию фильма. Пустая строка отключает фильтр. `ACTOR.QUERY_TOO_LONG` — поисковый запрос длиннее 255 символов."
     ActorRequest:
+      description: "`ACTOR.VALIDATION_FAILED` — валидатор обнаружил несколько разных ошибок. Все поля перечислены в `details`."
       type: object
       required: [full_name, birth_info, filmography, biography]
       properties:
-        full_name: { type: string, minLength: 1, maxLength: 255 }
+        full_name: { type: string, minLength: 1, maxLength: 255, description: "`ACTOR.INVALID_FULL_NAME` — имя пустое, состоит из пробелов или длиннее 255 символов." }
         birth_info: { $ref: '#/components/schemas/ActorBirthInfoRequest' }
         filmography: { $ref: '#/components/schemas/ActorFilmographyRequest' }
-        biography: { type: string, maxLength: 5000 }
+        biography: { type: string, maxLength: 5000, description: "`ACTOR.BIOGRAPHY_TOO_LONG` — биография длиннее 5000 символов." }
         # OpenAPI Generator maps a URI-formatted string to java.net.URI. A maxLength here
         # generates @Size on URI, which Jakarta Validation cannot handle. The 2048-character
-        # limit is enforced by ActorService after converting the URI to a string.
-        avatar_url: { type: string, format: uri, nullable: true }
+        # limit is enforced by ActorValidator after converting the URI to a string.
+        avatar_url: { type: string, format: uri, nullable: true, description: "`ACTOR.INVALID_AVATAR_URL` — некорректный URI, схема отличается от http или https либо адрес длиннее 2048 символов." }
     ActorBirthInfoRequest:
       type: object
       required: [date]
       properties:
-        date: { type: string, format: date }
-        country: { type: string, minLength: 1, maxLength: 100, nullable: true }
-        city: { type: string, minLength: 1, maxLength: 100, nullable: true, description: Допустим только вместе со страной. }
+        date: { type: string, format: date, description: "`ACTOR.INVALID_BIRTH_DATE` — дата рождения раньше 1 января 1900 года или позже сегодняшней даты." }
+        country: { type: string, minLength: 1, maxLength: 100, nullable: true, description: "`ACTOR.INVALID_BIRTH_COUNTRY` — страна пустая, состоит из пробелов или длиннее 100 символов." }
+        city: { type: string, minLength: 1, maxLength: 100, nullable: true, description: "`ACTOR.INVALID_BIRTH_CITY` — город указан без страны, пустой, состоит из пробелов или длиннее 100 символов." }
     ActorFilmographyRequest:
       type: object
       required: [video_ids]
       properties:
-        video_ids: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
-        started_year: { type: integer, minimum: 1800, maximum: 2100, nullable: true, description: Год начала фильмографии; при отсутствии определяется по фильмам. }
-        ended_year: { type: integer, minimum: 1800, maximum: 2100, nullable: true, description: Год последнего фильма; при отсутствии определяется по фильмам. }
+        video_ids: { type: array, uniqueItems: true, items: { type: string, format: uuid }, description: "`ACTOR.VIDEO_NOT_FOUND` — хотя бы одно видео с указанным идентификатором не найдено." }
+        started_year: { type: integer, minimum: 1800, maximum: 2100, nullable: true, description: "`ACTOR.INVALID_FILMOGRAPHY_START_YEAR` — год начала раньше 1800 года или позже текущего года. `ACTOR.INVALID_FILMOGRAPHY_YEARS` — год начала позже года окончания. Ошибка относится к обоим полям." }
+        ended_year: { type: integer, minimum: 1800, maximum: 2100, nullable: true, description: "`ACTOR.INVALID_FILMOGRAPHY_END_YEAR` — год окончания раньше 1800 года или позже текущего года. `ACTOR.INVALID_FILMOGRAPHY_YEARS` — год начала позже года окончания. Ошибка относится к обоим полям." }
     ActorBirthInfoResponse:
       type: object
       properties:
@@ -234,11 +250,254 @@ components:
       type: object
       required: [code, description, details, timestamp]
       properties:
-        code: { type: string }
-        description: { type: string }
-        details: { type: array, items: { type: string } }
+        code:
+          type: string
+          description: >-
+            При одной причине валидации возвращается её код, даже если затронуты два поля.
+            При разных причинах возвращается `ACTOR.VALIDATION_FAILED`.
+        description: { type: string, description: Сообщение об ошибке. }
+        details:
+          type: array
+          description: Ошибки отдельных полей. Если ошибка не привязана к полю, список пуст.
+          items: { $ref: '#/components/schemas/ErrorDetail' }
         timestamp: { type: string, format: date-time }
+    ErrorDetail:
+      type: object
+      required: [code, description, field_name]
+      properties:
+        code: { type: string, description: Код ошибки конкретного поля. }
+        description: { type: string, description: Причина ошибки. }
+        field_name: { type: string, description: Путь к полю запроса., example: birth_info.date }
   responses:
+    InvalidActor:
+      description: |
+        - `full_name` — `ACTOR.INVALID_FULL_NAME` — имя пустое, состоит из пробелов или длиннее 255 символов.
+        - `birth_info.country` — `ACTOR.INVALID_BIRTH_COUNTRY` — страна пустая, состоит из пробелов или длиннее 100 символов.
+        - `birth_info.city` — `ACTOR.INVALID_BIRTH_CITY` — город указан без страны, пустой, состоит из пробелов или длиннее 100 символов.
+        - `birth_info.date` — `ACTOR.INVALID_BIRTH_DATE` — дата рождения раньше 1 января 1900 года или позже сегодняшней даты.
+        - `biography` — `ACTOR.BIOGRAPHY_TOO_LONG` — биография длиннее 5000 символов.
+        - `filmography.started_year` — `ACTOR.INVALID_FILMOGRAPHY_START_YEAR` — год начала раньше 1800 года или позже текущего года.
+        - `filmography.ended_year` — `ACTOR.INVALID_FILMOGRAPHY_END_YEAR` — год окончания раньше 1800 года или позже текущего года.
+        - `filmography.started_year`, `filmography.ended_year` — `ACTOR.INVALID_FILMOGRAPHY_YEARS` — год начала позже года окончания. Ошибка относится к обоим полям.
+        - `avatar_url` — `ACTOR.INVALID_AVATAR_URL` — некорректный URI, схема отличается от http или https либо адрес длиннее 2048 символов.
+        - `ACTOR.VALIDATION_FAILED` — валидатор обнаружил несколько разных ошибок. Все поля перечислены в `details`.
+        - `APPLICATION.VALIDATION_FAILED` — Spring отклонил запрос до доменной проверки. Для ошибок полей в `details` используется `VALIDATION.FAILED`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidFullName: { $ref: '#/components/examples/InvalidFullName' }
+            InvalidBirthCountry: { $ref: '#/components/examples/InvalidBirthCountry' }
+            InvalidBirthCity: { $ref: '#/components/examples/InvalidBirthCity' }
+            InvalidBirthDate: { $ref: '#/components/examples/InvalidBirthDate' }
+            BiographyTooLong: { $ref: '#/components/examples/BiographyTooLong' }
+            InvalidFilmographyStartYear: { $ref: '#/components/examples/InvalidFilmographyStartYear' }
+            InvalidFilmographyEndYear: { $ref: '#/components/examples/InvalidFilmographyEndYear' }
+            InvalidFilmographyYears: { $ref: '#/components/examples/InvalidFilmographyYears' }
+            InvalidAvatarUrl: { $ref: '#/components/examples/InvalidAvatarUrl' }
+            ValidationFailed: { $ref: '#/components/examples/ValidationFailed' }
+            InvalidRequest: { $ref: '#/components/examples/InvalidRequest' }
+    InvalidActorListQuery:
+      description: |
+        - `page`, `size` — `ACTOR.INVALID_PAGINATION` — номер страницы меньше 0 или размер страницы вне диапазона от 1 до 100.
+        - `query` — `ACTOR.QUERY_TOO_LONG` — поисковый запрос длиннее 255 символов.
+        - `born_after`, `born_before` — `ACTOR.INVALID_BIRTH_DATE_RANGE` — начало диапазона дат рождения позже его окончания.
+        - `APPLICATION.VALIDATION_FAILED` — Spring отклонил запрос до доменной проверки. Для ошибок полей в `details` используется `VALIDATION.FAILED`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidPagination: { $ref: '#/components/examples/InvalidPagination' }
+            QueryTooLong: { $ref: '#/components/examples/QueryTooLong' }
+            InvalidBirthDateRange: { $ref: '#/components/examples/InvalidBirthDateRange' }
+            InvalidRequest: { $ref: '#/components/examples/InvalidRequest' }
+    InvalidVideoQuery:
+      description: |
+        - `offset`, `limit` — `ACTOR.INVALID_PAGINATION` — смещение меньше 0 или лимит вне диапазона от 1 до 100.
+        - `query` — `ACTOR.QUERY_TOO_LONG` — поисковый запрос длиннее 255 символов.
+        - `APPLICATION.VALIDATION_FAILED` — Spring отклонил запрос до доменной проверки. Для ошибок полей в `details` используется `VALIDATION.FAILED`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidPagination: { $ref: '#/components/examples/InvalidPagination' }
+            QueryTooLong: { $ref: '#/components/examples/QueryTooLong' }
+            InvalidRequest: { $ref: '#/components/examples/InvalidRequest' }
+    InvalidParameters:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — Spring отклонил запрос до доменной проверки. Для ошибок полей в `details` используется `VALIDATION.FAILED`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidRequest: { $ref: '#/components/examples/InvalidRequest' }
     NotFound:
-      description: Актёр не найден.
-      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+      description: |
+        - `actorId` — `ACTOR.NOT_FOUND` — актёр с указанным идентификатором не найден.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            NotFound: { $ref: '#/components/examples/NotFound' }
+    ActorsNotFound:
+      description: |
+        - `ids` — `ACTOR.NOT_FOUND` — хотя бы один актёр из списка не найден.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            NotFound: { $ref: '#/components/examples/NotFound' }
+    VideoNotFound:
+      description: |
+        - `filmography.video_ids` — `ACTOR.VIDEO_NOT_FOUND` — хотя бы одно видео с указанным идентификатором не найдено.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            VideoNotFound: { $ref: '#/components/examples/VideoNotFound' }
+    ActorOrVideoNotFound:
+      description: |
+        - `actorId` — `ACTOR.NOT_FOUND` — актёр с указанным идентификатором не найден.
+        - `filmography.video_ids` — `ACTOR.VIDEO_NOT_FOUND` — хотя бы одно видео с указанным идентификатором не найдено.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            NotFound: { $ref: '#/components/examples/NotFound' }
+            VideoNotFound: { $ref: '#/components/examples/VideoNotFound' }
+  examples:
+    InvalidFullName:
+      value:
+        code: ACTOR.INVALID_FULL_NAME
+        description: Full name is invalid
+        details:
+          - code: ACTOR.INVALID_FULL_NAME
+            description: Full name is invalid
+            field_name: full_name
+        timestamp: '2026-12-28T12:00:00Z'
+    InvalidBirthCountry:
+      value:
+        code: ACTOR.INVALID_BIRTH_COUNTRY
+        description: Birth country is invalid
+        details:
+          - code: ACTOR.INVALID_BIRTH_COUNTRY
+            description: Birth country is invalid
+            field_name: birth_info.country
+        timestamp: '2026-12-28T12:00:00Z'
+    InvalidBirthCity:
+      value:
+        code: ACTOR.INVALID_BIRTH_CITY
+        description: Birth city requires a valid country
+        details:
+          - code: ACTOR.INVALID_BIRTH_CITY
+            description: Birth city requires a valid country
+            field_name: birth_info.city
+        timestamp: '2026-12-28T12:00:00Z'
+    InvalidBirthDate:
+      value:
+        code: ACTOR.INVALID_BIRTH_DATE
+        description: Birth date is invalid
+        details:
+          - code: ACTOR.INVALID_BIRTH_DATE
+            description: Birth date is invalid
+            field_name: birth_info.date
+        timestamp: '2026-12-28T12:00:00Z'
+    BiographyTooLong:
+      value:
+        code: ACTOR.BIOGRAPHY_TOO_LONG
+        description: Biography is too long
+        details:
+          - code: ACTOR.BIOGRAPHY_TOO_LONG
+            description: Biography is too long
+            field_name: biography
+        timestamp: '2026-12-28T12:00:00Z'
+    InvalidFilmographyStartYear:
+      value:
+        code: ACTOR.INVALID_FILMOGRAPHY_START_YEAR
+        description: Filmography start year is invalid
+        details:
+          - code: ACTOR.INVALID_FILMOGRAPHY_START_YEAR
+            description: Filmography start year is invalid
+            field_name: filmography.started_year
+        timestamp: '2026-12-28T12:00:00Z'
+    InvalidFilmographyEndYear:
+      value:
+        code: ACTOR.INVALID_FILMOGRAPHY_END_YEAR
+        description: Filmography end year is invalid
+        details:
+          - code: ACTOR.INVALID_FILMOGRAPHY_END_YEAR
+            description: Filmography end year is invalid
+            field_name: filmography.ended_year
+        timestamp: '2026-12-28T12:00:00Z'
+    InvalidFilmographyYears:
+      value:
+        code: ACTOR.INVALID_FILMOGRAPHY_YEARS
+        description: Filmography years are invalid
+        details:
+          - code: ACTOR.INVALID_FILMOGRAPHY_YEARS
+            description: Filmography years are invalid
+            field_name: filmography.started_year
+          - code: ACTOR.INVALID_FILMOGRAPHY_YEARS
+            description: Filmography years are invalid
+            field_name: filmography.ended_year
+        timestamp: '2026-12-28T12:00:00Z'
+    InvalidAvatarUrl:
+      value:
+        code: ACTOR.INVALID_AVATAR_URL
+        description: Avatar URL is invalid
+        details:
+          - code: ACTOR.INVALID_AVATAR_URL
+            description: Avatar URL is invalid
+            field_name: avatar_url
+        timestamp: '2026-12-28T12:00:00Z'
+    ValidationFailed:
+      value:
+        code: ACTOR.VALIDATION_FAILED
+        description: Actor validation failed
+        details:
+          - code: ACTOR.INVALID_FULL_NAME
+            description: Full name is invalid
+            field_name: full_name
+          - code: ACTOR.INVALID_BIRTH_DATE
+            description: Birth date is invalid
+            field_name: birth_info.date
+          - code: ACTOR.INVALID_AVATAR_URL
+            description: Avatar URL is invalid
+            field_name: avatar_url
+        timestamp: '2026-12-28T12:00:00Z'
+    NotFound:
+      value:
+        code: ACTOR.NOT_FOUND
+        description: Actor with id=be24cd8b-e966-44d1-b14a-e4579b64aa27 was not found
+        details: []
+        timestamp: '2026-12-28T12:00:00Z'
+    VideoNotFound:
+      value:
+        code: ACTOR.VIDEO_NOT_FOUND
+        description: Video with id=be24cd8b-e966-44d1-b14a-e4579b64aa27 was not found
+        details: []
+        timestamp: '2026-12-28T12:00:00Z'
+    InvalidPagination:
+      value:
+        code: ACTOR.INVALID_PAGINATION
+        description: Page must be non-negative and size must be between 1 and 100
+        details: []
+        timestamp: '2026-12-28T12:00:00Z'
+    QueryTooLong:
+      value:
+        code: ACTOR.QUERY_TOO_LONG
+        description: Search query is too long
+        details: []
+        timestamp: '2026-12-28T12:00:00Z'
+    InvalidBirthDateRange:
+      value:
+        code: ACTOR.INVALID_BIRTH_DATE_RANGE
+        description: Birth date range is invalid
+        details: []
+        timestamp: '2026-12-28T12:00:00Z'
+    InvalidRequest:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details: []
+        timestamp: '2026-12-28T12:00:00Z'

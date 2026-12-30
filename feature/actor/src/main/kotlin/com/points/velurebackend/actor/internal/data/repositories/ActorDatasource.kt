@@ -1,5 +1,7 @@
 package com.points.velurebackend.actor.internal.data.repositories
 
+import com.points.velurebackend.actor.errors.ActorNotFoundException
+import com.points.velurebackend.actor.errors.ActorVideoNotFoundException
 import com.points.velurebackend.actor.internal.data.entities.ActorEntity
 import com.points.velurebackend.actor.internal.data.entities.ActorVideoEntity
 import com.points.velurebackend.actor.internal.data.entities.ActorVideoId
@@ -12,7 +14,6 @@ import com.points.velurebackend.actor.internal.domain.models.ActorInput
 import com.points.velurebackend.actor.internal.domain.models.ActorListItem
 import com.points.velurebackend.actor.internal.domain.models.ActorUpdateInput
 import com.points.velurebackend.actor.internal.domain.models.ActorVideoDetails
-import com.points.velurebackend.core.db.withEntity
 import com.points.velurebackend.core.uuid.UuidGenerator
 import com.points.velurebackend.video.VideoCatalog
 import org.springframework.data.domain.Pageable
@@ -33,7 +34,7 @@ internal class ActorDatasource(
     @Transactional(readOnly = true)
     fun getActorDetails(id: UUID): ActorDetails {
         return actorRepository.getActorDetailsProjectionById(id)?.toActorDetails()
-            ?: throw NoSuchElementException("Entity with id=$id was not found")
+                ?: throw ActorNotFoundException(missingActorMessage(id))
     }
 
     @Transactional(readOnly = true)
@@ -42,18 +43,16 @@ internal class ActorDatasource(
         if (distinctIds.isEmpty()) return emptyList()
 
         val actorsById = actorRepository.findActorDetailsByIds(distinctIds).associateBy { actor -> actor.id }
-        val missingId = distinctIds.firstOrNull { actorId -> actorId !in actorsById }
-        if (missingId != null) {
-            throw NoSuchElementException("Entity with id=$missingId was not found")
+        return distinctIds.map { actorId ->
+            actorsById[actorId]?.toActorDetails()
+                ?: throw ActorNotFoundException(missingActorMessage(actorId))
         }
-
-        return distinctIds.map { actorId -> requireNotNull(actorsById[actorId]).toActorDetails() }
     }
 
     @Transactional(readOnly = true)
     fun findActorVideos(actorId: UUID, query: String, limit: Int, offset: Int): List<ActorVideoDetails> {
         if (!actorRepository.existsById(actorId)) {
-            throw NoSuchElementException("Entity with id=$actorId was not found")
+            throw ActorNotFoundException(missingActorMessage(actorId))
         }
 
         return actorRepository.findActorVideos(
@@ -94,9 +93,8 @@ internal class ActorDatasource(
     fun ensureAllVideosExist(videoIds: Collection<UUID>) {
         val requestedVideoIds = videoIds.toSet()
         val existingVideoIds = videoCatalog.findExistingIds(requestedVideoIds)
-        val missingVideoId = requestedVideoIds.firstOrNull { videoId -> videoId !in existingVideoIds }
-        if (missingVideoId != null) {
-            throw NoSuchElementException("Entity with id=$missingVideoId was not found")
+        requestedVideoIds.firstOrNull { it !in existingVideoIds }?.let { missingVideoId ->
+            throw ActorVideoNotFoundException("Video with id=$missingVideoId was not found")
         }
     }
 
@@ -115,16 +113,14 @@ internal class ActorDatasource(
     fun updateActor(updateInput: ActorUpdateInput): ActorDetails {
         val id = updateInput.id
         val input = updateInput.actor
-        return actorRepository.withEntity(id) { actor ->
-            actor.updateFrom(
-                input = input,
-                now = Instant.now()
-            )
-            actorRepository.save(actor)
-            actorVideoRepository.deleteAllByIdActorId(id)
-            addActorInVideos(id, input.filmography.videoIds)
-            actor
-        }.toActorInfoDetails(updateInput.actor.filmography.videoIds.size)
+        val actor = actorRepository.findById(id).orElseThrow {
+            ActorNotFoundException(missingActorMessage(id))
+        }
+        actor.updateFrom(input = input, now = Instant.now())
+        actorRepository.save(actor)
+        actorVideoRepository.deleteAllByIdActorId(id)
+        addActorInVideos(id, input.filmography.videoIds)
+        return actor.toActorInfoDetails(input.filmography.videoIds.size)
     }
 
     @Transactional
@@ -140,7 +136,7 @@ internal class ActorDatasource(
     @Transactional
     fun deleteActorById(id: UUID) {
         if (!actorRepository.existsById(id)) {
-            throw NoSuchElementException("Entity with id=$id was not found")
+            throw ActorNotFoundException(missingActorMessage(id))
         }
         actorRepository.deleteById(id)
     }
@@ -151,14 +147,15 @@ internal class ActorDatasource(
         if (distinctIds.isEmpty()) return
 
         val existingIds = actorRepository.findExistingIds(distinctIds)
-        val missingId = distinctIds.firstOrNull { actorId -> actorId !in existingIds }
-        if (missingId != null) {
-            throw NoSuchElementException("Entity with id=$missingId was not found")
+        distinctIds.firstOrNull { it !in existingIds }?.let { missingId ->
+            throw ActorNotFoundException(missingActorMessage(missingId))
         }
 
         actorRepository.deleteAllByIdInBatch(distinctIds)
     }
 }
+
+private fun missingActorMessage(id: UUID) = "Actor with id=$id was not found"
 
 private fun ActorInfoDetailsProjection.toActorListItem(): ActorListItem =
     ActorListItem(

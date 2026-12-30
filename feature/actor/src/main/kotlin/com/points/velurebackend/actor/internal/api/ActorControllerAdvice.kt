@@ -1,21 +1,39 @@
 package com.points.velurebackend.actor.internal.api
 
+import com.points.velurebackend.actor.errors.ActorNotFoundException
+import com.points.velurebackend.actor.errors.ActorValidationException
+import com.points.velurebackend.actor.errors.ActorVideoNotFoundException
+import com.points.velurebackend.core.api.errors.ErrorCodeFactory
+import com.points.velurebackend.core.api.errors.ErrorDetail
 import com.points.velurebackend.core.api.errors.ErrorResponse
+import com.points.velurebackend.core.api.errors.ErrorResponseFactory
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
 
 @RestControllerAdvice(basePackages = ["com.points.velurebackend.actor"])
 @Order(0)
 internal class ActorControllerAdvice {
 
-    // Keep the published v1 code for missing actors and related resources.
-    @ExceptionHandler(NoSuchElementException::class)
-    fun handleNotFound() = ResponseEntity.status(HttpStatus.NOT_FOUND).body(
-        ErrorResponse("AUTH.NOT_FOUND", "Resource was not found", emptyList(), OffsetDateTime.now(ZoneOffset.UTC))
-    )
+    @ExceptionHandler(ActorNotFoundException::class)
+    fun handleActorNotFound(exception: ActorNotFoundException) =
+        ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponseFactory.create(exception))
+
+    @ExceptionHandler(ActorVideoNotFoundException::class)
+    fun handleActorVideoNotFound(exception: ActorVideoNotFoundException) =
+        ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponseFactory.create(exception))
+
+    @ExceptionHandler(ActorValidationException::class)
+    fun handleActorValidation(exception: ActorValidationException): ResponseEntity<ErrorResponse> {
+        val details = exception.fieldErrors.map { error ->
+            ErrorDetail(
+                code = ErrorCodeFactory.create(exception.errorHost, error.errorCode),
+                description = error.errorCode.description,
+                fieldName = error.fieldName,
+            )
+        }
+        return ResponseEntity.badRequest().body(ErrorResponseFactory.create(exception, details))
+    }
 }

@@ -1,6 +1,12 @@
 {
-  "code": "APPLICATION.VALIDATION_FAILED",
-  "description": "Request validation failed",
-  "details": [],
+  "code": "ACTOR.INVALID_FULL_NAME",
+  "description": "Full name is invalid",
+  "details": [
+    {
+      "code": "ACTOR.INVALID_FULL_NAME",
+      "description": "Full name is invalid",
+      "field_name": "full_name"
+    }
+  ],
   "timestamp": "{{timestamp}}"
 }

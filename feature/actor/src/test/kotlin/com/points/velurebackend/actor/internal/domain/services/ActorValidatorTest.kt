@@ -1,125 +1,232 @@
 package com.points.velurebackend.actor.internal.domain.services
 
+import com.points.velurebackend.actor.errors.ActorErrorCode
+import com.points.velurebackend.actor.errors.ActorFieldError
+import com.points.velurebackend.actor.errors.ActorValidationException
 import com.points.velurebackend.actor.internal.ActorTestHelper.actorInput
+import com.points.velurebackend.actor.internal.assertActorError
+import com.points.velurebackend.actor.internal.domain.models.ActorInput
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertSame
 
 class ActorValidatorTest {
-
     private val validator = ActorValidator()
+    private val input = actorInput()
 
     @Test
     fun `valid input passes validation`() {
-        assertSame(Unit, runCatching { validator.validate(actorInput()) }.getOrThrow())
+        validator.validate(input)
     }
 
     @Test
     fun `birth country and city are optional`() {
-        assertSame(
-            Unit,
-            runCatching {
-                validator.validate(actorInput().copy(birthInfo = actorInput().birthInfo.copy(country = null, city = null)))
-            }.getOrThrow(),
-        )
+        validator.validate(input.copy(birthInfo = input.birthInfo.copy(country = null, city = null)))
     }
 
     @Test
     fun `blank full name is rejected`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(actorInput().copy(fullName = "   "))
-        }
-
-        assertEquals("Full name is invalid", exception.message)
+        assertInvalid(
+            ActorErrorCode.INVALID_FULL_NAME,
+            input.copy(fullName = "   "),
+        )
     }
 
     @Test
     fun `too long full name is rejected`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(actorInput().copy(fullName = "a".repeat(256)))
-        }
+        assertInvalid(
+            ActorErrorCode.INVALID_FULL_NAME,
+            input.copy(fullName = "a".repeat(256)),
+        )
+    }
 
-        assertEquals("Full name is invalid", exception.message)
+    @Test
+    fun `blank country is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_BIRTH_COUNTRY,
+            input.copy(birthInfo = input.birthInfo.copy(country = " ")),
+        )
+    }
+
+    @Test
+    fun `too long country is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_BIRTH_COUNTRY,
+            input.copy(birthInfo = input.birthInfo.copy(country = "a".repeat(101))),
+        )
     }
 
     @Test
     fun `city without country is rejected`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(actorInput().copy(birthInfo = actorInput().birthInfo.copy(country = null, city = "Toronto")))
-        }
+        assertInvalid(
+            ActorErrorCode.INVALID_BIRTH_CITY,
+            input.copy(birthInfo = input.birthInfo.copy(country = null, city = "Toronto")),
+        )
+    }
 
-        assertEquals("Birth city requires a valid country", exception.message)
+    @Test
+    fun `blank city is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_BIRTH_CITY,
+            input.copy(birthInfo = input.birthInfo.copy(city = " ")),
+        )
+    }
+
+    @Test
+    fun `too long city is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_BIRTH_CITY,
+            input.copy(birthInfo = input.birthInfo.copy(city = "a".repeat(101))),
+        )
     }
 
     @Test
     fun `too long biography is rejected`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(actorInput().copy(biography = "a".repeat(5001)))
-        }
-
-        assertEquals("Biography is too long", exception.message)
+        assertInvalid(
+            ActorErrorCode.BIOGRAPHY_TOO_LONG,
+            input.copy(biography = "a".repeat(5001)),
+        )
     }
 
     @Test
-    fun `birth year outside allowed range is rejected`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(actorInput().copy(birthInfo = actorInput().birthInfo.copy(date = LocalDate.of(1899, 1, 1))))
-        }
-
-        assertEquals("Birth date is invalid", exception.message)
-    }
-
-    @Test
-    fun `blank birth country is rejected`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(actorInput().copy(birthInfo = actorInput().birthInfo.copy(country = " ")))
-        }
-
-        assertEquals("Birth country is invalid", exception.message)
+    fun `birth before 1900 is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_BIRTH_DATE,
+            input.copy(birthInfo = input.birthInfo.copy(date = LocalDate.of(1899, 12, 31))),
+        )
     }
 
     @Test
     fun `future birth date is rejected`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(
-                actorInput().copy(
-                    birthInfo = actorInput().birthInfo.copy(date = LocalDate.now().plusDays(1)),
-                )
-            )
-        }
-
-        assertEquals("Birth date is invalid", exception.message)
+        assertInvalid(
+            ActorErrorCode.INVALID_BIRTH_DATE,
+            input.copy(birthInfo = input.birthInfo.copy(date = LocalDate.now().plusDays(1))),
+        )
     }
 
     @Test
-    fun `filmography end cannot precede start`() {
-        val input = actorInput()
-        val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(
-                input.copy(filmography = input.filmography.copy(startedYear = 2020, endedYear = 2010))
-            )
-        }
-
-        assertEquals("Filmography years are invalid", exception.message)
+    fun `birth in a future year is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_BIRTH_DATE,
+            input.copy(birthInfo = input.birthInfo.copy(date = LocalDate.now().plusYears(1))),
+        )
     }
 
     @Test
-    fun `invalid avatar scheme is rejected`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(actorInput().copy(avatarUrl = "ftp://example.com/avatar.jpg"))
-        }
-
-        assertEquals("Avatar URL is invalid", exception.message)
+    fun `filmography start before 1800 is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_FILMOGRAPHY_START_YEAR,
+            input.copy(filmography = input.filmography.copy(startedYear = 1799)),
+        )
     }
 
     @Test
-    fun `too long avatar url is rejected`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            validator.validate(actorInput().copy(avatarUrl = "https://example.com/${"a".repeat(2040)}"))
+    fun `filmography start in a future year is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_FILMOGRAPHY_START_YEAR,
+            input.copy(filmography = input.filmography.copy(startedYear = LocalDate.now().year + 1)),
+        )
+    }
+
+    @Test
+    fun `filmography end before 1800 is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_FILMOGRAPHY_END_YEAR,
+            input.copy(filmography = input.filmography.copy(endedYear = 1799)),
+        )
+    }
+
+    @Test
+    fun `filmography end in a future year is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_FILMOGRAPHY_END_YEAR,
+            input.copy(filmography = input.filmography.copy(endedYear = LocalDate.now().year + 1)),
+        )
+    }
+
+    @Test
+    fun `inverted filmography years is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_FILMOGRAPHY_YEARS,
+            input.copy(filmography = input.filmography.copy(startedYear = 2020, endedYear = 2010)),
+        )
+    }
+
+    @Test
+    fun `unsupported avatar scheme is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_AVATAR_URL,
+            input.copy(avatarUrl = "ftp://example.com/avatar.jpg"),
+        )
+    }
+
+    @Test
+    fun `malformed avatar URI is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_AVATAR_URL,
+            input.copy(avatarUrl = "https://example.com/a b"),
+        )
+    }
+
+    @Test
+    fun `relative avatar URI is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_AVATAR_URL,
+            input.copy(avatarUrl = "/avatar.jpg"),
+        )
+    }
+
+    @Test
+    fun `too long avatar URL is rejected`() {
+        assertInvalid(
+            ActorErrorCode.INVALID_AVATAR_URL,
+            input.copy(avatarUrl = "https://example.com/" + "a".repeat(2029)),
+        )
+    }
+
+    @Test
+    fun `all invalid fields are reported once in validation order`() {
+        val invalid = input.copy(
+            fullName = " ",
+            birthInfo = input.birthInfo.copy(date = LocalDate.now().plusDays(1), country = " ", city = " "),
+            biography = "a".repeat(5001),
+            filmography = input.filmography.copy(startedYear = LocalDate.now().year + 1, endedYear = 1799),
+            avatarUrl = "bad url".repeat(300),
+        )
+
+        val exception = assertActorError<ActorValidationException>(ActorErrorCode.VALIDATION_FAILED) {
+            validator.validate(invalid)
         }
 
-        assertEquals("Avatar URL is invalid", exception.message)
+        assertEquals(
+            listOf(
+                ActorFieldError("full_name", ActorErrorCode.INVALID_FULL_NAME),
+                ActorFieldError("birth_info.country", ActorErrorCode.INVALID_BIRTH_COUNTRY),
+                ActorFieldError("birth_info.city", ActorErrorCode.INVALID_BIRTH_CITY),
+                ActorFieldError("birth_info.date", ActorErrorCode.INVALID_BIRTH_DATE),
+                ActorFieldError("biography", ActorErrorCode.BIOGRAPHY_TOO_LONG),
+                ActorFieldError("filmography.started_year", ActorErrorCode.INVALID_FILMOGRAPHY_START_YEAR),
+                ActorFieldError("filmography.ended_year", ActorErrorCode.INVALID_FILMOGRAPHY_END_YEAR),
+                ActorFieldError("avatar_url", ActorErrorCode.INVALID_AVATAR_URL),
+            ),
+            exception.fieldErrors,
+        )
+    }
+
+    private fun assertInvalid(code: ActorErrorCode, invalidInput: ActorInput) {
+        val exception = assertActorError<ActorValidationException>(code) { validator.validate(invalidInput) }
+        val fields = when (code) {
+            ActorErrorCode.INVALID_FULL_NAME -> listOf("full_name")
+            ActorErrorCode.INVALID_BIRTH_COUNTRY -> listOf("birth_info.country")
+            ActorErrorCode.INVALID_BIRTH_CITY -> listOf("birth_info.city")
+            ActorErrorCode.INVALID_BIRTH_DATE -> listOf("birth_info.date")
+            ActorErrorCode.BIOGRAPHY_TOO_LONG -> listOf("biography")
+            ActorErrorCode.INVALID_FILMOGRAPHY_START_YEAR -> listOf("filmography.started_year")
+            ActorErrorCode.INVALID_FILMOGRAPHY_END_YEAR -> listOf("filmography.ended_year")
+            ActorErrorCode.INVALID_FILMOGRAPHY_YEARS -> listOf("filmography.started_year", "filmography.ended_year")
+            ActorErrorCode.INVALID_AVATAR_URL -> listOf("avatar_url")
+            else -> error("Unexpected validation code $code")
+        }
+        assertEquals(fields.map { ActorFieldError(it, code) }, exception.fieldErrors)
     }
 }

@@ -1,12 +1,13 @@
 package com.points.velurebackend.actor.internal.domain.services
 
+import com.points.velurebackend.actor.errors.ActorErrorCode
+import com.points.velurebackend.actor.errors.requireActorInput
 import com.points.velurebackend.actor.internal.data.repositories.ActorDatasource
 import com.points.velurebackend.actor.internal.data.repositories.ActorRepository
 import com.points.velurebackend.actor.internal.data.repositories.ActorVideoRepository
 import com.points.velurebackend.actor.internal.domain.models.*
 import com.points.velurebackend.core.api.actor.ActorRegistry
 import com.points.velurebackend.core.api.actor.ActorSummary
-import com.points.velurebackend.core.api.errors.requireValidInput
 import com.points.velurebackend.core.db.DEFAULT_DB_BATCH_SIZE
 import com.points.velurebackend.core.db.findAllByIdInBatches
 import com.points.velurebackend.core.logging.Loggable
@@ -141,20 +142,17 @@ internal class ActorService(
         validatePageableBorders(input.page, input.size)
         val normalizedQuery = normalizedAndValidateQuery(input.query)
 
-        requireValidInput(
+        requireActorInput(
             input.bornAfter == null ||
                     input.bornBefore == null ||
-                    !input.bornAfter.isAfter(input.bornBefore)
-        ) {
-            "Birth date range is invalid"
-        }
+                    !input.bornAfter.isAfter(input.bornBefore),
+            ActorErrorCode.INVALID_BIRTH_DATE_RANGE,
+        )
         return normalizedQuery
     }
 
     private fun validatePageableBorders(page: Int, pageSize: Int) {
-        requireValidInput(page >= MIN_PAGE && pageSize in MIN_PAGE_SIZE..MAX_PAGE_SIZE) {
-            "Page must be non-negative and size must be between $MIN_PAGE_SIZE and $MAX_PAGE_SIZE"
-        }
+        requireActorInput(page >= MIN_PAGE && pageSize in MIN_PAGE_SIZE..MAX_PAGE_SIZE, ActorErrorCode.INVALID_PAGINATION)
     }
 
     private fun normalizedAndValidateQuery(query: String?): String {
@@ -163,9 +161,7 @@ internal class ActorService(
             ?.lowercase(Locale.ROOT)
             .orEmpty()
             .also { normalizedQuery ->
-                requireValidInput(normalizedQuery.length <= MAX_QUERY_LENGTH) {
-                    "Search query is too long"
-                }
+                requireActorInput(normalizedQuery.length <= MAX_QUERY_LENGTH, ActorErrorCode.QUERY_TOO_LONG)
             }
     }
 

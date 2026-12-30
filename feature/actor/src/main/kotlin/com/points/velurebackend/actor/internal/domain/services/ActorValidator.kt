@@ -1,49 +1,68 @@
 package com.points.velurebackend.actor.internal.domain.services
 
+import com.points.velurebackend.actor.errors.ActorErrorCode
+import com.points.velurebackend.actor.errors.ActorFieldError
+import com.points.velurebackend.actor.errors.ActorValidationException
 import com.points.velurebackend.actor.internal.domain.models.ActorInput
-import com.points.velurebackend.core.api.errors.requireValidInput
 import java.net.URI
+import java.net.URISyntaxException
 import java.time.LocalDate
 import org.springframework.stereotype.Component
-import kotlin.jvm.Throws
 
 @Component
 internal class ActorValidator {
 
-    @Throws(IllegalArgumentException::class)
     fun validate(input: ActorInput) = with(input) {
-        requireValidInput(fullName.trim().isNotEmpty() && fullName.length <= MAX_FULL_NAME_LENGTH) {
-            "Full name is invalid"
+        val errors = mutableListOf<ActorFieldError>()
+        val today = LocalDate.now()
+        val country = birthInfo.country
+        val city = birthInfo.city
+
+        if (fullName.isBlank() || fullName.length > MAX_FULL_NAME_LENGTH) {
+            errors += ActorFieldError("full_name", ActorErrorCode.INVALID_FULL_NAME)
         }
-        requireValidInput(birthInfo.country == null || (birthInfo.country.isNotBlank() && birthInfo.country.length <= MAX_COUNTRY_LENGTH)) {
-            "Birth country is invalid"
+        if (country != null && (country.isBlank() || country.length > MAX_COUNTRY_LENGTH)) {
+            errors += ActorFieldError("birth_info.country", ActorErrorCode.INVALID_BIRTH_COUNTRY)
         }
-        requireValidInput(birthInfo.city == null || (birthInfo.country != null && birthInfo.city.isNotBlank() && birthInfo.city.length <= MAX_CITY_LENGTH)) {
-            "Birth city requires a valid country"
+        if (city != null && (country == null || city.isBlank() || city.length > MAX_CITY_LENGTH)) {
+            errors += ActorFieldError("birth_info.city", ActorErrorCode.INVALID_BIRTH_CITY)
         }
-        requireValidInput(biography.length <= MAX_BIOGRAPHY_LENGTH) {
-            "Biography is too long"
+        if (birthInfo.date.year < MIN_BIRTH_YEAR || birthInfo.date.isAfter(today)) {
+            errors += ActorFieldError("birth_info.date", ActorErrorCode.INVALID_BIRTH_DATE)
         }
-        requireValidInput(birthInfo.date.year in MIN_BIRTH_YEAR..LocalDate.now().year && !birthInfo.date.isAfter(LocalDate.now())) {
-            "Birth date is invalid"
+        if (biography.length > MAX_BIOGRAPHY_LENGTH) {
+            errors += ActorFieldError("biography", ActorErrorCode.BIOGRAPHY_TOO_LONG)
         }
-        requireValidInput(filmography.startedYear == null || filmography.startedYear in MIN_FILM_YEAR..LocalDate.now().year) {
-            "Filmography start year is invalid"
+
+        val start = filmography.startedYear
+        val end = filmography.endedYear
+        val years = MIN_FILM_YEAR..today.year
+        if (start != null && start !in years) {
+            errors += ActorFieldError("filmography.started_year", ActorErrorCode.INVALID_FILMOGRAPHY_START_YEAR)
         }
-        requireValidInput(filmography.endedYear == null || filmography.endedYear in MIN_FILM_YEAR..LocalDate.now().year) {
-            "Filmography end year is invalid"
+        if (end != null && end !in years) {
+            errors += ActorFieldError("filmography.ended_year", ActorErrorCode.INVALID_FILMOGRAPHY_END_YEAR)
         }
-        requireValidInput(filmography.startedYear == null || filmography.endedYear == null || filmography.startedYear <= filmography.endedYear) {
-            "Filmography years are invalid"
+        if (start != null && end != null && start in years && end in years && start > end) {
+            errors += ActorFieldError("filmography.started_year", ActorErrorCode.INVALID_FILMOGRAPHY_YEARS)
+            errors += ActorFieldError("filmography.ended_year", ActorErrorCode.INVALID_FILMOGRAPHY_YEARS)
         }
-        avatarUrl?.let { avatarUrl ->
-            requireValidInput(avatarUrl.length <= MAX_AVATAR_URL_LENGTH) {
-                "Avatar URL is invalid"
-            }
-            val uri = runCatching { URI(avatarUrl) }.getOrNull()
-            requireValidInput(uri?.scheme in AVATAR_URL_SCHEMES) {
-                "Avatar URL is invalid"
-            }
+        if (avatarUrl != null && !isValidAvatarUrl(avatarUrl)) {
+            errors += ActorFieldError("avatar_url", ActorErrorCode.INVALID_AVATAR_URL)
+        }
+
+        if (errors.isNotEmpty()) {
+            val code = errors.map { it.errorCode }.distinct().singleOrNull() ?: ActorErrorCode.VALIDATION_FAILED
+            throw ActorValidationException(code, fieldErrors = errors)
+        }
+    }
+
+    private fun isValidAvatarUrl(url: String): Boolean {
+        if (url.length > MAX_AVATAR_URL_LENGTH) return false
+        return try {
+            URI(url).scheme in AVATAR_URL_SCHEMES
+        } catch (_: URISyntaxException) {
+            false
         }
     }
 

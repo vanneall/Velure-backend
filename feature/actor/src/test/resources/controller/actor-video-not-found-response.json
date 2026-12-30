@@ -1,0 +1,6 @@
+{
+  "code": "ACTOR.VIDEO_NOT_FOUND",
+  "description": "Video was not found",
+  "details": [],
+  "timestamp": "{{timestamp}}"
+}

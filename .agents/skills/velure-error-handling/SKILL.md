@@ -1,34 +1,34 @@
 ---
 name: velure-error-handling
 description: >-
-  Проектируй, реализуй и проверяй обработку ошибок Velure Backend. Применяй при добавлении
-  ErrorCode, доменных исключений и обработчиков Spring, изменении ErrorResponse, валидации,
-  ответов 401/403, преобразовании сбоев БД или внешних сервисов и исправлении неверных
-  HTTP-статусов. Для изменений публичного контракта сначала используй velure-api-design.
+  Проектируй, реализуй и проверяй обработку ошибок Velure Backend. Применяй для доменных
+  исключений feature-модулей, ErrorHost и ErrorCode, валидации нескольких полей,
+  ControllerAdvice, ErrorResponse и описания ошибок в OpenAPI, а также для отказов
+  доступа, сбоев зависимостей и неверных HTTP-статусов.
 ---
 
 # Обработка ошибок Velure
 
-**Храни безопасное описание ошибки в `ErrorCode.description`. В месте выбрасывания передавай код
-и при необходимости исходную причину.** Одна и та же ошибка должна иметь одинаковый смысл и текст
-во всех местах возникновения.
+Проследи путь от условия отказа до HTTP-ответа. Сверь валидатор, сервис, datasource, фильтры,
+обработчики, OpenAPI и тестовые примеры. Для каждой ошибки определи условие, поля, доменный тип,
+публичный код, безопасное сообщение и статус. Сохраняй действующий контракт при рефакторинге.
 
-## Перед изменением
+## Контракт OpenAPI
 
-1. Проследи путь ошибки от источника до клиента. Проверь сервис, адаптер, фильтры, применимые
-   `@RestControllerAdvice`, контракт `feature/<модуль>/src/main/resources/openapi.yaml` и тестовые JSON-ответы.
-2. Определи условие, владельца, публичный код, HTTP-статус и действие клиента. Переиспользуй код
-   с тем же смыслом. Если код или формат уже опубликован, проверь совместимость с клиентами.
-3. При изменении публичного поведения сначала примени `velure-api-design`. Согласуй контракт до генерации
-   и реализации. Для документируемой ошибки укажи в Swagger код, условие по-русски и пример JSON.
-   Несколько кодов одного статуса перечисли в одном ответе с отдельными примерами. Общие ошибки
-   не копируй в каждую операцию.
+При изменении публичного поведения сначала примени `velure-api-design`. В
+`feature/<модуль>/src/main/resources/openapi.yaml` опиши все предусмотренные ошибки каждой операции.
 
-Учитывай расхождения между кодом, тестами и спецификацией. Например, в `actor` встречается
-`AUTH.NOT_FOUND`, а некоторые схемы описывают `details` как массив строк. Не меняй опубликованные коды,
-статусы и типы полей попутно. Несовместимые изменения проводи через согласованную новую версию.
-Если есть `docs/openapi-errors.yaml`, сверяй с ним общие ответы и учитывай статус документа.
-Версия с пометкой `draft` служит предложением, действующее поведение проверяй отдельно.
+- В `description` поля запроса или параметра укажи полный код и условие по-русски.
+  Например, у `birth_info.date` укажи «`ACTOR.INVALID_BIRTH_DATE` — дата рождения раньше
+  1 января 1900 года или позже сегодняшней даты». Правило для нескольких полей опиши у каждого.
+- В `responses` укажи фактический статус, включая доменный `400`. В `description` ответа перечисли
+  коды, условия и затронутые поля Markdown-списком. Для одного статуса используй один ответ.
+  Общие ответы переиспользуй через `$ref`. Учитывай, какие проверки Spring выполняет до входа в сервис.
+- В `content.application/json.examples` добавь пример для каждого кода, включая несколько нарушений
+  в одном запросе. Проверь совпадение `code`, `description`, `details` и статуса с реальным обработчиком.
+  Для `details.items` укажи `$ref` на объект `ErrorDetail` с полями `code`, `description`, `field_name`.
+- Проверь ссылки, примеры и отображение в Swagger UI. Сверяй опубликованные коды с клиентами.
+  Если есть `docs/openapi-errors.yaml`, учитывай статус документа. Черновик не задаёт действующий контракт.
 
 ## Владелец ошибки
 
@@ -40,65 +40,131 @@ description: >-
 | Инфраструктура | Адаптер распознаёт конкретный сбой БД или внешнего сервиса и сохраняет исходную причину. |
 | Непредвиденный сбой | Последний общий обработчик возвращает `500 APPLICATION.INTERNAL_ERROR` с безопасным описанием. |
 
-## Доменные типы
+## Пакет и доменные исключения
 
-Для каждого feature-модуля с бизнес-ошибками объявляй отдельные `internal`-типы в собственных файлах
-в `internal/domain/errors`. Обработчик `<Feature>ExceptionHandler` размещай в `internal/api/handlers`.
-Домен не импортирует `HttpStatus`, `ResponseEntity` или сгенерированные REST DTO.
+Создай в каждой фиче отдельный пакет `com.points.velurebackend.<feature>.internal.errors`.
+Расположи `errors` непосредственно внутри `internal`, рядом с `api`, `data` и `domain`.
+Объявляй типы фичи с видимостью `internal`. Общие интерфейсы, исключение и фабрики бери из
+`com.points.velurebackend.core.api.errors` модуля `:core:api`.
 
-- `<Feature>ErrorHost` реализует `ErrorHost` и задаёт один префикс модуля. Общий интерфейс сейчас в `core:api`.
-- `<Feature>ErrorCode` — enum с полем `val description: String`. Для каждого значения задай короткий
-  английский текст, пригодный для клиента. Не вставляй введённые значения, технические сообщения и секреты.
-- `<Feature>Exception` наследует `RuntimeException`, хранит типизированный `errorCode` и принимает
-  необязательный `cause`. Не добавляй параметр для произвольного переопределения описания.
-- Формируй публичный код как `<HOST>.<REASON>` в `UPPER_SNAKE_CASE`, например `WATCH_HISTORY.VIDEO_NOT_FOUND`.
-  HTTP-статус в код не включай. Если используешь `enum.name`, переименование константы меняет контракт.
-  При внутреннем переименовании сохрани прежнее публичное значение явно.
-
-Пример целевой реализации для модуля `review`.
-
-```kotlin
-// ReviewErrorHost.kt
-import com.points.velurebackend.core.api.errors.ErrorHost
-
-internal object ReviewErrorHost : ErrorHost {
-    override val name: String = "REVIEW"
-}
-
-// ReviewErrorCode.kt
-internal enum class ReviewErrorCode(val description: String) {
-    VIDEO_NOT_FOUND("Video was not found")
-}
-
-// ReviewException.kt
-internal class ReviewException(
-    val errorCode: ReviewErrorCode,
-    cause: Throwable? = null,
-) : RuntimeException(errorCode.description, cause)
+```text
+<feature>/internal/
+├── errors/
+│   ├── <Feature>ErrorHost.kt
+│   ├── <Feature>ErrorCode.kt
+│   └── <Feature>DomainException.kt
+└── api/
+    └── <Feature>ControllerAdvice.kt
 ```
 
-В сервисе достаточно `throw ReviewException(ReviewErrorCode.VIDEO_NOT_FOUND)`.
-В обработчике получи `code` из `ReviewErrorHost.name` и `exception.errorCode.name`, а `description`
-из `exception.errorCode.description`. Ожидаемый результат — `404 REVIEW.VIDEO_NOT_FOUND`.
+- В `<Feature>ErrorHost` реализуй `ErrorHost`. Задай стабильное имя домена в `UPPER_SNAKE_CASE`.
+- В одном enum `<Feature>ErrorCode : ErrorCode` перечисли причины ошибок модуля.
+  У каждой причины должен быть короткий безопасный текст на английском в `description`.
+  Переименование константы меняет публичный код, поскольку `ErrorCode` использует `name`.
+- Создай `sealed class <Feature>DomainException` на базе `DomainException`. Передай ему
+  `message`, хост модуля, типизированный код и при наличии `cause`. От него наследуй
+  конкретные исключения. Храни в домене только данные об отказе. HTTP-статус и DTO принадлежат API.
+- Выбрасывай конкретное исключение в месте обнаружения ошибки. По умолчанию используй
+  `errorCode.description`. Для уточнения допустим безопасный контекст, например публичный ID
+  запрошенного ресурса. Для пакетной операции указывай ID отсутствующей сущности.
 
-Целевая общая инфраструктура — модуль `:core:errors` с абстракциями `ErrorHost`, `ErrorCode`
-и `DomainException`. Отдели от них транспортные `ErrorResponse`, `ErrorDetail` и `ErrorResponseFactory`.
-Сверь общие DTO с генерацией OpenAPI и исключи зависимость общих обработчиков от DTO конкретной
-фичи. Сначала проверь `settings.gradle.kts`. Выделение модуля и перенос существующих типов проводи
-отдельной архитектурной задачей. Для локального изменения используй доступные типы проекта.
+Пример для `actor` показывает часть кодов и два вида исключений.
 
-## Обработчики и HTTP-статусы
+```kotlin
+internal object ActorErrorHost : ErrorHost {
+    override val name = "ACTOR"
+}
 
-- Ограничь `@RestControllerAdvice` пакетом контроллеров модуля через `basePackages` или `basePackageClasses`.
-  В `@ExceptionHandler` укажи тип исключения этого модуля, например `ReviewException::class`.
-  Оставь бизнес-решения в домене. На границе модулей переводи известный отказ
-  в ошибку вызывающего сценария, если этого требует его контракт.
-- В API-слое сопоставляй enum со статусом через исчерпывающий `when` без `else`.
-  Новая константа должна требовать явного выбора статуса.
-- Общие исключения MVC обрабатывай в `ApplicationAdviceController`. Явно задай ему более низкий
-  приоритет, чем у специализированных обработчиков. Сохраняй предусмотренные Spring статусы и заголовки.
-  Оставь общий перехват `Exception` последним. Не превращай произвольные `NullPointerException`,
-  `IllegalStateException` или ошибки записи ответа в `400`.
+internal enum class ActorErrorCode(val description: String) : ErrorCode {
+    NOT_FOUND("Actor was not found"),
+    INVALID_FULL_NAME("Full name is invalid"),
+    INVALID_BIRTH_DATE("Birth date is invalid"),
+    VALIDATION_FAILED("Actor validation failed"),
+}
+
+internal sealed class ActorDomainException(
+    errorCode: ActorErrorCode,
+    message: String = errorCode.description,
+    cause: Throwable? = null,
+) : DomainException(message, ActorErrorHost, errorCode, cause)
+
+internal class ActorNotFoundException(
+    message: String = ActorErrorCode.NOT_FOUND.description,
+) : ActorDomainException(ActorErrorCode.NOT_FOUND, message)
+
+internal data class ActorFieldError(val fieldName: String, val errorCode: ActorErrorCode)
+
+internal class ActorValidationException(
+    errorCode: ActorErrorCode,
+    val fieldErrors: List<ActorFieldError> = emptyList(),
+) : ActorDomainException(errorCode)
+```
+
+## Валидация нескольких полей
+
+1. Создай локальный список нарушений на один вызов валидатора. Проверь все независимые правила
+   до обращения к БД и записи данных. Не прерывай проверку первым `throw`, `require` или `return`.
+2. Каждое нарушение содержит код правила и публичный путь к полю в `snake_case`, например
+   `birth_info.date`. Для связи между полями отметь каждое затронутое поле. Проверяй связь,
+   только если исходные значения допустимы. Сохраняй порядок проверок и исключай повторы пары
+   «поле, код». Разные нарушенные правила одного поля сохраняй отдельно.
+3. При пустом списке продолжи операцию. Иначе выброси одно `<Feature>ValidationException`
+   с полным списком. При одной уникальной причине сохрани её код, даже если затронуто несколько
+   полей. При разных причинах используй `<HOST>.VALIDATION_FAILED`.
+4. В обработчике верни `400` и все нарушения в `details`, включая случай с одним полем.
+   Ошибки разбора JSON и привязки параметров обрабатывает общий слой MVC. Если поле определить
+   невозможно, верни пустой список.
+
+Пример завершения проверки в валидаторе после сбора всех нарушений.
+
+```kotlin
+if (errors.isNotEmpty()) {
+    val code = errors.map { it.errorCode }.distinct().singleOrNull() ?: ActorErrorCode.VALIDATION_FAILED
+    throw ActorValidationException(code, fieldErrors = errors.toList())
+}
+```
+
+## ControllerAdvice фичи
+
+**Одно конкретное исключение — один метод с `@ExceptionHandler`.** Даже при одинаковом статусе
+создай отдельный метод для каждого типа. Не перехватывай в модульном advice базовые
+`<Feature>DomainException`, `DomainException`, `Exception` или стандартные исключения коллекций.
+Не выбирай статус через общий `when` по всем кодам фичи.
+
+Укажи строкой корневой пакет фичи в `basePackages` и поставь `@Order(0)`. В каждом методе
+выбери статус и передай исключение в `ErrorResponseFactory.create`. Фабрика берёт
+`exception.message` для `description`, формирует `<HOST>.<REASON>` через
+`ErrorCodeFactory.create(exception.errorHost, exception.errorCode)` и ставит время UTC.
+Для каждого элемента `details` используй код и описание его собственного правила.
+
+```kotlin
+@RestControllerAdvice(basePackages = ["com.points.velurebackend.actor"])
+@Order(0)
+internal class ActorControllerAdvice {
+    @ExceptionHandler(ActorNotFoundException::class)
+    fun handleActorNotFound(exception: ActorNotFoundException) =
+        ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponseFactory.create(exception))
+
+    @ExceptionHandler(ActorValidationException::class)
+    fun handleActorValidation(exception: ActorValidationException): ResponseEntity<ErrorResponse> {
+        val details = exception.fieldErrors.map { error ->
+            ErrorDetail(
+                code = ErrorCodeFactory.create(exception.errorHost, error.errorCode),
+                description = error.errorCode.description,
+                fieldName = error.fieldName,
+            )
+        }
+        return ResponseEntity.badRequest().body(ErrorResponseFactory.create(exception, details))
+    }
+}
+```
+
+## Общие обработчики и HTTP-статусы
+
+- Оставь `ApplicationControllerAdvice` с `@Order(Ordered.LOWEST_PRECEDENCE)` для общих ошибок MVC
+  и непредвиденных сбоев. Сохраняй предусмотренные Spring статусы и заголовки.
+  Не превращай произвольные `NullPointerException`, `IllegalStateException` или ошибки записи ответа в `400`.
+- На границе модулей переводи известный отказ в ошибку вызывающего сценария, если этого требует его контракт.
 - Для отказов до контроллера формируй тот же JSON через `AuthenticationEntryPoint` для `401`
   и `AccessDeniedHandler` для `403`. Не раскрывай существование аккаунта или причину отказа при входе.
   Отличай невалидный токен от сбоя хранилища при его проверке.
@@ -116,36 +182,35 @@ internal class ReviewException(
 Это правила выбора статуса при обработке. Перечень ответов в Swagger определяет `velure-api-design`.
 Например, для `VIDEO.STORAGE_UNAVAILABLE` уже используется `502`. Не заменяй его на `503` без согласования.
 
-## Формат ответа и валидация
+## Формат ответа
 
-Для новых контрактов возвращай `ErrorResponse` в формате `application/json` с четырьмя обязательными полями
-`code`, `description`, `details` и `timestamp`. Собирай его в обработчике или общей фабрике.
-Клиент принимает решение по HTTP-статусу и `code`. Текст `description` предназначен для человека.
+Возвращай `ErrorResponse` в формате `application/json`. Клиент принимает решение по HTTP-статусу
+и `code`. В `details` всегда передавай массив объектов `ErrorDetail` или `[]`.
+Сохраняй `X-Trace-Id` из `LoggingFilter` в заголовке ответа.
 
 ```json
 {
-  "code": "APPLICATION.VALIDATION_FAILED",
-  "description": "Request validation failed",
+  "code": "ACTOR.VALIDATION_FAILED",
+  "description": "Actor validation failed",
   "details": [
     {
-      "code": "VALIDATION.FAILED",
-      "field_name": "first_name",
-      "description": "First name must not be blank"
+      "code": "ACTOR.INVALID_FULL_NAME",
+      "description": "Full name is invalid",
+      "field_name": "full_name"
+    },
+    {
+      "code": "ACTOR.INVALID_BIRTH_DATE",
+      "description": "Birth date is invalid",
+      "field_name": "birth_info.date"
     }
   ],
   "timestamp": "2026-09-20T14:25:31Z"
 }
 ```
 
-- `details` всегда массив объектов `ErrorDetail`. Без подробностей возвращай `[]`, включая случай,
-  когда повреждённый JSON не позволяет надёжно определить поле.
-- Собирай все известные нарушения. Каждому дай стабильный `code` и безопасную английскую `description`.
-  Для нарушения конкретного поля обязателен `field_name` с публичным именем параметра или JSON-поля
-  в `snake_case`, например `first_name` вместо Kotlin-свойства `firstName`. Не выдумывай имя для общей ошибки.
-- Формируй `timestamp` в UTC, например через `OffsetDateTime.now(ZoneOffset.UTC)`.
-  Сохраняй `X-Trace-Id` из `LoggingFilter` в заголовке ответа. Не дублируй его в теле.
-- Не раскрывай клиенту `cause`, стек вызовов, классы исключений, SQL, данные инфраструктуры,
-  отклонённые значения и секреты. Не копируй произвольный `exception.message` в ответ.
+Не передавай клиенту `cause`, стек вызовов, классы исключений, SQL, данные инфраструктуры,
+отклонённые значения и секреты. При преобразовании технического исключения сохрани причину
+в `cause` и задай безопасный доменный `message`.
 
 ## Перехват, восстановление и логирование
 
@@ -169,7 +234,12 @@ internal class ReviewException(
 
 ## Проверка изменения
 
-- В тесте сервиса проверь тип исключения, код, описание из enum и сохранение причины при преобразовании.
+- Покрой каждый предусмотренный сценарий отдельным unit-тестом на соответствующем уровне.
+  Проверяй тип исключения, `errorHost`, `errorCode`, итоговый публичный код, `message` и сохранение
+  `cause` при преобразовании. В datasource проверь отсутствующий ID, в сервисе — передачу
+  исходного исключения и отсутствие записи после ошибки.
+- В валидаторе проверь одно нарушение, несколько независимых ошибок, общее правило двух полей
+  и корректный ввод. Сравни весь список пар «поле, код». Проверь отсутствие дублей.
 - Через MockMvc проверь статус, заголовки, `application/json`, публичный код, описание, UTC, пустые
   и заполненные `details`, имена полей и отсутствие технических данных. Сверь ответ и примеры с OpenAPI.
 - При изменении области действия или порядка обработчиков проверь несколько модулей в одном Spring-контексте

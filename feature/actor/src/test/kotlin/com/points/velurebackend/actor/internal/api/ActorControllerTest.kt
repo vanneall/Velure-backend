@@ -1,5 +1,7 @@
 package com.points.velurebackend.actor.internal.api
 
+import com.points.velurebackend.actor.errors.ActorNotFoundException
+import com.points.velurebackend.actor.errors.ActorVideoNotFoundException
 import com.points.velurebackend.actor.internal.ActorTestHelper.actorDetails
 import com.points.velurebackend.actor.internal.ActorTestHelper.actorId
 import com.points.velurebackend.actor.internal.ActorTestHelper.actorListItem
@@ -8,8 +10,8 @@ import com.points.velurebackend.actor.internal.domain.models.ActorListInput
 import com.points.velurebackend.actor.internal.domain.models.ActorVideoDetails
 import com.points.velurebackend.actor.internal.domain.models.ActorVideoListInput
 import com.points.velurebackend.actor.internal.domain.services.ActorService
+import com.points.velurebackend.actor.internal.domain.services.ActorValidator
 import com.points.velurebackend.core.api.errors.ApplicationControllerAdvice
-import com.points.velurebackend.core.api.errors.InvalidInputException
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -28,6 +30,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.json.JsonMapper
@@ -230,8 +233,46 @@ class ActorControllerTest {
     }
 
     @Test
-    fun `invalid service argument returns typed error response`() {
-        every { service.createActor(any()) } throws InvalidInputException("Full name is invalid")
+    fun `single domain error identifies the invalid field`() {
+        assertValidationResponse(
+            validActorRequest().replace("Keanu Reeves", "   "),
+            "controller/actor-error-response.json",
+        )
+    }
+
+    @Test
+    fun `multiple domain errors return all invalid fields in one response`() {
+        assertValidationResponse(
+            validActorRequest()
+                .replace("Keanu Reeves", "   ")
+                .replace("1964-09-02", "1899-09-02")
+                .replace("https://", "ftp://"),
+            "controller/actor-multiple-errors-response.json",
+        )
+    }
+
+    private fun assertValidationResponse(request: String, resource: String) {
+        every { service.createActor(any()) } answers {
+            ActorValidator().validate(firstArg())
+            actorDetails()
+        }
+
+        val result = mockMvc.perform(
+            post("/api/v1/actors")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(request)
+                .accept(MediaType.APPLICATION_JSON)
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andReturn()
+
+        assertJsonResponseIgnoringTimestamp(result, resource)
+    }
+
+    @Test
+    fun `missing filmography video returns video not found code`() {
+        every { service.createActor(any()) } throws ActorVideoNotFoundException()
 
         val result = mockMvc.perform(
             post("/api/v1/actors")
@@ -239,21 +280,29 @@ class ActorControllerTest {
                 .content(validActorRequest())
                 .accept(MediaType.APPLICATION_JSON)
         )
-            .andExpect(status().isBadRequest)
+            .andExpect(status().isNotFound)
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
             .andReturn()
 
         assertJsonResponseIgnoringTimestamp(
             result = result,
-            resource = "controller/actor-error-response.json",
+            resource = "controller/actor-video-not-found-response.json",
         )
     }
 
     @Test
+    fun `response description uses the supplied actor exception message`() {
+        val message = "Requested actor was not found"
+        every { service.getActorDetailsById(actorId) } throws ActorNotFoundException(message)
+
+        mockMvc.perform(get("/api/v1/actors/{actorId}", actorId).accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.description").value(message))
+    }
+
+    @Test
     fun `missing actor returns typed not found response`() {
-        every { service.getActorDetailsById(actorId) } throws NoSuchElementException(
-            "Entity with id=$actorId was not found"
-        )
+        every { service.getActorDetailsById(actorId) } throws ActorNotFoundException()
 
         val result = mockMvc.perform(
             get("/api/v1/actors/{actorId}", actorId)
