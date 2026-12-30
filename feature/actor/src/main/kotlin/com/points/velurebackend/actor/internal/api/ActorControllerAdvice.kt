@@ -1,8 +1,8 @@
 package com.points.velurebackend.actor.internal.api
 
-import com.points.velurebackend.actor.errors.ActorNotFoundException
-import com.points.velurebackend.actor.errors.ActorValidationException
-import com.points.velurebackend.actor.errors.ActorVideoNotFoundException
+import com.points.velurebackend.actor.internal.errors.ActorNotFoundException
+import com.points.velurebackend.actor.internal.errors.ActorValidationException
+import com.points.velurebackend.actor.internal.errors.ActorVideoNotFoundException
 import com.points.velurebackend.core.api.errors.ErrorCodeFactory
 import com.points.velurebackend.core.api.errors.ErrorDetail
 import com.points.velurebackend.core.api.errors.ErrorResponse

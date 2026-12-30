@@ -1,8 +1,5 @@
 package com.points.velurebackend.actor.internal.data
 
-import com.points.velurebackend.actor.errors.ActorErrorCode
-import com.points.velurebackend.actor.errors.ActorNotFoundException
-import com.points.velurebackend.actor.errors.ActorVideoNotFoundException
 import com.points.velurebackend.actor.internal.ActorTestHelper.actorId
 import com.points.velurebackend.actor.internal.ActorTestHelper.actorInput
 import com.points.velurebackend.actor.internal.assertActorError
@@ -10,6 +7,9 @@ import com.points.velurebackend.actor.internal.data.repositories.ActorDatasource
 import com.points.velurebackend.actor.internal.data.repositories.ActorInfoDetailsProjection
 import com.points.velurebackend.actor.internal.data.repositories.ActorRepository
 import com.points.velurebackend.actor.internal.domain.models.ActorUpdateInput
+import com.points.velurebackend.actor.internal.errors.ActorErrorCode
+import com.points.velurebackend.actor.internal.errors.ActorNotFoundException
+import com.points.velurebackend.actor.internal.errors.ActorVideoNotFoundException
 import com.points.velurebackend.video.VideoCatalog
 import io.mockk.every
 import io.mockk.mockk

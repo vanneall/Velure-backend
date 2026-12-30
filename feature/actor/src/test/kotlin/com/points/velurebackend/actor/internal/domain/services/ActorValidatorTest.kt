@@ -1,11 +1,11 @@
 package com.points.velurebackend.actor.internal.domain.services
 
-import com.points.velurebackend.actor.errors.ActorErrorCode
-import com.points.velurebackend.actor.errors.ActorFieldError
-import com.points.velurebackend.actor.errors.ActorValidationException
 import com.points.velurebackend.actor.internal.ActorTestHelper.actorInput
 import com.points.velurebackend.actor.internal.assertActorError
 import com.points.velurebackend.actor.internal.domain.models.ActorInput
+import com.points.velurebackend.actor.internal.errors.ActorErrorCode
+import com.points.velurebackend.actor.internal.errors.ActorFieldError
+import com.points.velurebackend.actor.internal.errors.ActorValidationException
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

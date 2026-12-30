@@ -1,9 +1,9 @@
 package com.points.velurebackend.actor.internal.domain.services
 
-import com.points.velurebackend.actor.errors.ActorErrorCode
-import com.points.velurebackend.actor.errors.ActorFieldError
-import com.points.velurebackend.actor.errors.ActorValidationException
 import com.points.velurebackend.actor.internal.domain.models.ActorInput
+import com.points.velurebackend.actor.internal.errors.ActorErrorCode
+import com.points.velurebackend.actor.internal.errors.ActorFieldError
+import com.points.velurebackend.actor.internal.errors.ActorValidationException
 import java.net.URI
 import java.net.URISyntaxException
 import java.time.LocalDate

@@ -1,8 +1,8 @@
 package com.points.velurebackend.actor.internal
 
-import com.points.velurebackend.actor.errors.ActorDomainException
-import com.points.velurebackend.actor.errors.ActorErrorCode
-import com.points.velurebackend.actor.errors.ActorErrorHost
+import com.points.velurebackend.actor.internal.errors.ActorDomainException
+import com.points.velurebackend.actor.internal.errors.ActorErrorCode
+import com.points.velurebackend.actor.internal.errors.ActorErrorHost
 import com.points.velurebackend.core.api.errors.ErrorCodeFactory
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

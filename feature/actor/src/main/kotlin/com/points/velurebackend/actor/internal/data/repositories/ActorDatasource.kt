@@ -1,7 +1,5 @@
 package com.points.velurebackend.actor.internal.data.repositories
 
-import com.points.velurebackend.actor.errors.ActorNotFoundException
-import com.points.velurebackend.actor.errors.ActorVideoNotFoundException
 import com.points.velurebackend.actor.internal.data.entities.ActorEntity
 import com.points.velurebackend.actor.internal.data.entities.ActorVideoEntity
 import com.points.velurebackend.actor.internal.data.entities.ActorVideoId
@@ -14,6 +12,8 @@ import com.points.velurebackend.actor.internal.domain.models.ActorInput
 import com.points.velurebackend.actor.internal.domain.models.ActorListItem
 import com.points.velurebackend.actor.internal.domain.models.ActorUpdateInput
 import com.points.velurebackend.actor.internal.domain.models.ActorVideoDetails
+import com.points.velurebackend.actor.internal.errors.ActorNotFoundException
+import com.points.velurebackend.actor.internal.errors.ActorVideoNotFoundException
 import com.points.velurebackend.core.uuid.UuidGenerator
 import com.points.velurebackend.video.VideoCatalog
 import org.springframework.data.domain.Pageable

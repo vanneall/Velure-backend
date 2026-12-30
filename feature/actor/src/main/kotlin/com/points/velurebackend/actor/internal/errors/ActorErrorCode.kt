@@ -1,4 +1,4 @@
-package com.points.velurebackend.actor.errors
+package com.points.velurebackend.actor.internal.errors
 
 import com.points.velurebackend.core.api.errors.ErrorCode
 
