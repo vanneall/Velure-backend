@@ -4,6 +4,7 @@ import com.points.velurebackend.auth.CurrentUserProvider
 import com.points.velurebackend.core.api.errors.ApplicationControllerAdvice
 import com.points.velurebackend.core.api.review.ReviewRegistry
 import com.points.velurebackend.core.api.review.UserRatingsPage
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.user.internal.api.controllers.UserProfileController
 import com.points.velurebackend.user.internal.api.controllers.UserRatingStatisticsController
 import com.points.velurebackend.user.internal.api.handlers.UserControllerAdvice
@@ -173,20 +174,27 @@ class UserControllerTest {
     }
 
     @Test
-    fun `both lists bind size and accept negative pagination`() {
-        whenever(reviews.getUserRatings(id, -1, -3)).thenReturn(UserRatingsPage(emptyList()))
+    fun `profile lists default to twenty items and clamp excessive limits`() {
+        val defaults = OffsetPagination.build(20, 0)
+        val clamped = OffsetPagination.build(100, 35)
+        whenever(reviews.getUserRatings(id, defaults)).thenReturn(UserRatingsPage(emptyList()))
+        whenever(reviews.getUserRatings(id, clamped)).thenReturn(UserRatingsPage(emptyList()))
+
         for (list in listOf("reviews", "ratings")) {
-            mvc.perform(get("$path/$list").param("page", "-1").param("size", "-3"))
+            mvc.perform(get("$path/$list")).andExpect(status().isOk)
+            mvc.perform(get("$path/$list").param("limit", "500").param("offset", "35"))
                 .andExpect(status().isOk)
         }
-        verify(reviews).getUserReviewDetails(id, -1, -3)
-        verify(reviews).getUserRatings(id, -1, -3)
+        for (pagination in listOf(defaults, clamped)) {
+            verify(reviews).getUserReviewDetails(id, pagination)
+            verify(reviews).getUserRatings(id, pagination)
+        }
     }
 
     @Test
-    fun `oversized page and invalid query types fail before registry`() {
+    fun `invalid pagination fails before registry`() {
         for (list in listOf("reviews", "ratings")) {
-            for ((field, value) in listOf("size" to "101", "size" to "wrong", "page" to "wrong")) {
+            for ((field, value) in listOf("limit" to "0", "limit" to "-1", "offset" to "-1", "limit" to "wrong", "offset" to "wrong")) {
                 mvc.perform(get("$path/$list").param(field, value))
                     .andExpect(status().isBadRequest)
                     .andExpect(jsonPath("$.code").value("APPLICATION.VALIDATION_FAILED"))

@@ -1,6 +1,6 @@
 package com.points.velurebackend.review.internal.domain
 
-import com.points.velurebackend.core.api.errors.InvalidInputException
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.review.internal.ReviewTestHelper.review
 import com.points.velurebackend.review.internal.ReviewTestHelper.userId
 import com.points.velurebackend.review.internal.ReviewTestHelper.videoId
@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import kotlin.test.assertIs
 import kotlin.test.assertSame
 
 class ReviewServiceTest {
@@ -138,27 +137,15 @@ class ReviewServiceTest {
     }
 
     @Test
-    fun `oversized page stops review list lookup`() {
-        val error = assertReviewError<ReviewValidationException>(ReviewErrorCode.INVALID_PAGE_SIZE) {
-            service.getReviews(reviewListInput().copy(size = 101))
-        }
-        assertEquals("size", error.fieldErrors.single().fieldName)
-        verify(exactly = 0) { videos.exists(any()) }
-        verify(exactly = 0) { datasource.getReviewsByVideo(any()) }
-    }
+    fun `both profile lists pass pagination through the registry`() {
+        val pagination = OffsetPagination.build(limit = 12, offset = 17)
+        every { datasource.getUserReviewRecords(userId, pagination) } returns emptyList()
+        every { videos.findByIds(emptyList()) } returns emptyList()
 
-    @Test
-    fun `user review registry preserves common validation error`() {
-        val error = assertThrows<InvalidInputException> { service.getUserReviewDetails(userId, 0, 101) }
-        assertEquals(ReviewErrorCode.INVALID_PAGE_SIZE, assertIs<ReviewValidationException>(error.cause).errorCode)
-        verify(exactly = 0) { datasource.getUserReviewRecords(any(), any(), any()) }
-    }
+        assertEquals(0, service.getUserReviewDetails(userId, pagination).size)
+        assertEquals(0, service.getUserRatings(userId, pagination).items.size)
 
-    @Test
-    fun `user ratings registry preserves common validation error`() {
-        val error = assertThrows<InvalidInputException> { service.getUserRatings(userId, 0, 101) }
-        assertEquals(ReviewErrorCode.INVALID_PAGE_SIZE, assertIs<ReviewValidationException>(error.cause).errorCode)
-        verify(exactly = 0) { datasource.getUserReviewRecords(any(), any(), any()) }
+        verify(exactly = 2) { datasource.getUserReviewRecords(userId, pagination) }
     }
 
     @Test
@@ -192,7 +179,6 @@ class ReviewServiceTest {
 
     private fun reviewListInput() = ReviewListInput(
         videoId = videoId,
-        page = 0,
-        size = 20,
+        pagination = OffsetPagination.build(20, 0),
     )
 }

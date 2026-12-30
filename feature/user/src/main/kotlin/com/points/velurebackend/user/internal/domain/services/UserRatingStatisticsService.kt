@@ -29,7 +29,6 @@ internal class UserRatingStatisticsService(
     fun getRatings(input: UserRatingsInput): UserRatingsPage =
         reviews.getUserRatings(
             userId = input.userId,
-            page = input.page,
-            size = input.size,
+            pagination = input.pagination,
         )
 }

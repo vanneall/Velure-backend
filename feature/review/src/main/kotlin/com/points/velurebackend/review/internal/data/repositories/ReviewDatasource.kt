@@ -3,6 +3,7 @@ package com.points.velurebackend.review.internal.data.repositories
 import com.points.velurebackend.core.api.review.UserVideoReview
 import com.points.velurebackend.core.api.review.VideoRatingSummary
 import com.points.velurebackend.core.db.DEFAULT_DB_BATCH_SIZE
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.core.uuid.UuidGenerator
 import com.points.velurebackend.review.internal.data.entities.ReviewEntity
 import com.points.velurebackend.review.internal.data.entityextensions.toAuthorName
@@ -41,7 +42,7 @@ internal class ReviewDatasource(
 
     @Transactional(readOnly = true)
     fun getReviewsByVideo(input: ReviewListInput): List<ReviewWithAuthor> {
-        val pagination = Pagination(input.page, input.size)
+        val pagination = input.pagination
         return repository.findReviewDetailsByVideoId(
             videoId = input.videoId,
             sort = input.sort.name,
@@ -81,8 +82,7 @@ internal class ReviewDatasource(
     }
 
     @Transactional(readOnly = true)
-    fun getUserReviewRecords(userId: UUID, page: Int, size: Int): List<UserReviewRecord> {
-        val pagination = Pagination(page, size)
+    fun getUserReviewRecords(userId: UUID, pagination: OffsetPagination): List<UserReviewRecord> {
         return repository.findUserReviewRecords(
             userId = userId,
             limit = pagination.limit,
@@ -132,8 +132,3 @@ private fun ReviewWithAuthorProjection.toModel(): ReviewWithAuthor = ReviewWithA
     ),
     authorName = "$firstName $lastName".trim(),
 )
-
-private class Pagination(page: Int, size: Int) {
-    val limit = if (page < 0 || size < 0) 0 else size
-    val offset = page.toLong() * limit
-}

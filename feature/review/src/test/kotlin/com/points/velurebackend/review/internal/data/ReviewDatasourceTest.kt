@@ -1,5 +1,6 @@
 package com.points.velurebackend.review.internal.data
 
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.core.uuid.UuidGenerator
 import com.points.velurebackend.review.internal.ReviewTestHelper.reviewId
 import com.points.velurebackend.review.internal.ReviewTestHelper.userId
@@ -28,24 +29,16 @@ class ReviewDatasourceTest {
     private val input = ReviewInput(userId, videoId, rating = 7, comment = null)
 
     @Test
-    fun `negative pagination yields zero limit and offset for both queries`() {
-        every { repository.findReviewDetailsByVideoId(videoId, "NEWEST", 0, 0L) } returns emptyList()
-        every { repository.findUserReviewRecords(userId, 0, 0L) } returns emptyList()
-        for ((page, size) in listOf(-1 to 20, 2 to -1, -1 to -1, 2 to 0)) {
-            datasource.getReviewsByVideo(ReviewListInput(videoId, page, size))
-            datasource.getUserReviewRecords(userId, page, size)
-        }
-        verify(exactly = 4) { repository.findReviewDetailsByVideoId(videoId, "NEWEST", 0, 0L) }
-        verify(exactly = 4) { repository.findUserReviewRecords(userId, 0, 0L) }
-    }
+    fun `review queries forward exact offsets and normalized limits`() {
+        val pagination = OffsetPagination.build(limit = 150, offset = 35)
+        every { repository.findReviewDetailsByVideoId(videoId, "NEWEST", 100, 35) } returns emptyList()
+        every { repository.findUserReviewRecords(userId, 100, 35) } returns emptyList()
 
-    @Test
-    fun `positive page preserves limit and computes offset as long`() {
-        val offset = Int.MAX_VALUE.toLong() * 100
-        every { repository.findReviewDetailsByVideoId(videoId, "NEWEST", 100, offset) } returns emptyList()
-        every { repository.findUserReviewRecords(userId, 100, offset) } returns emptyList()
-        datasource.getReviewsByVideo(ReviewListInput(videoId, Int.MAX_VALUE, 100))
-        datasource.getUserReviewRecords(userId, Int.MAX_VALUE, 100)
+        datasource.getReviewsByVideo(ReviewListInput(videoId, pagination))
+        datasource.getUserReviewRecords(userId, pagination)
+
+        verify { repository.findReviewDetailsByVideoId(videoId, "NEWEST", 100, 35) }
+        verify { repository.findUserReviewRecords(userId, 100, 35) }
     }
 
     @Test

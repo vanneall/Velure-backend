@@ -1,8 +1,9 @@
 package com.points.velurebackend.core.api.review
 
-import java.util.UUID
+import com.points.velurebackend.core.pagination.OffsetPagination
 import java.net.URI
 import java.time.Instant
+import java.util.UUID
 
 interface ReviewRegistry {
 
@@ -10,11 +11,11 @@ interface ReviewRegistry {
 
     fun getUserReviews(userId: UUID, videoIds: Collection<UUID>): Map<UUID, UserVideoReview>
 
-    fun getUserReviewDetails(userId: UUID, page: Int, size: Int): List<UserReviewDetails>
+    fun getUserReviewDetails(userId: UUID, pagination: OffsetPagination): List<UserReviewDetails>
 
     fun getUserRatingSummary(userId: UUID): UserRatingSummary
 
-    fun getUserRatings(userId: UUID, page: Int, size: Int): UserRatingsPage
+    fun getUserRatings(userId: UUID, pagination: OffsetPagination): UserRatingsPage
 }
 
 data class VideoRatingSummary(

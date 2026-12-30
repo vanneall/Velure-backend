@@ -97,17 +97,17 @@ components:
   schemas:
     ReviewListQuery:
       type: object
-      required: [page, size]
       properties:
-        page:
+        limit:
           type: integer
-          default: 0
-          description: 'При отрицательном номере страницы возвращается пустой список. Для нецелого значения — `APPLICATION.VALIDATION_FAILED`.'
-        size:
-          type: integer
-          maximum: 100
+          minimum: 1
           default: 20
-          description: 'При размере страницы 0 или меньше возвращается пустой список. Для нецелого значения или размера больше 100 — `APPLICATION.VALIDATION_FAILED`. Доменный код превышения лимита — `REVIEW.INVALID_PAGE_SIZE`.'
+          description: "Максимальное количество записей в ответе. Сервер ограничивает выборку 100 записями."
+        offset:
+          type: integer
+          minimum: 0
+          default: 0
+          description: "Количество записей, которые нужно пропустить."
         sort:
           type: string
           description: >-
@@ -209,9 +209,7 @@ components:
     InvalidQuery:
       description: |
         Spring проверяет параметры до вызова сервиса.
-        - `APPLICATION.VALIDATION_FAILED` — неверный `videoId`, `page`, `size` или `sort`. Код поля в `details` — `VALIDATION.FAILED`.
-
-        - `REVIEW.INVALID_PAGE_SIZE` — доменный валидатор обнаружил размер страницы больше 100.
+        - `APPLICATION.VALIDATION_FAILED` — неверный `videoId`, `limit`, `offset` или `sort`. Код поля в `details` — `VALIDATION.FAILED`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -219,7 +217,6 @@ components:
             InvalidVideoId: { $ref: '#/components/examples/InvalidVideoId' }
             InvalidQueryFields: { $ref: '#/components/examples/InvalidQueryFields' }
             InvalidSort: { $ref: '#/components/examples/InvalidSort' }
-            InvalidPageSize: { $ref: '#/components/examples/InvalidPageSize' }
     InvalidReview:
       description: |
         Spring проверяет запрос до вызова сервиса.
@@ -292,11 +289,11 @@ components:
         description: Request validation failed
         details:
           - code: VALIDATION.FAILED
-            description: Field page is invalid
-            field_name: page
+            description: Field offset is invalid
+            field_name: offset
           - code: VALIDATION.FAILED
-            description: Field size is invalid
-            field_name: size
+            description: Field limit is invalid
+            field_name: limit
         timestamp: '2026-09-20T14:25:31Z'
     InvalidSort:
       value:
@@ -324,15 +321,6 @@ components:
           - code: VALIDATION.FAILED
             description: Field comment is invalid
             field_name: comment
-        timestamp: '2026-09-20T14:25:31Z'
-    InvalidPageSize:
-      value:
-        code: REVIEW.INVALID_PAGE_SIZE
-        description: Size must not exceed 100
-        details:
-          - code: REVIEW.INVALID_PAGE_SIZE
-            description: Size must not exceed 100
-            field_name: size
         timestamp: '2026-09-20T14:25:31Z'
     InvalidRating:
       value:

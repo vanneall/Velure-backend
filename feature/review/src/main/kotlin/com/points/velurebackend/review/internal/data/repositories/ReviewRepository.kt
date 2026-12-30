@@ -49,7 +49,7 @@ internal interface ReviewRepository : JpaRepository<ReviewEntity, UUID> {
     fun findUserReviewRecords(
         @Param("userId") userId: UUID,
         @Param("limit") limit: Int,
-        @Param("offset") offset: Long,
+        @Param("offset") offset: Int,
     ): List<UserReviewProjection>
 
     @Query(
@@ -105,7 +105,7 @@ internal interface ReviewRepository : JpaRepository<ReviewEntity, UUID> {
         @Param("videoId") videoId: UUID,
         @Param("sort") sort: String,
         @Param("limit") limit: Int,
-        @Param("offset") offset: Long,
+        @Param("offset") offset: Int,
     ): List<ReviewWithAuthorProjection>
 
     @Query(

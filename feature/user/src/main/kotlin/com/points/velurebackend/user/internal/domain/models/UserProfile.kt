@@ -1,5 +1,6 @@
 package com.points.velurebackend.user.internal.domain.models
 
+import com.points.velurebackend.core.pagination.OffsetPagination
 import java.net.URI
 import java.time.Instant
 import java.util.UUID
@@ -31,8 +32,7 @@ internal data class UploadProfileImageInput(
 
 internal data class UserProfileReviewsInput(
     val userId: UUID,
-    val page: Int,
-    val size: Int,
+    val pagination: OffsetPagination,
 )
 
 internal data class UserProfile(

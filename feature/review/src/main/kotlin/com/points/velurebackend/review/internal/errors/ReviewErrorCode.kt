@@ -7,6 +7,5 @@ internal enum class ReviewErrorCode(val description: String) : ErrorCode {
     ALREADY_EXISTS("Review already exists"),
     INVALID_RATING("Rating must be between 1 and 10"),
     COMMENT_TOO_LONG("Comment must not exceed 255 characters"),
-    INVALID_PAGE_SIZE("Size must not exceed 100"),
     VALIDATION_FAILED("Review validation failed"),
 }

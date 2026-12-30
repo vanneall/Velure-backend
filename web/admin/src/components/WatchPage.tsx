@@ -91,7 +91,7 @@ export function WatchPage({ initialVideoId, currentUserId, onClose, onDeleted, m
 
     const request = showAllReviews
       ? loadAllReviews(video.id)
-      : getVideoReviews(video.id, 0, REVIEW_PREVIEW_SIZE + 1).then((response) => response.items);
+      : getVideoReviews(video.id, REVIEW_PREVIEW_SIZE + 1, 0).then((response) => response.items);
 
     void request
       .then((items) => {
@@ -1002,13 +1002,10 @@ function resumePosition(
 
 async function loadAllReviews(videoId: string): Promise<VideoReview[]> {
   const reviews: VideoReview[] = [];
-  let page = 0;
-
   while (true) {
-    const response = await getVideoReviews(videoId, page, REVIEW_BATCH_SIZE);
+    const response = await getVideoReviews(videoId, REVIEW_BATCH_SIZE, reviews.length);
     reviews.push(...response.items);
     if (response.items.length < REVIEW_BATCH_SIZE) return reviews;
-    page += 1;
   }
 }
 

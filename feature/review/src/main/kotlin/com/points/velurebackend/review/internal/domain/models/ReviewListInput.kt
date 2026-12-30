@@ -1,11 +1,11 @@
 package com.points.velurebackend.review.internal.domain.models
 
+import com.points.velurebackend.core.pagination.OffsetPagination
 import java.util.UUID
 
 internal data class ReviewListInput(
     val videoId: UUID,
-    val page: Int,
-    val size: Int,
+    val pagination: OffsetPagination,
     val sort: ReviewSortOrder = ReviewSortOrder.NEWEST,
 )
 

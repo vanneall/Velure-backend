@@ -2,6 +2,7 @@ package com.points.velurebackend.review.internal.api
 
 import com.points.velurebackend.auth.CurrentUserProvider
 import com.points.velurebackend.core.api.errors.ApplicationControllerAdvice
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.review.internal.ReviewTestHelper.review
 import com.points.velurebackend.review.internal.ReviewTestHelper.userId
 import com.points.velurebackend.review.internal.ReviewTestHelper.videoId
@@ -67,8 +68,8 @@ class ReviewControllerTest {
 
         val result = mockMvc.perform(
             get("/api/v1/videos/{videoId}/reviews", videoId)
-                .param("page", "0")
-                .param("size", "7")
+                .param("limit", "7")
+                .param("offset", "9")
                 .accept(MediaType.APPLICATION_JSON)
         )
             .andExpect(status().isOk)
@@ -76,7 +77,7 @@ class ReviewControllerTest {
             .andReturn()
 
         assertJsonResponse(result, "controller/review-list-response.json")
-        verify { service.getReviews(match { it.size == 7 }) }
+        verify { service.getReviews(match { it.pagination == OffsetPagination.build(7, 9) }) }
     }
 
     @Test
@@ -116,8 +117,8 @@ class ReviewControllerTest {
 
         val result = mockMvc.perform(
             get("/api/v1/videos/{videoId}/reviews", videoId)
-                .param("page", "0")
-                .param("size", "20")
+                .param("offset", "0")
+                .param("limit", "20")
                 .accept(MediaType.APPLICATION_JSON)
         )
             .andExpect(status().isNotFound)
@@ -131,8 +132,8 @@ class ReviewControllerTest {
     fun `invalid video id returns typed type mismatch response`() {
         val result = mockMvc.perform(
             get("/api/v1/videos/{videoId}/reviews", "not-a-uuid")
-                .param("page", "0")
-                .param("size", "20")
+                .param("offset", "0")
+                .param("limit", "20")
                 .accept(MediaType.APPLICATION_JSON)
         )
             .andExpect(status().isBadRequest)
@@ -144,25 +145,24 @@ class ReviewControllerTest {
     }
 
     @Test
-    fun `negative pagination and zero size reach the service`() {
+    fun `review list defaults and clamps excessive limit without rounding offset`() {
         every { service.getReviews(any()) } returns ReviewListResponse(items = emptyList())
-        for ((page, size) in listOf(-1 to 20, 2 to -1, -1 to -1, 2 to 0)) {
-            mockMvc.perform(
-                get("/api/v1/videos/{videoId}/reviews", videoId)
-                    .param("page", page.toString())
-                    .param("size", size.toString())
-            )
-                .andExpect(status().isOk)
-                .andExpect(jsonPath("$.items").isEmpty)
-        }
+        val path = "/api/v1/videos/$videoId/reviews"
+
+        mockMvc.perform(get(path)).andExpect(status().isOk)
+        mockMvc.perform(get(path).param("limit", "101").param("offset", "35"))
+            .andExpect(status().isOk)
+
+        verify { service.getReviews(match { it.pagination == OffsetPagination.build(20, 0) }) }
+        verify { service.getReviews(match { it.pagination == OffsetPagination.build(100, 35) }) }
     }
 
     @Test
     fun `invalid model attribute returns typed validation response`() {
         val result = mockMvc.perform(
             get("/api/v1/videos/{videoId}/reviews", videoId)
-                .param("page", "wrong")
-                .param("size", "20")
+                .param("offset", "wrong")
+                .param("limit", "20")
                 .accept(MediaType.APPLICATION_JSON)
         )
             .andExpect(status().isBadRequest)
@@ -190,12 +190,12 @@ class ReviewControllerTest {
     }
 
     @Test
-    fun `invalid size is rejected using the public query parameter name`() {
-        for (size in listOf("101", "wrong")) {
-            mockMvc.perform(get("/api/v1/videos/{videoId}/reviews", videoId).param("size", size))
+    fun `invalid pagination is rejected using the public query parameter name`() {
+        for ((field, value) in listOf("limit" to "0", "limit" to "-1", "limit" to "wrong", "offset" to "-1")) {
+            mockMvc.perform(get("/api/v1/videos/{videoId}/reviews", videoId).param(field, value))
                 .andExpect(status().isBadRequest)
                 .andExpect(jsonPath("$.code").value("APPLICATION.VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.details[0].field_name").value("size"))
+                .andExpect(jsonPath("$.details[0].field_name").value(field))
         }
         verify(exactly = 0) { service.getReviews(any()) }
     }
@@ -241,18 +241,6 @@ class ReviewControllerTest {
             .andExpect(jsonPath("$.details[1].code").value("REVIEW.COMMENT_TOO_LONG"))
             .andExpect(jsonPath("$.details[1].field_name").value("comment"))
             .andExpect(jsonPath("$.details[1].description").value("Comment must not exceed 255 characters"))
-    }
-
-    @Test
-    fun `single domain pagination error keeps its specific code`() {
-        every { service.getReviews(any()) } throws ReviewValidationException(
-            listOf(ReviewFieldError("size", ReviewErrorCode.INVALID_PAGE_SIZE))
-        )
-        mockMvc.perform(get("/api/v1/videos/{videoId}/reviews", videoId))
-            .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value("REVIEW.INVALID_PAGE_SIZE"))
-            .andExpect(jsonPath("$.details[0].code").value("REVIEW.INVALID_PAGE_SIZE"))
-            .andExpect(jsonPath("$.details[0].field_name").value("size"))
     }
 
     @Test

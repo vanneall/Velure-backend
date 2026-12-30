@@ -21,16 +21,9 @@ internal class ReviewValidator {
         if (errors.isNotEmpty()) throw ReviewValidationException(errors)
     }
 
-    fun validatePageSize(size: Int) {
-        if (size > MAX_PAGE_SIZE) {
-            throw ReviewValidationException(listOf(ReviewFieldError("size", ReviewErrorCode.INVALID_PAGE_SIZE)))
-        }
-    }
-
     private companion object {
         const val MIN_RATING = 1
         const val MAX_RATING = 10
         const val MAX_COMMENT_LENGTH = 255
-        const val MAX_PAGE_SIZE = 100
     }
 }

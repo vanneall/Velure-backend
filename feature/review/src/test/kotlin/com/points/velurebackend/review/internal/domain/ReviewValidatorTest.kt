@@ -51,16 +51,6 @@ class ReviewValidatorTest {
         )
     }
 
-    @Test
-    fun `size up to the maximum is accepted including negative values and zero`() {
-        for (size in listOf(Int.MIN_VALUE, -1, 0, 1, 100)) validator.validatePageSize(size)
-    }
-
-    @Test
-    fun `size above maximum identifies size`() {
-        assertField("size", ReviewErrorCode.INVALID_PAGE_SIZE) { validator.validatePageSize(101) }
-    }
-
     private fun assertField(name: String, code: ReviewErrorCode, block: () -> Unit) {
         val error = assertReviewError<ReviewValidationException>(code, block)
         assertEquals(listOf(ReviewFieldError(name, code)), error.fieldErrors)

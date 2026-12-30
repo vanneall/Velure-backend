@@ -255,17 +255,17 @@ components:
   schemas:
     UserProfileReviewsQuery:
       type: object
-      required: [page, size]
       properties:
-        page:
+        limit:
           type: integer
-          default: 0
-          description: 'При отрицательном номере страницы список пуст. Неверный формат — `APPLICATION.VALIDATION_FAILED`.'
-        size:
-          type: integer
-          maximum: 100
+          minimum: 1
           default: 20
-          description: 'При размере 0 или меньше список пуст. Неверный формат или значение больше 100 — `APPLICATION.VALIDATION_FAILED`.'
+          description: "Максимальное количество записей в ответе. Сервер ограничивает выборку 100 записями."
+        offset:
+          type: integer
+          minimum: 0
+          default: 0
+          description: "Количество записей, которые нужно пропустить."
     UpdateUserProfileRequest:
       type: object
       required: [first_name, last_name, email]
@@ -465,13 +465,13 @@ components:
             MultipleInvalidFile: { $ref: '#/components/examples/MultipleInvalidFile' }
     InvalidPagination:
       description: |
-        - `APPLICATION.VALIDATION_FAILED` — неверный формат page или size либо size больше 100. Код поля — `VALIDATION.FAILED`.
+        - `APPLICATION.VALIDATION_FAILED` — неверный формат параметров, `limit` меньше 1 или `offset` меньше 0. Код поля — `VALIDATION.FAILED`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
           examples:
-            InvalidSize: { $ref: '#/components/examples/InvalidSize' }
-            InvalidPage: { $ref: '#/components/examples/InvalidPage' }
+            InvalidLimit: { $ref: '#/components/examples/InvalidLimit' }
+            InvalidOffset: { $ref: '#/components/examples/InvalidOffset' }
     PayloadTooLarge:
       description: |
         - `USER.INVALID_PROFILE` — файл превышает 10 МБ. Код для file — `USER.IMAGE_TOO_LARGE`.
@@ -546,23 +546,23 @@ components:
             description: Field file is invalid
             field_name: file
         timestamp: '2026-09-20T14:25:31Z'
-    InvalidSize:
+    InvalidLimit:
       value:
         code: APPLICATION.VALIDATION_FAILED
         description: Request validation failed
         details:
           - code: VALIDATION.FAILED
-            description: Field size is invalid
-            field_name: size
+            description: Field limit is invalid
+            field_name: limit
         timestamp: '2026-09-20T14:25:31Z'
-    InvalidPage:
+    InvalidOffset:
       value:
         code: APPLICATION.VALIDATION_FAILED
         description: Request validation failed
         details:
           - code: VALIDATION.FAILED
-            description: Field page is invalid
-            field_name: page
+            description: Field offset is invalid
+            field_name: offset
         timestamp: '2026-09-20T14:25:31Z'
     InvalidFirstName:
       value:

@@ -92,8 +92,7 @@ internal class UserProfileService(
     fun getReviews(input: UserProfileReviewsInput): List<UserReviewDetails> =
         reviews.getUserReviewDetails(
             userId = input.userId,
-            page = input.page,
-            size = input.size,
+            pagination = input.pagination,
         )
 
     private fun UserProfileRecord.toUserProfile() = UserProfile(

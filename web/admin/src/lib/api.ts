@@ -156,8 +156,8 @@ export async function uploadProfileImage(kind: ProfileImageKind, file: File): Pr
   return mapUserProfile(response);
 }
 
-export function getUserProfileReviews(page = 0, size = 5): Promise<UserProfileReviewsResponse> {
-  const parameters = new URLSearchParams({ page: String(page), size: String(size) });
+export function getUserProfileReviews(limit = 5, offset = 0): Promise<UserProfileReviewsResponse> {
+  const parameters = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   return apiRequest<UserProfileReviewsResponse>(`/api/v1/profile/reviews?${parameters.toString()}`);
 }
 
@@ -165,8 +165,8 @@ export function getUserRatingStatistics(): Promise<UserRatingStatistics> {
   return apiRequest<UserRatingStatistics>("/api/v1/profile/rating-statistics");
 }
 
-export function getUserRatings(page = 0, size = 10): Promise<UserRatingsResponse> {
-  const parameters = new URLSearchParams({ page: String(page), size: String(size) });
+export function getUserRatings(limit = 10, offset = 0): Promise<UserRatingsResponse> {
+  const parameters = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   return apiRequest<UserRatingsResponse>(`/api/v1/profile/ratings?${parameters.toString()}`);
 }
 
@@ -491,10 +491,10 @@ function actorRequest(input: ActorInput) {
 
 export function getVideoReviews(
   videoId: string,
-  page: number,
-  size: number,
+  limit: number,
+  offset: number,
 ): Promise<VideoReviewListResponse> {
-  const parameters = new URLSearchParams({ page: String(page), size: String(size) });
+  const parameters = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   return apiRequest<VideoReviewListResponse>(
     `/api/v1/videos/${videoId}/reviews?${parameters.toString()}`,
   );

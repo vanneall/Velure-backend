@@ -4,8 +4,8 @@
   "details": [
     {
       "code": "VALIDATION.FAILED",
-      "description": "Field page is invalid",
-      "field_name": "page"
+      "description": "Field offset is invalid",
+      "field_name": "offset"
     }
   ],
   "timestamp": "{{timestamp}}"

@@ -10,6 +10,7 @@ dependencies {
     implementation(project(":feature:auth"))
     implementation(project(":feature:video"))
     implementation(project(":core:logging"))
+    implementation(project(":core:pagination"))
     implementation(project(":core:uuid"))
     implementation(project(":core:db"))
     implementation(libs.kotlin.logging)
@@ -32,8 +33,6 @@ openApiGenerate {
     apiPackage.set("com.points.velurebackend.review.internal.api.generated")
     modelPackage.set("com.points.velurebackend.review.internal.api.generated.model")
     templateDir.set("$projectDir/src/main/openapi-templates")
-    // Keep the MVC query parameter "size" instead of the generated "propertySize".
-    nameMappings.set(mapOf("size" to "size"))
     configOptions.set(mapOf(
         "library" to "spring-boot",
         "interfaceOnly" to "true",

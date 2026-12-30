@@ -51,7 +51,7 @@ export function ProfileActivityPanel({
       getWatchHistoryVideos(0, HISTORY_PAGE_SIZE),
       getWatchLaterVideos(0, 100),
       getUserRatingStatistics(),
-      getUserRatings(0, 10),
+      getUserRatings(10, 0),
     ]).then(([history, watchLater, statistics, ratings]) => {
       if (!active) return;
       setActivity({ recentlyViewed: history.items, watchLater: watchLater.items, statistics, ratings: ratings.items });

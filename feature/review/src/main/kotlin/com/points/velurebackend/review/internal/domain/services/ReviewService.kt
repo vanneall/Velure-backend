@@ -1,6 +1,5 @@
 package com.points.velurebackend.review.internal.domain.services
 
-import com.points.velurebackend.core.api.errors.InvalidInputException
 import com.points.velurebackend.core.api.review.ReviewRegistry
 import com.points.velurebackend.core.api.review.UserReviewDetails
 import com.points.velurebackend.core.api.review.UserRatingDetails
@@ -11,6 +10,7 @@ import com.points.velurebackend.core.api.review.UserRatingsPage
 import com.points.velurebackend.core.api.review.UserVideoReview
 import com.points.velurebackend.core.api.review.VideoRatingSummary
 import com.points.velurebackend.core.logging.Loggable
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.review.internal.api.extensions.toResponse
 import com.points.velurebackend.review.internal.api.generated.model.ReviewListResponse
 import com.points.velurebackend.review.internal.api.generated.model.ReviewResponse
@@ -20,7 +20,6 @@ import com.points.velurebackend.review.internal.data.repositories.ReviewDatasour
 import com.points.velurebackend.review.internal.domain.models.Review
 import com.points.velurebackend.review.internal.domain.models.ReviewInput
 import com.points.velurebackend.review.internal.domain.models.ReviewListInput
-import com.points.velurebackend.review.internal.errors.ReviewValidationException
 import com.points.velurebackend.review.internal.errors.ReviewVideoNotFoundException
 import com.points.velurebackend.video.VideoCatalog
 import org.springframework.stereotype.Service
@@ -55,11 +54,10 @@ internal class ReviewService(
     }
 
     fun getReviews(input: ReviewListInput): ReviewListResponse {
-        reviewValidator.validatePageSize(input.size)
         requireVideo(input.videoId)
         val reviews = datasource.getReviewsByVideo(input = input)
         logger.debug {
-            "Reviews listed: video_id=${input.videoId}, page=${input.page}, size=${input.size}, " +
+            "Reviews listed: video_id=${input.videoId}, limit=${input.pagination.limit}, offset=${input.pagination.offset}, " +
                     "result_count=${reviews.size}"
         }
 
@@ -106,10 +104,8 @@ internal class ReviewService(
             }
         }
 
-    override fun getUserReviewDetails(userId: UUID, page: Int, size: Int): List<UserReviewDetails> {
-        validateRegistryPageSize(size)
-
-        val reviewRecords = datasource.getUserReviewRecords(userId = userId, page = page, size = size)
+    override fun getUserReviewDetails(userId: UUID, pagination: OffsetPagination): List<UserReviewDetails> {
+        val reviewRecords = datasource.getUserReviewRecords(userId = userId, pagination = pagination)
         val videosById = videos
             .findByIds(reviewRecords.map { review -> review.videoId })
             .associateBy { video -> video.id }
@@ -128,7 +124,8 @@ internal class ReviewService(
         }
 
         logger.debug {
-            "User review details loaded: user_id=$userId, page=$page, size=$size, result_count=${items.size}"
+            "User review details loaded: user_id=$userId, limit=${pagination.limit}, offset=${pagination.offset}, " +
+                    "result_count=${items.size}"
         }
         return items
     }
@@ -147,10 +144,8 @@ internal class ReviewService(
         )
     }
 
-    override fun getUserRatings(userId: UUID, page: Int, size: Int): UserRatingsPage {
-        validateRegistryPageSize(size)
-
-        val records = datasource.getUserReviewRecords(userId = userId, page = page, size = size)
+    override fun getUserRatings(userId: UUID, pagination: OffsetPagination): UserRatingsPage {
+        val records = datasource.getUserReviewRecords(userId = userId, pagination = pagination)
         val videosById = if (records.isEmpty()) {
             emptyMap()
         } else {
@@ -175,18 +170,10 @@ internal class ReviewService(
         }
 
         logger.debug {
-            "User ratings loaded: user_id=$userId, page=$page, size=$size, result_count=${items.size}"
+            "User ratings loaded: user_id=$userId, limit=${pagination.limit}, offset=${pagination.offset}, " +
+                    "result_count=${items.size}"
         }
         return UserRatingsPage(items = items)
-    }
-
-    // Controllers using ReviewRegistry are outside the scope of ReviewControllerAdvice.
-    private fun validateRegistryPageSize(size: Int) {
-        try {
-            reviewValidator.validatePageSize(size)
-        } catch (error: ReviewValidationException) {
-            throw InvalidInputException(error.message).apply { initCause(error) }
-        }
     }
 
     private fun requireVideo(videoId: UUID) {
