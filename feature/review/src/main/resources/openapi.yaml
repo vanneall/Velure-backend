@@ -23,11 +23,11 @@ paths:
           schema: { $ref: '#/components/schemas/ReviewListQuery' }
       responses:
         '200':
-          description: Отзывы с сортировкой по параметру sort; по умолчанию от новых к старым.
+          description: Отзывы с сортировкой по параметру sort. По умолчанию сначала идут новые отзывы.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ReviewListResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/InvalidQuery' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
     put:
       operationId: putApiV1VideosByVideoIdReviews
@@ -47,9 +47,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ReviewResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/InvalidReview' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
+        '409': { $ref: '#/components/responses/ReviewConflict' }
+        '500': { $ref: '#/components/responses/ReviewWriteFailure' }
     delete:
       operationId: deleteApiV1VideosByVideoIdReviews
       summary: Удалить свой отзыв
@@ -58,7 +60,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/VideoId'
       responses:
-        '204': { description: Отзыв удалён. }
+        '204': { description: Отзыв удалён или уже отсутствовал. }
+        '400': { $ref: '#/components/responses/InvalidVideoId' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/videos/{videoId}/reviews/distribution:
     get:
@@ -73,16 +76,21 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RatingDistributionResponse' }
+        '400': { $ref: '#/components/responses/InvalidVideoId' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
 components:
   securitySchemes:
     bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+      type: apiKey
+      in: header
+      name: X-User-Authorization
+      description: 'Формат `Bearer <token>`. Без действующего токена возвращается `AUTH.UNAUTHORIZED`.'
   parameters:
     VideoId:
       name: videoId
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — значение не является UUID. В ответе поле называется `video_id`.
+        - `REVIEW.VIDEO_NOT_FOUND` — видео не найдено при чтении или сохранении. При удалении отзыва наличие видео не проверяется.
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -91,11 +99,20 @@ components:
       type: object
       required: [page, size]
       properties:
-        page: { type: integer, minimum: 0, default: 0 }
-        size: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        page:
+          type: integer
+          default: 0
+          description: 'При отрицательном номере страницы возвращается пустой список. Для нецелого значения — `APPLICATION.VALIDATION_FAILED`.'
+        size:
+          type: integer
+          maximum: 100
+          default: 20
+          description: 'При размере страницы 0 или меньше возвращается пустой список. Для нецелого значения или размера больше 100 — `APPLICATION.VALIDATION_FAILED`. Доменный код превышения лимита — `REVIEW.INVALID_PAGE_SIZE`.'
         sort:
           type: string
-          description: NEWEST — сначала новые, OLDEST — сначала старые, LOWEST_RATING — сначала низкие оценки, HIGHEST_RATING — сначала высокие.
+          description: >-
+            NEWEST — сначала новые, OLDEST — сначала старые, LOWEST_RATING — сначала низкие оценки,
+            HIGHEST_RATING — сначала высокие. `APPLICATION.VALIDATION_FAILED` — неизвестное значение сортировки.
           enum: [NEWEST, OLDEST, LOWEST_RATING, HIGHEST_RATING]
           default: NEWEST
     RatingDistributionResponse:
@@ -127,8 +144,14 @@ components:
           type: integer
           minimum: 1
           maximum: 10
+          description: >-
+            `APPLICATION.VALIDATION_FAILED` — оценка отсутствует или выходит за пределы 1–10.
+            Доменный код — `REVIEW.INVALID_RATING`.
         comment:
           type: string
+          description: >-
+            `APPLICATION.VALIDATION_FAILED` — комментарий длиннее 255 символов.
+            Доменный код после удаления крайних пробелов — `REVIEW.COMMENT_TOO_LONG`.
           maxLength: 255
           nullable: true
     ReviewListResponse:
@@ -164,18 +187,198 @@ components:
         description: { type: string }
         details:
           type: array
-          items: { type: string }
+          description: Все нарушения на этапе проверки, который отклонил запрос. Пустой список для ошибок без привязки к полям.
+          items: { $ref: '#/components/schemas/ErrorDetail' }
         timestamp: { type: string, format: date-time }
+    ErrorDetail:
+      type: object
+      required: [code, description, field_name]
+      properties:
+        code: { type: string }
+        description: { type: string }
+        field_name: { type: string, example: rating }
   responses:
-    BadRequest:
-      description: Некорректный запрос.
+    InvalidVideoId:
+      description: |
+        `APPLICATION.VALIDATION_FAILED` — неверный UUID в `videoId`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidVideoId: { $ref: '#/components/examples/InvalidVideoId' }
+    InvalidQuery:
+      description: |
+        Spring проверяет параметры до вызова сервиса.
+        - `APPLICATION.VALIDATION_FAILED` — неверный `videoId`, `page`, `size` или `sort`. Код поля в `details` — `VALIDATION.FAILED`.
+
+        - `REVIEW.INVALID_PAGE_SIZE` — доменный валидатор обнаружил размер страницы больше 100.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidVideoId: { $ref: '#/components/examples/InvalidVideoId' }
+            InvalidQueryFields: { $ref: '#/components/examples/InvalidQueryFields' }
+            InvalidSort: { $ref: '#/components/examples/InvalidSort' }
+            InvalidPageSize: { $ref: '#/components/examples/InvalidPageSize' }
+    InvalidReview:
+      description: |
+        Spring проверяет запрос до вызова сервиса.
+        - `APPLICATION.VALIDATION_FAILED` — неверный `videoId`, нечитаемый JSON, отсутствующая оценка, `rating` вне диапазона 1–10 или `comment` длиннее 255 символов. Код распознанного поля — `VALIDATION.FAILED`.
+
+        Если нарушение выявлено доменным валидатором, применяются следующие коды.
+        - `REVIEW.INVALID_RATING` — оценка вне диапазона 1–10.
+        - `REVIEW.COMMENT_TOO_LONG` — комментарий после удаления крайних пробелов длиннее 255 символов.
+        - `REVIEW.VALIDATION_FAILED` — валидатор нашёл несколько нарушений. Коды каждого правила возвращаются в `details`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidReviewFields: { $ref: '#/components/examples/InvalidReviewFields' }
+            InvalidVideoId: { $ref: '#/components/examples/InvalidVideoId' }
+            InvalidBody: { $ref: '#/components/examples/InvalidBody' }
+            InvalidRating: { $ref: '#/components/examples/InvalidRating' }
+            CommentTooLong: { $ref: '#/components/examples/CommentTooLong' }
+            InvalidReview: { $ref: '#/components/examples/InvalidReview' }
     Unauthorized:
-      description: Требуется access token.
-    VideoNotFound:
-      description: Видео не найдено.
+      description: |
+        `AUTH.UNAUTHORIZED` — отсутствует действительный токен доступа.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Bearer }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            Unauthorized: { $ref: '#/components/examples/Unauthorized' }
+    VideoNotFound:
+      description: |
+        `REVIEW.VIDEO_NOT_FOUND` — видео с указанным `videoId` не найдено.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            VideoNotFound: { $ref: '#/components/examples/VideoNotFound' }
+    ReviewConflict:
+      description: |
+        `REVIEW.ALREADY_EXISTS` — другой запрос одновременно создал отзыв пользователя на то же видео. Обычное обновление существующего отзыва возвращает 200.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            ReviewConflict: { $ref: '#/components/examples/ReviewConflict' }
+    ReviewWriteFailure:
+      description: '`APPLICATION.INTERNAL_ERROR` — не удалось сохранить отзыв из-за внутренней ошибки.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            code: APPLICATION.INTERNAL_ERROR
+            description: Unexpected internal error
+            details: []
+            timestamp: '2026-09-20T14:25:31Z'
+  examples:
+    InvalidVideoId:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field video_id is invalid
+            field_name: video_id
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidQueryFields:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field page is invalid
+            field_name: page
+          - code: VALIDATION.FAILED
+            description: Field size is invalid
+            field_name: size
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidSort:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field sort is invalid
+            field_name: sort
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidBody:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request body is invalid
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidReviewFields:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field rating is invalid
+            field_name: rating
+          - code: VALIDATION.FAILED
+            description: Field comment is invalid
+            field_name: comment
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidPageSize:
+      value:
+        code: REVIEW.INVALID_PAGE_SIZE
+        description: Size must not exceed 100
+        details:
+          - code: REVIEW.INVALID_PAGE_SIZE
+            description: Size must not exceed 100
+            field_name: size
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidRating:
+      value:
+        code: REVIEW.INVALID_RATING
+        description: Rating must be between 1 and 10
+        details:
+          - code: REVIEW.INVALID_RATING
+            description: Rating must be between 1 and 10
+            field_name: rating
+        timestamp: '2026-09-20T14:25:31Z'
+    CommentTooLong:
+      value:
+        code: REVIEW.COMMENT_TOO_LONG
+        description: Comment must not exceed 255 characters
+        details:
+          - code: REVIEW.COMMENT_TOO_LONG
+            description: Comment must not exceed 255 characters
+            field_name: comment
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidReview:
+      value:
+        code: REVIEW.VALIDATION_FAILED
+        description: Review validation failed
+        details:
+          - code: REVIEW.INVALID_RATING
+            description: Rating must be between 1 and 10
+            field_name: rating
+          - code: REVIEW.COMMENT_TOO_LONG
+            description: Comment must not exceed 255 characters
+            field_name: comment
+        timestamp: '2026-09-20T14:25:31Z'
+    Unauthorized:
+      value:
+        code: AUTH.UNAUTHORIZED
+        description: Authentication required
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    VideoNotFound:
+      value:
+        code: REVIEW.VIDEO_NOT_FOUND
+        description: Video was not found
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    ReviewConflict:
+      value:
+        code: REVIEW.ALREADY_EXISTS
+        description: Review already exists
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'

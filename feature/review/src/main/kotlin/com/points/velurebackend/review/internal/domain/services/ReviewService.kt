@@ -1,6 +1,6 @@
 package com.points.velurebackend.review.internal.domain.services
 
-import com.points.velurebackend.core.api.errors.requireValidInput
+import com.points.velurebackend.core.api.errors.InvalidInputException
 import com.points.velurebackend.core.api.review.ReviewRegistry
 import com.points.velurebackend.core.api.review.UserReviewDetails
 import com.points.velurebackend.core.api.review.UserRatingDetails
@@ -17,11 +17,11 @@ import com.points.velurebackend.review.internal.api.generated.model.ReviewRespon
 import com.points.velurebackend.review.internal.api.generated.model.RatingDistributionItem
 import com.points.velurebackend.review.internal.api.generated.model.RatingDistributionResponse
 import com.points.velurebackend.review.internal.data.repositories.ReviewDatasource
-import com.points.velurebackend.review.internal.domain.errors.ReviewErrorCode
-import com.points.velurebackend.review.internal.domain.errors.ReviewException
 import com.points.velurebackend.review.internal.domain.models.Review
 import com.points.velurebackend.review.internal.domain.models.ReviewInput
 import com.points.velurebackend.review.internal.domain.models.ReviewListInput
+import com.points.velurebackend.review.internal.errors.ReviewValidationException
+import com.points.velurebackend.review.internal.errors.ReviewVideoNotFoundException
 import com.points.velurebackend.video.VideoCatalog
 import org.springframework.stereotype.Service
 import java.util.UUID
@@ -55,6 +55,7 @@ internal class ReviewService(
     }
 
     fun getReviews(input: ReviewListInput): ReviewListResponse {
+        reviewValidator.validatePageSize(input.size)
         requireVideo(input.videoId)
         val reviews = datasource.getReviewsByVideo(input = input)
         logger.debug {
@@ -106,9 +107,7 @@ internal class ReviewService(
         }
 
     override fun getUserReviewDetails(userId: UUID, page: Int, size: Int): List<UserReviewDetails> {
-        requireValidInput(page >= 0 && size in MIN_REVIEW_PAGE_SIZE..MAX_REVIEW_PAGE_SIZE) {
-            "Page must be non-negative and size must be between $MIN_REVIEW_PAGE_SIZE and $MAX_REVIEW_PAGE_SIZE"
-        }
+        validateRegistryPageSize(size)
 
         val reviewRecords = datasource.getUserReviewRecords(userId = userId, page = page, size = size)
         val videosById = videos
@@ -149,9 +148,7 @@ internal class ReviewService(
     }
 
     override fun getUserRatings(userId: UUID, page: Int, size: Int): UserRatingsPage {
-        requireValidInput(page >= 0 && size in MIN_REVIEW_PAGE_SIZE..MAX_REVIEW_PAGE_SIZE) {
-            "Page must be non-negative and size must be between $MIN_REVIEW_PAGE_SIZE and $MAX_REVIEW_PAGE_SIZE"
-        }
+        validateRegistryPageSize(size)
 
         val records = datasource.getUserReviewRecords(userId = userId, page = page, size = size)
         val videosById = if (records.isEmpty()) {
@@ -183,16 +180,23 @@ internal class ReviewService(
         return UserRatingsPage(items = items)
     }
 
+    // Controllers using ReviewRegistry are outside the scope of ReviewControllerAdvice.
+    private fun validateRegistryPageSize(size: Int) {
+        try {
+            reviewValidator.validatePageSize(size)
+        } catch (error: ReviewValidationException) {
+            throw InvalidInputException(error.message).apply { initCause(error) }
+        }
+    }
+
     private fun requireVideo(videoId: UUID) {
         if (!videos.exists(videoId)) {
-            throw ReviewException(ReviewErrorCode.VIDEO_NOT_FOUND, "Video was not found")
+            throw ReviewVideoNotFoundException()
         }
     }
 
     private companion object : Loggable() {
         const val MIN_RATING = 1
         const val MAX_RATING = 10
-        const val MIN_REVIEW_PAGE_SIZE = 1
-        const val MAX_REVIEW_PAGE_SIZE = 100
     }
 }

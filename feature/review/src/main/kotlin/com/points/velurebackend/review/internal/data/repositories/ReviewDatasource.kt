@@ -15,7 +15,7 @@ import com.points.velurebackend.review.internal.domain.models.ReviewInput
 import com.points.velurebackend.review.internal.domain.models.ReviewListInput
 import com.points.velurebackend.review.internal.domain.models.ReviewWithAuthor
 import com.points.velurebackend.review.internal.domain.models.UserReviewRecord
-import jakarta.persistence.EntityManager
+import com.points.velurebackend.review.internal.errors.ReviewAlreadyExistsException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -25,7 +25,6 @@ import java.util.UUID
 internal class ReviewDatasource(
     private val repository: ReviewRepository,
     private val uuidGenerator: UuidGenerator,
-    private val entityManager: EntityManager,
 ) {
 
     @Transactional
@@ -41,13 +40,15 @@ internal class ReviewDatasource(
     }
 
     @Transactional(readOnly = true)
-    fun getReviewsByVideo(input: ReviewListInput): List<ReviewWithAuthor> =
-        repository.findReviewDetailsByVideoId(
+    fun getReviewsByVideo(input: ReviewListInput): List<ReviewWithAuthor> {
+        val pagination = Pagination(input.page, input.size)
+        return repository.findReviewDetailsByVideoId(
             videoId = input.videoId,
             sort = input.sort.name,
-            limit = input.size,
-            offset = input.page.toLong() * input.size,
+            limit = pagination.limit,
+            offset = pagination.offset,
         ).map(ReviewWithAuthorProjection::toModel)
+    }
 
     @Transactional(readOnly = true)
     fun findAuthorName(userId: UUID): String? =
@@ -80,12 +81,14 @@ internal class ReviewDatasource(
     }
 
     @Transactional(readOnly = true)
-    fun getUserReviewRecords(userId: UUID, page: Int, size: Int): List<UserReviewRecord> =
-        repository.findUserReviewRecords(
+    fun getUserReviewRecords(userId: UUID, page: Int, size: Int): List<UserReviewRecord> {
+        val pagination = Pagination(page, size)
+        return repository.findUserReviewRecords(
             userId = userId,
-            limit = size,
-            offset = page.toLong() * size,
+            limit = pagination.limit,
+            offset = pagination.offset,
         ).map(UserReviewProjection::toRecord)
+    }
 
     @Transactional(readOnly = true)
     fun getUserRatingCounts(userId: UUID): Map<Int, Long> =
@@ -99,7 +102,15 @@ internal class ReviewDatasource(
 
     private fun insert(input: ReviewInput, now: Instant): Review {
         val review = input.toEntity(id = uuidGenerator.generate(), now = now)
-        entityManager.persist(review)
+        val insertedRows = repository.insertIfAbsent(
+            id = review.id,
+            userId = review.userId,
+            videoId = review.videoId,
+            rating = review.rating,
+            comment = review.comment,
+            now = now,
+        )
+        if (insertedRows == 0) throw ReviewAlreadyExistsException()
         return review.toModel()
     }
 
@@ -121,3 +132,8 @@ private fun ReviewWithAuthorProjection.toModel(): ReviewWithAuthor = ReviewWithA
     ),
     authorName = "$firstName $lastName".trim(),
 )
+
+private class Pagination(page: Int, size: Int) {
+    val limit = if (page < 0 || size < 0) 0 else size
+    val offset = page.toLong() * limit
+}

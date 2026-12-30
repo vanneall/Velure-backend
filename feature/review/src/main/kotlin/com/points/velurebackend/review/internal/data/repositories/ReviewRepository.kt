@@ -5,9 +5,28 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.time.Instant
 import java.util.UUID
 
 internal interface ReviewRepository : JpaRepository<ReviewEntity, UUID> {
+
+    @Modifying
+    @Query(
+        value = """
+            INSERT INTO video_reviews (id, user_id, video_id, rating, comment, created_at, updated_at)
+            VALUES (:id, :userId, :videoId, :rating, :comment, :now, :now)
+            ON CONFLICT (user_id, video_id) DO NOTHING
+        """,
+        nativeQuery = true,
+    )
+    fun insertIfAbsent(
+        @Param("id") id: UUID,
+        @Param("userId") userId: UUID,
+        @Param("videoId") videoId: UUID,
+        @Param("rating") rating: Short,
+        @Param("comment") comment: String?,
+        @Param("now") now: Instant,
+    ): Int
 
     fun findByUserIdAndVideoId(userId: UUID, videoId: UUID): ReviewEntity?
 

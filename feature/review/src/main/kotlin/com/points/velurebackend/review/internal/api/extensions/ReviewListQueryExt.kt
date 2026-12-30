@@ -8,6 +8,6 @@ import java.util.UUID
 internal fun ReviewListQuery.toInput(videoId: UUID) = ReviewListInput(
     videoId = videoId,
     page = page,
-    size = propertySize,
+    size = size,
     sort = ReviewSortOrder.valueOf(sort?.name ?: ReviewSortOrder.NEWEST.name),
 )
