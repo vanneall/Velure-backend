@@ -18,6 +18,8 @@ dependencies {
     implementation(libs.isoparser)
     implementation(libs.aws.sdk.s3)
     testImplementation(libs.mockito.kotlin)
+    testImplementation(libs.spring.boot.starter.webmvc.test)
+    testImplementation(libs.jackson.module.kotlin)
     testImplementation(libs.kotlin.test.junit5)
 }
 

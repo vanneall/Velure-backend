@@ -1,11 +1,13 @@
 package com.points.velurebackend.video.internal.data.storage
 
 import com.points.velurebackend.video.internal.data.configuration.VideoStorageProperties
-import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
-import com.points.velurebackend.video.internal.domain.errors.VideoException
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.PresignedUrl
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
+import com.points.velurebackend.video.internal.errors.VideoInvalidStateException
+import com.points.velurebackend.video.internal.errors.VideoStorageUnavailableException
+import java.nio.file.Path
+import java.time.Instant
 import org.springframework.stereotype.Component
 import software.amazon.awssdk.core.exception.SdkException
 import software.amazon.awssdk.core.sync.RequestBody
@@ -20,15 +22,13 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request
-import software.amazon.awssdk.services.s3.model.PutObjectRequest
 import software.amazon.awssdk.services.s3.model.ObjectIdentifier
+import software.amazon.awssdk.services.s3.model.PutObjectRequest
 import software.amazon.awssdk.services.s3.model.S3Exception
 import software.amazon.awssdk.services.s3.model.UploadPartRequest
 import software.amazon.awssdk.services.s3.presigner.S3Presigner
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest
 import software.amazon.awssdk.services.s3.presigner.model.UploadPartPresignRequest
-import java.time.Instant
-import java.nio.file.Path
 
 @Component
 internal class S3VideoStorage(
@@ -117,10 +117,7 @@ internal class S3VideoStorage(
             }
 
             if (objectExists(objectKey)) {
-                throw VideoException(
-                    VideoErrorCode.INVALID_STATE,
-                    "Video upload was already completed"
-                )
+                throw VideoInvalidStateException("Video upload was already completed", exception)
             }
         }
     }
@@ -205,11 +202,7 @@ internal class S3VideoStorage(
     private fun <T> storageCall(action: () -> T): T = try {
         action()
     } catch (exception: SdkException) {
-        throw VideoException(
-            errorCode = VideoErrorCode.STORAGE_UNAVAILABLE,
-            message = "Video storage is unavailable",
-            cause = exception
-        )
+        throw VideoStorageUnavailableException(exception)
     }
 
     private fun objectSize(objectKey: String): Long = client.headObject(

@@ -1,9 +1,14 @@
 package com.points.velurebackend.video.internal.domain.services
 
-import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
-import com.points.velurebackend.video.internal.domain.errors.VideoException
 import com.points.velurebackend.video.internal.domain.models.Genre
 import com.points.velurebackend.video.internal.domain.repositories.GenreRepository
+import com.points.velurebackend.video.internal.errors.GenreNotFoundException
+import com.points.velurebackend.video.internal.errors.VideoErrorCode
+import com.points.velurebackend.video.internal.errors.VideoFieldError
+import com.points.velurebackend.video.internal.errors.VideoValidationException
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
@@ -11,14 +16,12 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import java.time.Instant
-import java.util.UUID
-import kotlin.test.assertEquals
+import org.springframework.dao.DataIntegrityViolationException
 
 class GenreServiceTest {
 
     private val repository: GenreRepository = mock()
-    private val service = GenreService(repository)
+    private val service = GenreService(repository, VideoValidator())
 
     @Test
     fun `create trims and saves genre`() {
@@ -65,7 +68,7 @@ class GenreServiceTest {
     fun `create rejects duplicate ignoring case`() {
         whenever(repository.findByName("драма")).thenReturn(genre("Драма"))
 
-        val exception = assertThrows<VideoException> { service.create("драма") }
+        val exception = assertThrows<VideoValidationException> { service.create("драма") }
 
         assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
     }
@@ -78,6 +81,30 @@ class GenreServiceTest {
         service.delete(genre.id)
 
         verify(repository).delete(genre)
+    }
+
+    @Test
+    fun `missing genre cannot be updated or removed`() {
+        assertThrows<GenreNotFoundException> { service.update(VIDEO_ID, "Drama") }
+        assertThrows<GenreNotFoundException> { service.delete(VIDEO_ID) }
+        verify(repository, never()).save(any())
+    }
+
+    @Test
+    fun `rename to another genre name fails before saving`() {
+        val existing = genre("Drama")
+        whenever(repository.findById(existing.id)).thenReturn(existing)
+        whenever(repository.findByName("Comedy")).thenReturn(genre("Comedy").copy(id = UUID.randomUUID()))
+        val error = assertThrows<VideoValidationException> { service.update(existing.id, "Comedy") }
+        assertEquals(listOf(VideoFieldError("name", VideoErrorCode.GENRE_ALREADY_EXISTS)), error.fieldErrors)
+        verify(repository, never()).save(any())
+    }
+
+    @Test
+    fun `unrelated integrity violation is not reported as duplicate genre`() {
+        val failure = DataIntegrityViolationException("database failure")
+        whenever(repository.save(any())).thenThrow(failure)
+        assertEquals(failure, assertThrows<DataIntegrityViolationException> { service.create("Drama") })
     }
 
     private fun genre(name: String) = Genre(

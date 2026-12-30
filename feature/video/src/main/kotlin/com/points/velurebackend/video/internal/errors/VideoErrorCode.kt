@@ -1,0 +1,37 @@
+package com.points.velurebackend.video.internal.errors
+
+import com.points.velurebackend.core.api.errors.ErrorCode
+
+internal enum class VideoErrorCode(val description: String) : ErrorCode {
+    INVALID_REQUEST("Video request validation failed"),
+    NOT_FOUND("Video was not found"),
+    INVALID_STATE("Video does not have an active upload"),
+    INVALID_PARTS("Completed parts must contain every part exactly once and in ascending order"),
+    PROCESSING_FAILED("Video processing failed"),
+    STORAGE_UNAVAILABLE("Video storage is unavailable"),
+    INVALID_SIZE("Size must not exceed 100"),
+    INVALID_LIMIT("Limit must not exceed 100"),
+    QUERY_TOO_LONG("Search query is too long"),
+    GENRE_TOO_LONG("Genre name is too long"),
+    INVALID_RATING("Rating must be between 1 and 10"),
+    INVALID_MIN_RATING("Minimum rating must be between 1 and 10"),
+    INVALID_YEAR_RANGE("Invalid release year range"),
+    INVALID_FILE_NAME("Video file name is invalid"),
+    INVALID_CONTENT_TYPE("Only video/mp4 is supported"),
+    INVALID_FILE_SIZE("Video size is invalid"),
+    INVALID_TITLE("Video title is invalid"),
+    DESCRIPTION_TOO_LONG("Video description is too long"),
+    INVALID_RELEASE_YEAR("Video release year is invalid"),
+    INVALID_AGE_RATING("Age rating must be non-negative"),
+    INVALID_GENRES("Video genres are invalid"),
+    INVALID_TAGS("Video tags are invalid"),
+    INVALID_COVER_URL("Film cover URL must be a valid HTTPS URL"),
+    INVALID_TEASER_SOURCE("Only a film can have a teaser and at most one source is allowed"),
+    TEASER_NOT_FOUND("Teaser video was not found"),
+    INVALID_YOUTUBE_URL("YouTube teaser URL is invalid"),
+    INVALID_GENRE_NAME("Genre name is invalid"),
+    GENRE_ALREADY_EXISTS("Genre already exists"),
+    UNKNOWN_GENRE("Genre does not exist"),
+    INVALID_PART_NUMBER("Part number is outside the upload range"),
+    EMPTY_ETAG("Part ETag must not be blank"),
+}

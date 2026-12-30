@@ -2,13 +2,15 @@ package com.points.velurebackend.video.internal.data.repositories
 
 import com.points.velurebackend.video.internal.data.entities.VideoEntity
 import com.points.velurebackend.video.internal.domain.models.Video
-import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.models.VideoPurpose
+import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
+import com.points.velurebackend.video.internal.errors.VideoErrorCode
+import com.points.velurebackend.video.internal.errors.VideoValidationException
+import java.util.UUID
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
-import java.util.UUID
 
 @Repository
 @Transactional(readOnly = true)
@@ -101,9 +103,8 @@ internal class VideoRepositoryAdapter(
         releaseYear = releaseYear,
         ageRating = ageRating,
         genres = genres.map { genreName ->
-            requireNotNull(genreRepository.findByNameIgnoreCase(genreName)) {
-                "Genre '$genreName' does not exist"
-            }
+            genreRepository.findByNameIgnoreCase(genreName)
+                ?: throw VideoValidationException("genres", VideoErrorCode.UNKNOWN_GENRE)
         }.toMutableSet(),
         tags = tags,
         contentType = contentType,

@@ -2,11 +2,11 @@ package com.points.velurebackend.video.internal.data.repositories
 
 import com.points.velurebackend.video.internal.data.entities.GenreEntity
 import com.points.velurebackend.video.internal.domain.models.Genre
-import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
-import com.points.velurebackend.video.internal.domain.errors.VideoException
 import com.points.velurebackend.video.internal.domain.repositories.GenreRepository
-import org.springframework.stereotype.Repository
+import com.points.velurebackend.video.internal.errors.GenreNotFoundException
+import com.points.velurebackend.video.internal.errors.VideoNotFoundException
 import java.util.UUID
+import org.springframework.stereotype.Repository
 
 @Repository
 internal class GenreRepositoryAdapter(
@@ -31,11 +31,12 @@ internal class GenreRepositoryAdapter(
         if (affectedIds.isEmpty()) return
 
         val affectedVideos = videos.findAllById(affectedIds)
-        if (!affectedVideos.map { it.id }.containsAll(selectedIds)) {
-            throw VideoException(VideoErrorCode.NOT_FOUND, "One or more videos were not found")
+        val missingIds = selectedIds - affectedVideos.map { it.id }.toSet()
+        if (missingIds.isNotEmpty()) {
+            throw VideoNotFoundException("Videos were not found: ${missingIds.joinToString()}")
         }
         val genre = repository.findById(genreId).orElseThrow {
-            VideoException(VideoErrorCode.NOT_FOUND, "Genre was not found")
+            GenreNotFoundException()
         }
         affectedVideos.forEach { video ->
             val hasGenre = video.genres.any { it.id == genreId }

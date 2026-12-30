@@ -1,29 +1,30 @@
 package com.points.velurebackend.video.internal.domain.services
 
-import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
-import com.points.velurebackend.video.internal.domain.errors.VideoException
+import com.points.velurebackend.core.logging.Loggable
 import com.points.velurebackend.video.internal.domain.models.Genre
 import com.points.velurebackend.video.internal.domain.repositories.GenreRepository
-import com.points.velurebackend.core.logging.Loggable
-import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
-import org.springframework.dao.DataIntegrityViolationException
+import com.points.velurebackend.video.internal.errors.GenreNotFoundException
+import com.points.velurebackend.video.internal.errors.VideoErrorCode
+import com.points.velurebackend.video.internal.errors.VideoValidationException
 import java.time.Instant
 import java.util.UUID
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 @Service
 internal class GenreService(
-    private val repository: GenreRepository
+    private val repository: GenreRepository,
+    private val validator: VideoValidator,
 ) : Loggable() {
 
     @Transactional
     fun create(name: String, videoIds: Collection<UUID> = emptyList()): Genre {
-        val normalizedName = validateName(name)
+        val normalizedName = validator.normalizeGenreName(name)
         if (repository.findByName(normalizedName) != null) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Genre already exists")
+            throw VideoValidationException("name", VideoErrorCode.GENRE_ALREADY_EXISTS)
         }
         val now = Instant.now()
-        val created = saveUnique(Genre(UUID.randomUUID(), normalizedName, now, now))
+        val created = repository.save(Genre(UUID.randomUUID(), normalizedName, now, now))
         repository.replaceVideoIds(created.id, videoIds)
         logger.info { "Genre created: genre_id=${created.id}, videos_count=${videoIds.size}" }
         return created
@@ -40,12 +41,12 @@ internal class GenreService(
     @Transactional
     fun update(id: UUID, name: String, videoIds: Collection<UUID>? = null): Genre {
         val genre = findById(id)
-        val normalizedName = validateName(name)
+        val normalizedName = validator.normalizeGenreName(name)
         val duplicate = repository.findByName(normalizedName)
         if (duplicate != null && duplicate.id != id) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Genre already exists")
+            throw VideoValidationException("name", VideoErrorCode.GENRE_ALREADY_EXISTS)
         }
-        val updated = saveUnique(genre.copy(name = normalizedName, updatedAt = Instant.now()))
+        val updated = repository.save(genre.copy(name = normalizedName, updatedAt = Instant.now()))
         if (videoIds != null) repository.replaceVideoIds(id, videoIds)
         logger.info { "Genre updated: genre_id=$id, videos_count=${videoIds?.size ?: 0}" }
         return updated
@@ -58,30 +59,7 @@ internal class GenreService(
     }
 
     @Transactional(readOnly = true)
-    fun requireExistingNames(names: List<String>): List<String> = names.map { name ->
-        val normalizedName = validateName(name)
-        repository.findByName(normalizedName)?.name
-            ?: throw VideoException(VideoErrorCode.INVALID_REQUEST, "Genre '$normalizedName' does not exist")
-    }.distinct()
+    fun findName(name: String): String? = repository.findByName(name)?.name
 
-    private fun findById(id: UUID): Genre = repository.findById(id)
-        ?: throw VideoException(VideoErrorCode.NOT_FOUND, "Genre was not found")
-
-    private fun validateName(name: String): String {
-        val normalizedName = name.trim()
-        if (normalizedName.isEmpty() || normalizedName.length > MAX_NAME_LENGTH) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Genre name is invalid")
-        }
-        return normalizedName
-    }
-
-    private fun saveUnique(genre: Genre): Genre = try {
-        repository.save(genre)
-    } catch (_: DataIntegrityViolationException) {
-        throw VideoException(VideoErrorCode.INVALID_REQUEST, "Genre already exists")
-    }
-
-    private companion object {
-        const val MAX_NAME_LENGTH = 100
-    }
+    private fun findById(id: UUID): Genre = repository.findById(id) ?: throw GenreNotFoundException()
 }

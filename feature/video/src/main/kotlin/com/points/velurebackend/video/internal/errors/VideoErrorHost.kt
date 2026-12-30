@@ -1,4 +1,4 @@
-package com.points.velurebackend.video.internal.domain.errors
+package com.points.velurebackend.video.internal.errors
 
 import com.points.velurebackend.core.api.errors.ErrorHost
 

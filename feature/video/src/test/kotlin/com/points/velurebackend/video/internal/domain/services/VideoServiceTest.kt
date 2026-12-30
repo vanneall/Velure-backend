@@ -1,16 +1,27 @@
 package com.points.velurebackend.video.internal.domain.services
 
-import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
-import com.points.velurebackend.video.internal.domain.errors.VideoException
 import com.points.velurebackend.video.internal.domain.events.VideoProcessingRequested
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.PresignedUrl
 import com.points.velurebackend.video.internal.domain.models.Video
 import com.points.velurebackend.video.internal.domain.models.VideoPlaybackType
-import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.models.VideoPreviewStatus
+import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
+import com.points.velurebackend.video.internal.errors.VideoErrorCode
+import com.points.velurebackend.video.internal.errors.VideoFieldError
+import com.points.velurebackend.video.internal.errors.VideoInvalidPartsException
+import com.points.velurebackend.video.internal.errors.VideoInvalidStateException
+import com.points.velurebackend.video.internal.errors.VideoNotFoundException
+import com.points.velurebackend.video.internal.errors.VideoProcessingException
+import com.points.velurebackend.video.internal.errors.VideoStorageUnavailableException
+import com.points.velurebackend.video.internal.errors.VideoValidationException
+import java.net.URI
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
@@ -20,13 +31,9 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.springframework.context.ApplicationEventPublisher
-import java.net.URI
-import java.time.Instant
-import java.util.UUID
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class VideoServiceTest {
 
@@ -34,7 +41,7 @@ class VideoServiceTest {
     private val storage: VideoStorage = mock()
     private val genreService: GenreService = mock()
     private val eventPublisher: ApplicationEventPublisher = mock()
-    private val service = VideoService(repository, storage, genreService, eventPublisher)
+    private val service = VideoService(repository, storage, genreService, eventPublisher, VideoValidator())
 
     @Test
     fun `create upload starts multipart upload and saves metadata`() {
@@ -58,7 +65,7 @@ class VideoServiceTest {
     fun `create part URL rejects part outside expected range`() {
         whenever(repository.findById(VIDEO_ID)).thenReturn(uploadingVideo(sizeBytes = VIDEO_SIZE))
 
-        val exception = assertThrows<VideoException> {
+        val exception = assertThrows<VideoInvalidPartsException> {
             service.createUploadPartUrl(VIDEO_ID, 3)
         }
 
@@ -89,7 +96,7 @@ class VideoServiceTest {
     fun `complete upload rejects missing parts`() {
         whenever(repository.findById(VIDEO_ID)).thenReturn(uploadingVideo(sizeBytes = VIDEO_SIZE))
 
-        val exception = assertThrows<VideoException> {
+        val exception = assertThrows<VideoInvalidPartsException> {
             service.completeUpload(
                 VIDEO_ID,
                 listOf(CompletedUploadPart(1, "etag-1"))
@@ -104,7 +111,7 @@ class VideoServiceTest {
     fun `playback URL is available only for ready video`() {
         whenever(repository.findById(VIDEO_ID)).thenReturn(uploadingVideo())
 
-        val exception = assertThrows<VideoException> {
+        val exception = assertThrows<VideoInvalidStateException> {
             service.createPlayback(VIDEO_ID)
         }
 
@@ -270,7 +277,7 @@ class VideoServiceTest {
 
     @Test
     fun `get videos rejects size above maximum`() {
-        val exception = assertThrows<VideoException> {
+        val exception = assertThrows<VideoValidationException> {
             service.getVideos(page = 0, size = 101)
         }
 
@@ -288,12 +295,10 @@ class VideoServiceTest {
     }
 
     @Test
-    fun `get newest videos rejects invalid pagination`() {
-        val exception = assertThrows<VideoException> {
-            service.getNewestVideos(page = -1, size = 20)
-        }
-
-        assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
+    fun `negative pagination returns an empty page`() {
+        assertEquals(emptyList(), service.getNewestVideos(page = -1, size = 20))
+        assertEquals(emptyList(), service.getVideos(page = 2, size = -1))
+        assertEquals(emptyList(), service.getRecentTeasers(0))
         verify(repository, never()).findNewestReady(any(), any())
     }
 
@@ -302,8 +307,7 @@ class VideoServiceTest {
         val video = uploadingVideo()
         whenever(repository.findById(VIDEO_ID)).thenReturn(video)
         whenever(repository.save(any())).thenAnswer { invocation -> invocation.getArgument(0) }
-        whenever(genreService.requireExistingNames(listOf("Документальный", "Путешествия")))
-            .thenReturn(listOf("Документальный", "Путешествия"))
+        whenever(genreService.findName(any())).thenAnswer { it.getArgument<String>(0) }
 
         val result = service.updateMetadata(
             videoId = VIDEO_ID,
@@ -327,7 +331,7 @@ class VideoServiceTest {
     fun `update metadata rejects non https cover URL`() {
         whenever(repository.findById(VIDEO_ID)).thenReturn(uploadingVideo())
 
-        val exception = assertThrows<VideoException> {
+        val exception = assertThrows<VideoValidationException> {
             service.updateMetadata(VIDEO_ID, "Фильм", "", 2026, 0, emptyList(), emptyList(), "http://example.com/cover.jpg")
         }
 
@@ -359,7 +363,7 @@ class VideoServiceTest {
         val otherVideoId = UUID.randomUUID()
         whenever(repository.findById(otherVideoId)).thenReturn(uploadingVideo().copy(id = otherVideoId))
 
-        val exception = assertThrows<VideoException> {
+        val exception = assertThrows<VideoValidationException> {
             service.updateMetadata(
                 VIDEO_ID, "Фильм", "", 2026, 0, emptyList(), emptyList(),
                 teaserVideoId = otherVideoId
@@ -374,12 +378,84 @@ class VideoServiceTest {
     fun `update metadata rejects negative age rating`() {
         whenever(repository.findById(VIDEO_ID)).thenReturn(uploadingVideo())
 
-        val exception = assertThrows<VideoException> {
+        val exception = assertThrows<VideoValidationException> {
             service.updateMetadata(VIDEO_ID, "Фильм", "", 2026, -1, emptyList(), emptyList())
         }
 
         assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
         verify(repository, never()).save(any())
+    }
+
+    @Test
+    fun `missing video and inactive upload prevent storage operations`() {
+        assertThrows<VideoNotFoundException> { service.getVideo(VIDEO_ID) }
+        whenever(repository.findById(VIDEO_ID)).thenReturn(uploadingVideo().copy(s3UploadId = null))
+        assertThrows<VideoInvalidStateException> { service.abortUpload(VIDEO_ID) }
+        verifyNoInteractions(storage)
+    }
+
+    @Test
+    fun `processing video cannot be deleted`() {
+        whenever(repository.findById(VIDEO_ID)).thenReturn(uploadingVideo().copy(status = VideoStatus.PROCESSING))
+        assertThrows<VideoInvalidStateException> { service.deleteVideo(VIDEO_ID) }
+        verify(repository, never()).delete(any())
+        verifyNoInteractions(storage)
+    }
+
+    @Test
+    fun `empty HLS manifest reports processing error`() {
+        whenever(repository.findById(VIDEO_ID)).thenReturn(
+            uploadingVideo().copy(status = VideoStatus.READY, hlsManifestObjectKey = "hls/index.m3u8")
+        )
+        whenever(storage.getObject("hls/index.m3u8")).thenReturn("#EXTM3U".toByteArray())
+        val error = assertThrows<VideoProcessingException> { service.createPlayback(VIDEO_ID) }
+        assertEquals(VideoErrorCode.PROCESSING_FAILED, error.errorCode)
+        verify(storage, never()).createPlaybackUrl(any())
+    }
+
+    @Test
+    fun `invalid upload never reaches repositories or storage`() {
+        val error = assertThrows<VideoValidationException> {
+            service.createUpload("", "text/plain", 0, title = " ", genres = listOf("Drama"))
+        }
+        assertEquals(listOf("original_name", "content_type", "size_bytes", "title"), error.fieldErrors.map { it.fieldName })
+        verifyNoInteractions(repository, genreService, storage)
+    }
+
+    @Test
+    fun `missing genre and teaser reported together`() {
+        val error = assertThrows<VideoValidationException> {
+            service.createUpload("a.mp4", "video/mp4", 1, genres = listOf("unknown"), teaserVideoId = VIDEO_ID)
+        }
+        assertEquals(listOf(
+            VideoFieldError("genres", VideoErrorCode.UNKNOWN_GENRE),
+            VideoFieldError("teaser_video_id", VideoErrorCode.TEASER_NOT_FOUND),
+        ), error.fieldErrors)
+        verify(repository, never()).save(any())
+        verifyNoInteractions(storage)
+    }
+
+    @Test
+    fun `failed cleanup preserves original write error`() {
+        val failure = IllegalStateException("write failed")
+        val cleanup = VideoStorageUnavailableException(IllegalStateException("cleanup failed"))
+        whenever(storage.initiateUpload(any(), any())).thenReturn(UPLOAD_ID)
+        whenever(repository.save(any())).thenThrow(failure)
+        whenever(storage.abortUpload(any(), any())).thenThrow(cleanup)
+        val error = assertThrows<IllegalStateException> { service.createUpload("a.mp4", "video/mp4", 1) }
+        assertEquals(failure, error)
+        assertEquals(listOf(cleanup), error.suppressed.toList())
+    }
+
+    @Test
+    fun `storage failure is not replaced by a failed status write`() {
+        val failure = VideoStorageUnavailableException(IllegalStateException("storage failed"))
+        val write = IllegalStateException("save failed")
+        whenever(storage.initiateUpload(any(), any())).thenThrow(failure)
+        whenever(repository.save(any())).thenThrow(write)
+        val error = assertThrows<VideoStorageUnavailableException> { service.createUpload("a.mp4", "video/mp4", 1) }
+        assertEquals(failure, error)
+        assertEquals(listOf(write), error.suppressed.toList())
     }
 
     private fun uploadingVideo(sizeBytes: Long = DEFAULT_PART_SIZE) = Video(

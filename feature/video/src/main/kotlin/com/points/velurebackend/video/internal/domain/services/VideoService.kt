@@ -1,37 +1,43 @@
 package com.points.velurebackend.video.internal.domain.services
 
-import com.points.velurebackend.video.internal.domain.errors.VideoErrorCode
-import com.points.velurebackend.video.internal.domain.errors.VideoException
+import com.points.velurebackend.core.logging.Loggable
 import com.points.velurebackend.video.internal.domain.events.VideoProcessingRequested
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.PresignedUrl
+import com.points.velurebackend.video.internal.domain.models.Teaser
 import com.points.velurebackend.video.internal.domain.models.Video
 import com.points.velurebackend.video.internal.domain.models.VideoPlayback
 import com.points.velurebackend.video.internal.domain.models.VideoPlaybackType
-import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.models.VideoPreviewStatus
-import com.points.velurebackend.video.internal.domain.models.VideoUpload
 import com.points.velurebackend.video.internal.domain.models.VideoPurpose
-import com.points.velurebackend.video.internal.domain.models.Teaser
+import com.points.velurebackend.video.internal.domain.models.VideoStatus
+import com.points.velurebackend.video.internal.domain.models.VideoUpload
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
-import com.points.velurebackend.core.logging.Loggable
-import org.springframework.stereotype.Service
-import org.springframework.context.ApplicationEventPublisher
-import org.springframework.transaction.annotation.Transactional
+import com.points.velurebackend.video.internal.errors.VideoErrorCode
+import com.points.velurebackend.video.internal.errors.VideoFieldError
+import com.points.velurebackend.video.internal.errors.VideoInvalidStateException
+import com.points.velurebackend.video.internal.errors.VideoNotFoundException
+import com.points.velurebackend.video.internal.errors.VideoProcessingException
+import com.points.velurebackend.video.internal.errors.VideoStorageUnavailableException
+import com.points.velurebackend.video.internal.errors.VideoValidationException
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.Year
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.max
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 @Service
 internal class VideoService(
     private val repository: VideoRepository,
     private val storage: VideoStorage,
     private val genreService: GenreService,
-    private val eventPublisher: ApplicationEventPublisher
+    private val eventPublisher: ApplicationEventPublisher,
+    private val validator: VideoValidator,
 ) : Loggable() {
 
     @Transactional
@@ -50,9 +56,13 @@ internal class VideoService(
         teaserVideoId: UUID? = null,
         teaserYoutubeUrl: String? = null
     ): VideoUpload {
-        validateUpload(originalName, contentType, sizeBytes)
-        val metadata = normalizeMetadata(title, description, releaseYear, ageRating, genres, tags)
-        val teaserSource = validateTeaserSource(purpose, teaserVideoId, teaserYoutubeUrl)
+        val metadata = resolveReferences(
+            validator.normalizeMetadata(
+                VideoMetadata(title, description, releaseYear, ageRating, genres, tags, filmCoverUrl, teaserVideoId, teaserYoutubeUrl),
+                purpose,
+                UploadFile(originalName, contentType, sizeBytes),
+            )
+        )
 
         val videoId = UUID.randomUUID()
         val now = Instant.now()
@@ -71,10 +81,10 @@ internal class VideoService(
             sizeBytes = sizeBytes,
             durationSeconds = null,
             previewObjectKey = null,
-            filmCoverUrl = normalizeFilmCoverUrl(filmCoverUrl),
+            filmCoverUrl = metadata.filmCoverUrl,
             purpose = purpose,
-            teaserVideoId = teaserSource.first,
-            teaserYoutubeUrl = teaserSource.second,
+            teaserVideoId = metadata.teaserVideoId,
+            teaserYoutubeUrl = metadata.teaserYoutubeUrl,
             previewStatus = VideoPreviewStatus.PENDING,
             hlsManifestObjectKey = null,
             status = VideoStatus.FAILED,
@@ -84,8 +94,8 @@ internal class VideoService(
 
         val uploadId = try {
             storage.initiateUpload(video.objectKey, video.contentType)
-        } catch (exception: VideoException) {
-            runCatching { repository.save(video) }
+        } catch (exception: VideoStorageUnavailableException) {
+            runCatching { repository.save(video) }.onFailure(exception::addSuppressed)
             throw exception
         }
 
@@ -100,7 +110,7 @@ internal class VideoService(
                 partSizeBytes = calculatePartSize(sizeBytes)
             )
         } catch (exception: RuntimeException) {
-            runCatching { storage.abortUpload(video.objectKey, uploadId) }
+            runCatching { storage.abortUpload(video.objectKey, uploadId) }.onFailure(exception::addSuppressed)
             throw exception
         }
         logger.info { "Video upload created: video_id=${result.video.id}, size_bytes=$sizeBytes" }
@@ -112,12 +122,7 @@ internal class VideoService(
         val video = uploadingVideo(videoId)
         val maximumPartNumber = expectedPartCount(video.sizeBytes)
 
-        if (partNumber !in 1..maximumPartNumber) {
-            throw VideoException(
-                VideoErrorCode.INVALID_PARTS,
-                "Part number must be between 1 and $maximumPartNumber"
-            )
-        }
+        validator.validatePartNumber(partNumber, maximumPartNumber)
 
         val result = storage.createUploadPartUrl(
             objectKey = video.objectKey,
@@ -131,7 +136,7 @@ internal class VideoService(
     @Transactional
     fun completeUpload(videoId: UUID, parts: List<CompletedUploadPart>): Video {
         val video = uploadingVideo(videoId)
-        validateCompletedParts(video, parts)
+        validator.validateCompletedParts(parts, expectedPartCount(video.sizeBytes))
 
         val actualSize = storage.completeUpload(
             objectKey = video.objectKey,
@@ -170,10 +175,7 @@ internal class VideoService(
         val video = getVideo(videoId)
 
         if (video.status == VideoStatus.PROCESSING) {
-            throw VideoException(
-                VideoErrorCode.INVALID_STATE,
-                "Video cannot be deleted while HLS processing is running"
-            )
+            throw VideoInvalidStateException("Video cannot be deleted while HLS processing is running")
         }
 
         if (video.status == VideoStatus.UPLOADING && video.s3UploadId != null) {
@@ -201,8 +203,13 @@ internal class VideoService(
         teaserYoutubeUrl: String? = null
     ): Video {
         val video = getVideo(videoId)
-        val metadata = normalizeMetadata(title, description, releaseYear, ageRating, genres, tags)
-        val teaserSource = validateTeaserSource(video.purpose, teaserVideoId, teaserYoutubeUrl, videoId)
+        val metadata = resolveReferences(
+            validator.normalizeMetadata(
+                VideoMetadata(title, description, releaseYear, ageRating, genres, tags, filmCoverUrl, teaserVideoId, teaserYoutubeUrl),
+                video.purpose,
+            ),
+            videoId,
+        )
 
         val updated = repository.save(
             video.copy(
@@ -212,9 +219,9 @@ internal class VideoService(
                 ageRating = metadata.ageRating,
                 genres = metadata.genres,
                 tags = metadata.tags,
-                filmCoverUrl = normalizeFilmCoverUrl(filmCoverUrl),
-                teaserVideoId = teaserSource.first,
-                teaserYoutubeUrl = teaserSource.second,
+                filmCoverUrl = metadata.filmCoverUrl,
+                teaserVideoId = metadata.teaserVideoId,
+                teaserYoutubeUrl = metadata.teaserYoutubeUrl,
                 updatedAt = Instant.now()
             )
         )
@@ -225,7 +232,7 @@ internal class VideoService(
     @Transactional(readOnly = true)
     fun getVideo(videoId: UUID): Video {
         val video = repository.findById(videoId)
-            ?: throw VideoException(VideoErrorCode.NOT_FOUND, "Video was not found")
+            ?: throw VideoNotFoundException()
         logger.debug { "Video loaded: video_id=$videoId, status=${video.status}" }
         return video
     }
@@ -246,8 +253,6 @@ internal class VideoService(
 
     @Transactional(readOnly = true)
     fun getVideos(page: Int, size: Int, query: String? = null, genre: String? = null, genres: List<String> = emptyList(), ratings: List<Int> = emptyList(), minRating: Int? = null, yearFrom: Int? = null, yearTo: Int? = null): List<Video> {
-        validatePage(page, size)
-
         val normalizedQuery = query
             ?.trim()
             ?.lowercase(Locale.ROOT)
@@ -257,24 +262,10 @@ internal class VideoService(
             ?.lowercase(Locale.ROOT)
             ?.takeIf { it.isNotEmpty() }
 
-        if (normalizedQuery != null && normalizedQuery.length > MAX_FILE_NAME_LENGTH) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Search query is too long")
-        }
-
         val normalizedGenres = genres.map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }.distinct()
         val combinedGenres = (normalizedGenres + listOfNotNull(normalizedGenre)).distinct()
-        if (normalizedGenres.any { it.length > 100 }) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Genre name is too long")
-        }
-        if (ratings.any { it !in 1..10 }) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Rating must be between 1 and 10")
-        }
-        if (minRating != null && minRating !in 1..10) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Minimum rating must be between 1 and 10")
-        }
-        if (yearFrom != null && yearFrom !in 1888..2100 || yearTo != null && yearTo !in 1888..2100 || yearFrom != null && yearTo != null && yearFrom > yearTo) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Invalid release year range")
-        }
+        validator.validateFilters(size, normalizedQuery, normalizedGenre, normalizedGenres, ratings, minRating, yearFrom, yearTo)
+        if (page < 0 || size <= 0) return emptyList()
         val videos = if (minRating != null || yearFrom != null || yearTo != null) {
             repository.findPageByRanges(page, size, normalizedQuery, combinedGenres, ratings.distinct(), minRating, yearFrom, yearTo)
         } else if (ratings.isNotEmpty()) {
@@ -290,7 +281,8 @@ internal class VideoService(
 
     @Transactional(readOnly = true)
     fun getNewestVideos(page: Int, size: Int): List<Video> {
-        validatePage(page, size)
+        validator.validateFilters(size)
+        if (page < 0 || size <= 0) return emptyList()
         val videos = repository.findNewestReady(page, size)
         logger.debug { "Newest videos listed: page=$page, size=$size, result_count=${videos.size}" }
         return videos
@@ -298,11 +290,10 @@ internal class VideoService(
 
     @Transactional(readOnly = true)
     fun getRecentTeasers(limit: Int): List<Teaser> {
-        if (limit !in 1..MAX_PAGE_SIZE) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Limit must be between 1 and $MAX_PAGE_SIZE")
-        }
+        validator.validateLimit(limit)
+        if (limit <= 0) return emptyList()
         return repository.findRecentTeaserFilms(limit).map { video ->
-            Teaser(video.id, video.title, video.teaserVideoId, video.teaserYoutubeUrl?.let(::youtubeVideoId))
+            Teaser(video.id, video.title, video.teaserVideoId, video.teaserYoutubeUrl?.let(validator::youtubeVideoId))
         }
     }
 
@@ -311,10 +302,7 @@ internal class VideoService(
         val video = getVideo(videoId)
 
         if (video.status != VideoStatus.READY) {
-            throw VideoException(
-                VideoErrorCode.INVALID_STATE,
-                "Video is not ready for playback"
-            )
+            throw VideoInvalidStateException("Video is not ready for playback")
         }
 
         val manifestObjectKey = video.hlsManifestObjectKey
@@ -346,153 +334,28 @@ internal class VideoService(
     fun createPreviewUrl(previewObjectKey: String?): PresignedUrl? =
         previewObjectKey?.let(storage::createPlaybackUrl)
 
-    private fun validatePage(page: Int, size: Int) {
-        if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
-            throw VideoException(
-                VideoErrorCode.INVALID_REQUEST,
-                "Page must be non-negative and size must be between 1 and $MAX_PAGE_SIZE"
-            )
-        }
-    }
-
     private fun uploadingVideo(videoId: UUID): Video {
         val video = getVideo(videoId)
 
         if (video.status != VideoStatus.UPLOADING || video.s3UploadId == null) {
-            throw VideoException(
-                VideoErrorCode.INVALID_STATE,
-                "Video does not have an active upload"
-            )
+            throw VideoInvalidStateException("Video does not have an active upload")
         }
 
         return video
     }
 
-    private fun validateUpload(originalName: String, contentType: String, sizeBytes: Long) {
-        if (originalName.isBlank() || originalName.length > MAX_FILE_NAME_LENGTH) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video file name is invalid")
-        }
-
-        if (contentType != SUPPORTED_CONTENT_TYPE) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Only video/mp4 is supported")
-        }
-
-        if (sizeBytes !in 1..MAX_OBJECT_SIZE_BYTES) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video size is invalid")
-        }
-    }
-
-    private fun normalizeMetadata(
-        title: String,
-        description: String,
-        releaseYear: Int,
-        ageRating: Int,
-        genres: List<String>,
-        tags: List<String>
-    ): NormalizedMetadata {
-        val normalizedTitle = title.trim()
-        val normalizedDescription = description.trim()
-        val genreNames = normalizeLabels(genres, "genres")
-        val normalizedGenres = if (genreNames.isEmpty()) {
-            emptyList()
-        } else {
-            genreService.requireExistingNames(genreNames)
-        }
-        val normalizedTags = normalizeLabels(tags, "tags")
-
-        if (normalizedTitle.isEmpty() || normalizedTitle.length > MAX_TITLE_LENGTH) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video title is invalid")
-        }
-        if (normalizedDescription.length > MAX_DESCRIPTION_LENGTH) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video description is too long")
-        }
-        if (releaseYear !in MIN_RELEASE_YEAR..MAX_RELEASE_YEAR) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video release year is invalid")
-        }
-        if (ageRating < 0) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Age rating must be non-negative")
-        }
-
-        return NormalizedMetadata(
-            title = normalizedTitle,
-            description = normalizedDescription,
-            releaseYear = releaseYear,
-            ageRating = ageRating,
-            genres = normalizedGenres,
-            tags = normalizedTags
-        )
-    }
-
-    private fun normalizeLabels(values: List<String>, field: String): List<String> {
-        val normalized = values.map(String::trim).filter(String::isNotEmpty).distinct()
-        if (normalized.size > MAX_LABEL_COUNT || normalized.any { it.length > MAX_LABEL_LENGTH }) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Video $field are invalid")
-        }
-        return normalized
-    }
-
-    private fun normalizeFilmCoverUrl(value: String?): String? {
-        val url = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
-        val uri = runCatching { java.net.URI.create(url) }.getOrNull()
-        if (uri?.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Film cover URL must be a valid HTTPS URL")
-        }
-        return url
-    }
-
-    private fun validateTeaserSource(
-        purpose: VideoPurpose,
-        teaserVideoId: UUID?,
-        teaserYoutubeUrl: String?,
-        filmId: UUID? = null
-    ): Pair<UUID?, String?> {
-        val youtubeUrl = teaserYoutubeUrl?.trim()?.takeIf(String::isNotEmpty)
-        if (teaserVideoId != null && youtubeUrl != null || purpose == VideoPurpose.TEASER && (teaserVideoId != null || youtubeUrl != null)) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "Exactly one teaser source can be set for a film")
-        }
-        if (teaserVideoId != null) {
-            val teaser = repository.findById(teaserVideoId)
-            if (teaser == null || teaser.purpose != VideoPurpose.TEASER || teaser.id == filmId) {
-                throw VideoException(VideoErrorCode.INVALID_REQUEST, "Teaser video was not found")
-            }
-        }
-        if (youtubeUrl != null) {
-            youtubeVideoId(youtubeUrl)
-        }
-        return teaserVideoId to youtubeUrl
-    }
-
-    private fun youtubeVideoId(url: String): String {
-        val uri = runCatching { java.net.URI.create(url) }.getOrNull()
-        val host = uri?.host?.lowercase(Locale.ROOT)
-        val id = when {
-            uri?.scheme != "https" || host == null || uri.userInfo != null -> null
-            host == "youtu.be" || host == "www.youtu.be" -> uri.path?.trim('/')
-            host == "youtube.com" || host == "www.youtube.com" || host == "m.youtube.com" -> {
-                if (uri.path == "/watch") {
-                    uri.rawQuery?.split('&')?.firstOrNull { it.startsWith("v=") }?.substringAfter("v=")
-                } else {
-                    uri.path?.takeIf { it.startsWith("/shorts/") || it.startsWith("/embed/") }?.substringAfterLast('/')
+    private fun resolveReferences(metadata: VideoMetadata, filmId: UUID? = null): VideoMetadata {
+        val genres = metadata.genres.map(genreService::findName)
+        val errors = buildList {
+            if (null in genres) add(VideoFieldError("genres", VideoErrorCode.UNKNOWN_GENRE))
+            metadata.teaserVideoId?.let { id ->
+                if (id == filmId || repository.findById(id)?.purpose != VideoPurpose.TEASER) {
+                    add(VideoFieldError("teaser_video_id", VideoErrorCode.TEASER_NOT_FOUND))
                 }
             }
-            else -> null
         }
-        if (id == null || !id.matches(Regex("[A-Za-z0-9_-]{11}"))) {
-            throw VideoException(VideoErrorCode.INVALID_REQUEST, "YouTube teaser URL is invalid")
-        }
-        return id
-    }
-
-    private fun validateCompletedParts(video: Video, parts: List<CompletedUploadPart>) {
-        val expectedPartNumbers = (1..expectedPartCount(video.sizeBytes)).toList()
-        val actualPartNumbers = parts.map(CompletedUploadPart::partNumber)
-
-        if (actualPartNumbers != expectedPartNumbers || parts.any { it.etag.isBlank() }) {
-            throw VideoException(
-                VideoErrorCode.INVALID_PARTS,
-                "Completed parts must contain every part exactly once and in ascending order"
-            )
-        }
+        if (errors.isNotEmpty()) throw VideoValidationException(errors)
+        return metadata.copy(genres = genres.filterNotNull().distinct())
     }
 
     private fun expectedPartCount(sizeBytes: Long): Int {
@@ -518,7 +381,7 @@ internal class VideoService(
             }
         }
         if (signedSegments.isEmpty()) {
-            throw VideoException(VideoErrorCode.PROCESSING_FAILED, "HLS manifest does not contain segments")
+            throw VideoProcessingException("HLS manifest does not contain segments")
         }
         val fallback = storage.createPlaybackUrl(fallbackObjectKey)
 
@@ -540,27 +403,8 @@ internal class VideoService(
     }
 
     private companion object {
-        const val SUPPORTED_CONTENT_TYPE = "video/mp4"
-        const val MAX_FILE_NAME_LENGTH = 255
-        const val MAX_TITLE_LENGTH = 255
-        const val MAX_DESCRIPTION_LENGTH = 5_000
-        const val MIN_RELEASE_YEAR = 1888
-        const val MAX_RELEASE_YEAR = 2100
-        const val MAX_LABEL_COUNT = 20
-        const val MAX_LABEL_LENGTH = 50
         const val MAX_MULTIPART_PARTS = 10_000L
-        const val MAX_PAGE_SIZE = 100
         const val MEBIBYTE_BYTES = 1_048_576L
         const val DEFAULT_PART_SIZE_BYTES = 10L * MEBIBYTE_BYTES
-        const val MAX_OBJECT_SIZE_BYTES = 5L * 1024 * 1024 * 1024 * 1024
     }
-
-    private data class NormalizedMetadata(
-        val title: String,
-        val description: String,
-        val releaseYear: Int,
-        val ageRating: Int,
-        val genres: List<String>,
-        val tags: List<String>
-    )
 }

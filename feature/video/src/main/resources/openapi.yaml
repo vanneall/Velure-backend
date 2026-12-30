@@ -21,38 +21,36 @@ paths:
         - name: page
           in: query
           required: false
-          description: Номер страницы, начиная с нуля.
+          description: Номер страницы, начиная с нуля. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. Отрицательное значение даёт пустой список.
           schema:
             type: integer
-            minimum: 0
             default: 0
         - name: size
           in: query
           required: false
-          description: Количество видео на странице.
+          description: Количество видео на странице. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. При значении 0 или меньше список пуст. `VIDEO.INVALID_SIZE` — размер страницы больше 100.
           schema:
             type: integer
-            minimum: 1
             maximum: 100
             default: 20
         - name: query
           in: query
           required: false
-          description: Поиск по названию без учёта регистра и с поддержкой опечаток.
+          description: Поиск по названию без учёта регистра и с поддержкой опечаток. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.QUERY_TOO_LONG` — длина больше 255 символов.
           schema:
             type: string
             maxLength: 255
         - name: genre
           in: query
           required: false
-          description: Точное название жанра без учёта регистра.
+          description: Точное название жанра без учёта регистра. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.GENRE_TOO_LONG` — название длиннее 100 символов.
           schema:
             type: string
             maxLength: 100
         - name: genres
           in: query
           required: false
-          description: Фильмы, относящиеся хотя бы к одному из указанных жанров.
+          description: Фильмы, относящиеся хотя бы к одному из указанных жанров. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.GENRE_TOO_LONG` — название жанра длиннее 100 символов.
           style: form
           explode: true
           schema:
@@ -63,7 +61,7 @@ paths:
         - name: ratings
           in: query
           required: false
-          description: Целые части среднего рейтинга фильма по шкале от 1 до 10.
+          description: Целые части среднего рейтинга фильма по шкале от 1 до 10. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_RATING` — оценка вне диапазона 1–10.
           style: form
           explode: true
           schema:
@@ -75,7 +73,7 @@ paths:
         - name: min_rating
           in: query
           required: false
-          description: Минимальный средний рейтинг фильма по шкале от 1 до 10.
+          description: Минимальный средний рейтинг фильма по шкале от 1 до 10. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_MIN_RATING` — порог вне диапазона 1–10.
           schema:
             type: integer
             minimum: 1
@@ -83,7 +81,7 @@ paths:
         - name: year_from
           in: query
           required: false
-          description: Начало диапазона года выпуска включительно.
+          description: Начало диапазона года выпуска включительно. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_YEAR_RANGE` — год вне диапазона 1888–2100 или позже year_to.
           schema:
             type: integer
             minimum: 1888
@@ -91,7 +89,7 @@ paths:
         - name: year_to
           in: query
           required: false
-          description: Конец диапазона года выпуска включительно.
+          description: Конец диапазона года выпуска включительно. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_YEAR_RANGE` — год вне диапазона 1888–2100 или раньше year_from.
           schema:
             type: integer
             minimum: 1888
@@ -102,7 +100,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VideoListResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/CatalogQuery' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/new:
     get:
       operationId: getApiV1VideosNew
@@ -113,18 +113,16 @@ paths:
         - name: page
           in: query
           required: false
-          description: Номер страницы, начиная с нуля.
+          description: Номер страницы, начиная с нуля. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. Отрицательное значение даёт пустой список.
           schema:
             type: integer
-            minimum: 0
             default: 0
         - name: size
           in: query
           required: false
-          description: Количество видео на странице.
+          description: Количество видео на странице. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. При значении 0 или меньше список пуст. `VIDEO.INVALID_SIZE` — размер страницы больше 100.
           schema:
             type: integer
-            minimum: 1
             maximum: 100
             default: 20
       responses:
@@ -133,19 +131,22 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VideoListResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/NewestQuery' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/teasers:
     get:
       operationId: getApiV1VideosTeasers
       summary: Получить последние тизеры для главной страницы
+      security: [{ bearerAuth: [] }]
       description: Возвращает фильмы с привязанными готовыми тизерами по дате создания фильма от новых к старым. Для S3-тизера клиент запрашивает GET /api/v1/videos/{teaserVideoId}/playback; для YouTube встраивает ролик через IFrame Player API по youtube_video_id. Пустой список означает, что плеер не показывается.
       tags: [Video]
       parameters:
         - name: limit
           in: query
           required: false
-          description: Максимальное число тизеров.
-          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+          description: Максимальное число тизеров. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. При значении 0 или меньше список пуст. `VIDEO.INVALID_LIMIT` — лимит больше 100.
+          schema: { type: integer, maximum: 100, default: 10 }
           example: 10
       responses:
         '200':
@@ -167,7 +168,9 @@ paths:
                         title: Город огней
                 empty:
                   value: { items: [] }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/TeaserQuery' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/videos/uploads:
     post:
       operationId: postApiV1VideosUploads
@@ -205,8 +208,9 @@ paths:
                 video_id: 2d418f1d-5d37-4140-afe8-f810c1c80b82
                 status: UPLOADING
                 part_size_bytes: 10485760
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/UploadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
         '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/{videoId}/uploads/parts/{partNumber}:
     post:
@@ -227,10 +231,11 @@ paths:
               example:
                 upload_url: http://localhost:9000/videos/originals/2d418f1d-5d37-4140-afe8-f810c1c80b82/source.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256
                 expires_at: '2026-10-12T14:15:00Z'
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/PartRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
-        '409': { $ref: '#/components/responses/InvalidVideoState' }
+        '409': { $ref: '#/components/responses/NoUpload' }
+        '500': { $ref: '#/components/responses/InternalError' }
         '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/{videoId}/uploads/complete:
     post:
@@ -260,11 +265,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VideoResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/CompleteRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
-        '409': { $ref: '#/components/responses/InvalidVideoState' }
-        '422': { $ref: '#/components/responses/ProcessingFailed' }
+        '409': { $ref: '#/components/responses/NoUpload' }
+        '500': { $ref: '#/components/responses/InternalError' }
         '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/{videoId}/uploads:
     delete:
@@ -278,9 +283,11 @@ paths:
       responses:
         '204':
           description: Multipart-загрузка отменена.
+        '400': { $ref: '#/components/responses/VideoPath' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
-        '409': { $ref: '#/components/responses/InvalidVideoState' }
+        '409': { $ref: '#/components/responses/AbortConflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
         '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/{videoId}:
     get:
@@ -305,8 +312,10 @@ paths:
                 status: READY
                 created_at: '2026-10-12T14:00:00Z'
                 updated_at: '2026-10-12T14:05:00Z'
+        '400': { $ref: '#/components/responses/VideoPath' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
     delete:
       operationId: deleteApiV1VideosByVideoId
       summary: Удалить видео
@@ -318,14 +327,17 @@ paths:
       responses:
         '204':
           description: Видео удалено.
+        '400': { $ref: '#/components/responses/VideoPath' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
+        '409': { $ref: '#/components/responses/DeleteConflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
         '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/{videoId}/cover:
     put:
       operationId: putApiV1VideosByVideoIdCover
       summary: Загрузить обложку фильма
-      description: Загружает вертикальную обложку фильма в S3. При повторной загрузке заменяет прежний файл или внешний URL. Поддерживает JPEG, PNG и WebP размером до 10 МБ. Файл должен соответствовать заявленному MIME-типу.
+      description: Операция зарезервирована. При корректном запросе сервер пока отвечает 501 без тела.
       tags: [Video]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -340,7 +352,7 @@ paths:
                 contentType: image/jpeg, image/png, image/webp
       responses:
         '200':
-          description: Обложка сохранена, возвращена свежая ссылка на изображение.
+          description: Зарезервированный ответ после реализации загрузки обложек.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VideoResponse' }
@@ -363,11 +375,10 @@ paths:
                 film_cover_url: https://media.example.com/covers/film.jpg?signature=example
                 created_at: '2026-11-29T12:00:00Z'
                 updated_at: '2026-11-29T12:05:00Z'
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/CoverRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/VideoNotFound' }
-        '413': { $ref: '#/components/responses/PayloadTooLarge' }
-        '502': { $ref: '#/components/responses/StorageUnavailable' }
+        '413': { description: Размер файла превышает лимит сервера 10 МБ. }
+        '501': { description: Загрузка обложки пока не реализована. Ответ без тела. }
   /api/v1/videos/{videoId}/playback:
     get:
       operationId: getApiV1VideosByVideoIdPlayback
@@ -388,9 +399,12 @@ paths:
                 playback_url: 'http://localhost:9000/videos/originals/video-id/source.mp4?X-Amz-Signature=...'
                 playlist: '#EXTM3U\n#EXT-X-VERSION:3\n...'
                 expires_at: '2026-10-12T14:15:00Z'
+        '400': { $ref: '#/components/responses/VideoPath' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
-        '409': { $ref: '#/components/responses/InvalidVideoState' }
+        '409': { $ref: '#/components/responses/NotReady' }
+        '422': { $ref: '#/components/responses/ProcessingFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
         '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/{videoId}/metadata:
     put:
@@ -420,9 +434,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VideoResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/MetadataRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/genres:
     get:
       operationId: getApiV1Genres
@@ -434,6 +449,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/GenreListResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
     post:
       operationId: postApiV1Genres
       summary: Создать жанр
@@ -450,8 +466,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/GenreResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/GenreRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/MissingGenreOrVideos' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/genres/{genreId}:
     put:
       operationId: putApiV1GenresByGenreId
@@ -471,9 +489,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/GenreResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/GenreUpdate' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/VideoNotFound' }
+        '404': { $ref: '#/components/responses/MissingGenreOrVideos' }
+        '500': { $ref: '#/components/responses/InternalError' }
     delete:
       operationId: deleteApiV1GenresByGenreId
       summary: Удалить жанр
@@ -483,8 +502,10 @@ paths:
         - $ref: '#/components/parameters/GenreId'
       responses:
         '204': { description: Жанр удалён из справочника и всех видео. }
+        '400': { $ref: '#/components/responses/GenrePath' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/VideoNotFound' }
+        '404': { $ref: '#/components/responses/GenreNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     bearerAuth:
@@ -497,21 +518,21 @@ components:
       name: videoId
       in: path
       required: true
-      description: UUID видео.
+      description: UUID видео. Неверный формат — `APPLICATION.VALIDATION_FAILED`.
       schema: { type: string, format: uuid }
       example: 2d418f1d-5d37-4140-afe8-f810c1c80b82
     PartNumber:
       name: partNumber
       in: path
       required: true
-      description: Номер части S3 Multipart Upload, начиная с 1.
+      description: Номер части S3 Multipart Upload, начиная с 1. Неверный формат — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_PART_NUMBER` — номер вне диапазона частей загрузки.
       schema: { type: integer, minimum: 1, maximum: 10000 }
       example: 1
     GenreId:
       name: genreId
       in: path
       required: true
-      description: UUID жанра.
+      description: UUID жанра. Неверный формат — `APPLICATION.VALIDATION_FAILED`.
       schema: { type: string, format: uuid }
   schemas:
     GenreRequest:
@@ -519,13 +540,14 @@ components:
       required: [name]
       properties:
         name:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_GENRE_NAME` — пустое название жанра или больше 100 символов. `VIDEO.GENRE_ALREADY_EXISTS` — название уже занято.
           type: string
           minLength: 1
           maxLength: 100
         video_ids:
           type: array
           uniqueItems: true
-          description: Фильмы жанра. Если поле не передано при изменении, текущие связи сохраняются.
+          description: Фильмы жанра. Если поле не передано при изменении, текущие связи сохраняются. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.NOT_FOUND` — одно или несколько видео отсутствуют.
           items: { type: string, format: uuid }
     GenreResponse:
       type: object
@@ -552,60 +574,66 @@ components:
           minLength: 1
           maxLength: 255
           pattern: '.*\S.*'
-          description: Исходное имя файла, отображаемое пользователю.
+          description: Исходное имя файла, отображаемое пользователю. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_FILE_NAME` — пустое имя или больше 255 символов.
           example: movie.mp4
         content_type:
           type: string
           enum: [video/mp4]
-          description: MIME-тип исходного видео. На первом этапе поддерживается MP4.
+          description: MIME-тип исходного видео. На первом этапе поддерживается MP4. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_CONTENT_TYPE` — допустим только video/mp4.
           example: video/mp4
         size_bytes:
           type: integer
           format: int64
           minimum: 1
-          description: Полный размер исходного файла в байтах.
+          description: Полный размер исходного файла в байтах. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_FILE_SIZE` — размер вне диапазона от 1 байта до 5 ТиБ.
           example: 104857600
         purpose:
           type: string
           enum: [FILM, TEASER]
           default: FILM
-          description: TEASER загружается тем же multipart-процессом, но не появляется в каталоге фильмов. После обработки его ID можно привязать к фильму.
+          description: TEASER загружается тем же multipart-процессом, но не появляется в каталоге фильмов. После обработки его ID можно привязать к фильму. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_TEASER_SOURCE` — для TEASER нельзя задавать источник тизера.
         title:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_TITLE` — пустое название или больше 255 символов.
           type: string
           minLength: 1
           maxLength: 255
         description:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.DESCRIPTION_TOO_LONG` — длина больше 5000 символов.
           type: string
           maxLength: 5000
         release_year:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_RELEASE_YEAR` — год вне диапазона 1888–2100.
           type: integer
           minimum: 1888
           maximum: 2100
         age_rating:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_AGE_RATING` — отрицательный возраст.
           type: integer
           minimum: 0
         genres:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_GENRES` — больше 20 жанров или название длиннее 50 символов. `VIDEO.UNKNOWN_GENRE` — жанр не найден в справочнике.
           type: array
           maxItems: 20
           items: { type: string, maxLength: 50 }
         tags:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_TAGS` — больше 20 тегов или тег длиннее 50 символов.
           type: array
           maxItems: 20
           items: { type: string, maxLength: 50 }
         teaser_video_id:
           type: string
           format: uuid
-          description: Идентификатор загруженного S3-тизера в обработке или готового к просмотру. Нельзя указывать вместе с teaser_youtube_url. В списке главной он появится после завершения обработки.
+          description: Идентификатор загруженного S3-тизера в обработке или готового к просмотру. Нельзя указывать вместе с teaser_youtube_url. В списке главной он появится после завершения обработки. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.TEASER_NOT_FOUND` — видео отсутствует, не является тизером или ссылается на себя. `VIDEO.INVALID_TEASER_SOURCE` — оба источника указаны вместе или источник задан для тизера.
           example: b7829143-ed18-4d9a-9159-38033937d730
         teaser_youtube_url:
           type: string
           format: uri
-          description: HTTPS-ссылка на ролик youtube.com или youtu.be. Нельзя указывать вместе с teaser_video_id.
+          description: HTTPS-ссылка на ролик youtube.com или youtu.be. Нельзя указывать вместе с teaser_video_id. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_YOUTUBE_URL` — неверная HTTPS-ссылка YouTube или идентификатор ролика. `VIDEO.INVALID_TEASER_SOURCE` — оба источника указаны вместе или источник задан для тизера.
           example: https://www.youtube.com/watch?v=M7lc1UVf-VE
         film_cover_url:
           type: string
           format: uri
-          description: HTTPS-ссылка на вертикальную обложку фильма. Необязательна.
+          description: HTTPS-ссылка на вертикальную обложку фильма. Необязательна. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_COVER_URL` — нужен HTTPS URL с хостом без учётных данных.
           example: https://images.example.com/covers/film.jpg
     CreateVideoUploadResponse:
       type: object
@@ -642,7 +670,7 @@ components:
           type: array
           minItems: 1
           maxItems: 10000
-          description: Загруженные части в порядке возрастания номера.
+          description: Загруженные части в порядке возрастания номера. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_PARTS` — пропуски, повторы или неверный порядок частей.
           items: { $ref: '#/components/schemas/CompletedUploadPart' }
     CompletedUploadPart:
       type: object
@@ -652,12 +680,12 @@ components:
           type: integer
           minimum: 1
           maximum: 10000
-          description: Номер загруженной части.
+          description: Номер загруженной части. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_PARTS` — неверный порядок или набор номеров.
           example: 1
         etag:
           type: string
           minLength: 1
-          description: Значение заголовка ETag, возвращённое S3 после загрузки части.
+          description: Значение заголовка ETag, возвращённое S3 после загрузки части. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.EMPTY_ETAG` — пустой ETag.
           example: '"b54357faf0632cce46e942fa68356b38"'
     VideoResponse:
       type: object
@@ -871,24 +899,30 @@ components:
       required: [title, description, release_year, age_rating, genres, tags]
       properties:
         title:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_TITLE` — пустое название или больше 255 символов.
           type: string
           minLength: 1
           maxLength: 255
         description:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.DESCRIPTION_TOO_LONG` — длина больше 5000 символов.
           type: string
           maxLength: 5000
         release_year:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_RELEASE_YEAR` — год вне диапазона 1888–2100.
           type: integer
           minimum: 1888
           maximum: 2100
         age_rating:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_AGE_RATING` — отрицательный возраст.
           type: integer
           minimum: 0
         genres:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_GENRES` — больше 20 жанров или название длиннее 50 символов. `VIDEO.UNKNOWN_GENRE` — жанр не найден в справочнике.
           type: array
           maxItems: 20
           items: { type: string, maxLength: 50 }
         tags:
+          description: Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_TAGS` — больше 20 тегов или тег длиннее 50 символов.
           type: array
           maxItems: 20
           items: { type: string, maxLength: 50 }
@@ -896,19 +930,19 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: Идентификатор загруженного S3-тизера в обработке или готового к просмотру. Нельзя указывать вместе с teaser_youtube_url. При отсутствии обоих полей или null прежняя привязка удаляется.
+          description: Идентификатор загруженного S3-тизера в обработке или готового к просмотру. Нельзя указывать вместе с teaser_youtube_url. При отсутствии обоих полей или null прежняя привязка удаляется. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.TEASER_NOT_FOUND` — видео отсутствует, не является тизером или ссылается на себя. `VIDEO.INVALID_TEASER_SOURCE` — оба источника указаны вместе или источник задан для тизера.
           example: b7829143-ed18-4d9a-9159-38033937d730
         teaser_youtube_url:
           type: string
           format: uri
           nullable: true
-          description: HTTPS-ссылка на ролик youtube.com или youtu.be. Нельзя указывать вместе с teaser_video_id.
+          description: HTTPS-ссылка на ролик youtube.com или youtu.be. Нельзя указывать вместе с teaser_video_id. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_YOUTUBE_URL` — неверная HTTPS-ссылка YouTube или идентификатор ролика. `VIDEO.INVALID_TEASER_SOURCE` — оба источника указаны вместе или источник задан для тизера.
           example: https://www.youtube.com/watch?v=M7lc1UVf-VE
         film_cover_url:
           type: string
           format: uri
           nullable: true
-          description: HTTPS-ссылка на вертикальную обложку. При отсутствии поля или null обложка удаляется, включая ранее загруженный файл.
+          description: HTTPS-ссылка на вертикальную обложку. При отсутствии поля или null обложка удаляется, включая ранее загруженный файл. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. `VIDEO.INVALID_COVER_URL` — нужен HTTPS URL с хостом без учётных данных.
           example: https://images.example.com/covers/film.jpg
     UploadFilmCoverRequest:
       type: object
@@ -917,7 +951,7 @@ components:
         file:
           type: string
           format: binary
-          description: Файл обложки JPEG, PNG или WebP размером от 1 байта до 10 МБ.
+          description: 'Отсутствующее поле file — `APPLICATION.VALIDATION_FAILED`.'
     TeaserListResponse:
       type: object
       required: [items]
@@ -998,40 +1032,748 @@ components:
         description:
           type: string
           description: Описание конкретной ошибки.
-          example: Field size_bytes must be greater than zero
+          example: Field size_bytes is invalid
   responses:
-    BadRequest:
-      description: Некорректные параметры запроса.
+    VideoPath:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный UUID videoId. Если поле известно, код в details — `VALIDATION.FAILED`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
-    PayloadTooLarge:
-      description: Файл обложки превышает 10 МБ.
+          examples:
+            InvalidVideoId: { $ref: '#/components/examples/InvalidVideoId' }
+    GenrePath:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный UUID genreId. Если поле известно, код в details — `VALIDATION.FAILED`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidGenreId: { $ref: '#/components/examples/InvalidGenreId' }
+    CoverRequest:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный UUID videoId или отсутствует file. Если поле известно, код в details — `VALIDATION.FAILED`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidVideoId: { $ref: '#/components/examples/InvalidVideoId' }
+            InvalidFile: { $ref: '#/components/examples/InvalidFile' }
+    CatalogQuery:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный формат параметров каталога или выход за ограничения Spring. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `VIDEO.INVALID_REQUEST` — нарушения доменных правил перечислены в details.
+        - size — `VIDEO.INVALID_SIZE` — размер страницы больше 100.
+        - query — `VIDEO.QUERY_TOO_LONG` — длина больше 255 символов.
+        - genre — `VIDEO.GENRE_TOO_LONG` — название длиннее 100 символов.
+        - genres — `VIDEO.GENRE_TOO_LONG` — название жанра длиннее 100 символов.
+        - ratings — `VIDEO.INVALID_RATING` — оценка вне диапазона 1–10.
+        - min_rating — `VIDEO.INVALID_MIN_RATING` — порог вне диапазона 1–10.
+        - year_from — `VIDEO.INVALID_YEAR_RANGE` — год вне диапазона 1888–2100 или позже year_to.
+        - year_to — `VIDEO.INVALID_YEAR_RANGE` — год вне диапазона 1888–2100 или раньше year_from.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidPage: { $ref: '#/components/examples/InvalidPage' }
+            InvalidSize: { $ref: '#/components/examples/InvalidSize' }
+            ReversedYears: { $ref: '#/components/examples/ReversedYears' }
+            RuleInvalidSize: { $ref: '#/components/examples/RuleInvalidSize' }
+            RuleQueryTooLong: { $ref: '#/components/examples/RuleQueryTooLong' }
+            RuleGenreTooLong: { $ref: '#/components/examples/RuleGenreTooLong' }
+            RuleGenreTooLongList: { $ref: '#/components/examples/RuleGenreTooLongList' }
+            RuleInvalidRating: { $ref: '#/components/examples/RuleInvalidRating' }
+            RuleInvalidMinRating: { $ref: '#/components/examples/RuleInvalidMinRating' }
+            RuleInvalidYearRange: { $ref: '#/components/examples/RuleInvalidYearRange' }
+            RuleInvalidYearRangeEnd: { $ref: '#/components/examples/RuleInvalidYearRangeEnd' }
+    NewestQuery:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный page, size или размер больше 100. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `VIDEO.INVALID_REQUEST` — нарушения доменных правил перечислены в details.
+        - size — `VIDEO.INVALID_SIZE` — размер страницы больше 100.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidSize: { $ref: '#/components/examples/InvalidSize' }
+            RuleInvalidSize: { $ref: '#/components/examples/RuleInvalidSize' }
+    TeaserQuery:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный limit или значение больше 100. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `VIDEO.INVALID_REQUEST` — нарушения доменных правил перечислены в details.
+        - limit — `VIDEO.INVALID_LIMIT` — лимит больше 100.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidLimit: { $ref: '#/components/examples/InvalidLimit' }
+            RuleInvalidLimit: { $ref: '#/components/examples/RuleInvalidLimit' }
+    UploadRequest:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — нечитаемый JSON, неверный формат или ограничение полей загрузки. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `VIDEO.INVALID_REQUEST` — нарушения доменных правил перечислены в details.
+        - original_name — `VIDEO.INVALID_FILE_NAME` — пустое имя или больше 255 символов.
+        - content_type — `VIDEO.INVALID_CONTENT_TYPE` — допустим только video/mp4.
+        - size_bytes — `VIDEO.INVALID_FILE_SIZE` — размер вне диапазона от 1 байта до 5 ТиБ.
+        - title — `VIDEO.INVALID_TITLE` — пустое название или больше 255 символов.
+        - description — `VIDEO.DESCRIPTION_TOO_LONG` — длина больше 5000 символов.
+        - release_year — `VIDEO.INVALID_RELEASE_YEAR` — год вне диапазона 1888–2100.
+        - age_rating — `VIDEO.INVALID_AGE_RATING` — отрицательный возраст.
+        - genres — `VIDEO.INVALID_GENRES` — больше 20 жанров или название длиннее 50 символов. `VIDEO.UNKNOWN_GENRE` — жанр не найден в справочнике.
+        - tags — `VIDEO.INVALID_TAGS` — больше 20 тегов или тег длиннее 50 символов.
+        - film_cover_url — `VIDEO.INVALID_COVER_URL` — нужен HTTPS URL с хостом без учётных данных.
+        - teaser_video_id — `VIDEO.TEASER_NOT_FOUND` — видео отсутствует, не является тизером или ссылается на себя. `VIDEO.INVALID_TEASER_SOURCE` — оба источника указаны вместе или источник задан для тизера.
+        - teaser_youtube_url — `VIDEO.INVALID_YOUTUBE_URL` — неверная HTTPS-ссылка YouTube или идентификатор ролика. `VIDEO.INVALID_TEASER_SOURCE` — оба источника указаны вместе или источник задан для тизера.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            MalformedBody: { $ref: '#/components/examples/MalformedBody' }
+            InvalidOriginalName: { $ref: '#/components/examples/InvalidOriginalName' }
+            MultipleFields: { $ref: '#/components/examples/MultipleFields' }
+            RuleInvalidFileName: { $ref: '#/components/examples/RuleInvalidFileName' }
+            RuleInvalidContentType: { $ref: '#/components/examples/RuleInvalidContentType' }
+            RuleInvalidFileSize: { $ref: '#/components/examples/RuleInvalidFileSize' }
+            RuleInvalidTitle: { $ref: '#/components/examples/RuleInvalidTitle' }
+            RuleDescriptionTooLong: { $ref: '#/components/examples/RuleDescriptionTooLong' }
+            RuleInvalidReleaseYear: { $ref: '#/components/examples/RuleInvalidReleaseYear' }
+            RuleInvalidAgeRating: { $ref: '#/components/examples/RuleInvalidAgeRating' }
+            RuleInvalidGenres: { $ref: '#/components/examples/RuleInvalidGenres' }
+            RuleUnknownGenre: { $ref: '#/components/examples/RuleUnknownGenre' }
+            RuleInvalidTags: { $ref: '#/components/examples/RuleInvalidTags' }
+            RuleInvalidCoverUrl: { $ref: '#/components/examples/RuleInvalidCoverUrl' }
+            RuleTeaserNotFound: { $ref: '#/components/examples/RuleTeaserNotFound' }
+            RuleInvalidTeaserSource: { $ref: '#/components/examples/RuleInvalidTeaserSource' }
+            RuleInvalidYoutubeUrl: { $ref: '#/components/examples/RuleInvalidYoutubeUrl' }
+    MetadataRequest:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный videoId, нечитаемый JSON или ограничение полей метаданных. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `VIDEO.INVALID_REQUEST` — нарушения доменных правил перечислены в details.
+        - title — `VIDEO.INVALID_TITLE` — пустое название или больше 255 символов.
+        - description — `VIDEO.DESCRIPTION_TOO_LONG` — длина больше 5000 символов.
+        - release_year — `VIDEO.INVALID_RELEASE_YEAR` — год вне диапазона 1888–2100.
+        - age_rating — `VIDEO.INVALID_AGE_RATING` — отрицательный возраст.
+        - genres — `VIDEO.INVALID_GENRES` — больше 20 жанров или название длиннее 50 символов. `VIDEO.UNKNOWN_GENRE` — жанр не найден в справочнике.
+        - tags — `VIDEO.INVALID_TAGS` — больше 20 тегов или тег длиннее 50 символов.
+        - film_cover_url — `VIDEO.INVALID_COVER_URL` — нужен HTTPS URL с хостом без учётных данных.
+        - teaser_video_id — `VIDEO.TEASER_NOT_FOUND` — видео отсутствует, не является тизером или ссылается на себя. `VIDEO.INVALID_TEASER_SOURCE` — оба источника указаны вместе или источник задан для тизера.
+        - teaser_youtube_url — `VIDEO.INVALID_YOUTUBE_URL` — неверная HTTPS-ссылка YouTube или идентификатор ролика. `VIDEO.INVALID_TEASER_SOURCE` — оба источника указаны вместе или источник задан для тизера.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            MalformedBody: { $ref: '#/components/examples/MalformedBody' }
+            InvalidVideoId: { $ref: '#/components/examples/InvalidVideoId' }
+            MultipleFields: { $ref: '#/components/examples/MultipleFields' }
+            RuleInvalidTitle: { $ref: '#/components/examples/RuleInvalidTitle' }
+            RuleDescriptionTooLong: { $ref: '#/components/examples/RuleDescriptionTooLong' }
+            RuleInvalidReleaseYear: { $ref: '#/components/examples/RuleInvalidReleaseYear' }
+            RuleInvalidAgeRating: { $ref: '#/components/examples/RuleInvalidAgeRating' }
+            RuleInvalidGenres: { $ref: '#/components/examples/RuleInvalidGenres' }
+            RuleUnknownGenre: { $ref: '#/components/examples/RuleUnknownGenre' }
+            RuleInvalidTags: { $ref: '#/components/examples/RuleInvalidTags' }
+            RuleInvalidCoverUrl: { $ref: '#/components/examples/RuleInvalidCoverUrl' }
+            RuleTeaserNotFound: { $ref: '#/components/examples/RuleTeaserNotFound' }
+            RuleInvalidTeaserSource: { $ref: '#/components/examples/RuleInvalidTeaserSource' }
+            RuleInvalidYoutubeUrl: { $ref: '#/components/examples/RuleInvalidYoutubeUrl' }
+    PartRequest:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный videoId или partNumber вне 1–10000. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `VIDEO.INVALID_PARTS` — нарушения доменных правил перечислены в details.
+        - part_number — `VIDEO.INVALID_PART_NUMBER` — номер вне диапазона частей загрузки.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidPartNumber: { $ref: '#/components/examples/InvalidPartNumber' }
+            RuleInvalidPartNumber: { $ref: '#/components/examples/RuleInvalidPartNumber' }
+    CompleteRequest:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный videoId, JSON, список parts, номер части или etag. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `VIDEO.INVALID_PARTS` — нарушения доменных правил перечислены в details.
+        - parts — `VIDEO.INVALID_PARTS` — пропуски, повторы или неверный порядок частей.
+        - parts[0].etag — `VIDEO.EMPTY_ETAG` — пустой ETag.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            MalformedBody: { $ref: '#/components/examples/MalformedBody' }
+            InvalidParts: { $ref: '#/components/examples/InvalidParts' }
+            MultiplePartErrors: { $ref: '#/components/examples/MultiplePartErrors' }
+            RuleInvalidParts: { $ref: '#/components/examples/RuleInvalidParts' }
+            RuleEmptyEtag: { $ref: '#/components/examples/RuleEmptyEtag' }
+    GenreRequest:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный JSON, поле name или UUID в video_ids. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `VIDEO.INVALID_REQUEST` — нарушения доменных правил перечислены в details.
+        - name — `VIDEO.INVALID_GENRE_NAME` — пустое название жанра или больше 100 символов. `VIDEO.GENRE_ALREADY_EXISTS` — название уже занято.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            MalformedBody: { $ref: '#/components/examples/MalformedBody' }
+            InvalidName: { $ref: '#/components/examples/InvalidName' }
+            RuleInvalidGenreName: { $ref: '#/components/examples/RuleInvalidGenreName' }
+            RuleGenreAlreadyExists: { $ref: '#/components/examples/RuleGenreAlreadyExists' }
+    GenreUpdate:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный genreId, JSON, поле name или UUID в video_ids. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `VIDEO.INVALID_REQUEST` — нарушения доменных правил перечислены в details.
+        - name — `VIDEO.INVALID_GENRE_NAME` — пустое название жанра или больше 100 символов. `VIDEO.GENRE_ALREADY_EXISTS` — название уже занято.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            MalformedBody: { $ref: '#/components/examples/MalformedBody' }
+            InvalidGenreId: { $ref: '#/components/examples/InvalidGenreId' }
+            InvalidName: { $ref: '#/components/examples/InvalidName' }
+            RuleInvalidGenreName: { $ref: '#/components/examples/RuleInvalidGenreName' }
+            RuleGenreAlreadyExists: { $ref: '#/components/examples/RuleGenreAlreadyExists' }
     Unauthorized:
-      description: Требуется действительная аутентификация.
+      description: |
+        - `AUTH.UNAUTHORIZED` — нет действительного токена доступа.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Bearer }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
-    VideoNotFound:
-      description: Видео не найдено.
+          examples:
+            Unauthorized: { $ref: '#/components/examples/Unauthorized' }
+    InternalError:
+      description: |
+        - `APPLICATION.INTERNAL_ERROR` — непредвиденная ошибка сервера.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
-    InvalidVideoState:
-      description: Операция недоступна в текущем статусе видео.
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
-    ProcessingFailed:
-      description: Не удалось определить метаданные загруженного видео.
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InternalError: { $ref: '#/components/examples/InternalError' }
     StorageUnavailable:
-      description: S3-совместимое хранилище временно недоступно.
+      description: |
+        - `VIDEO.STORAGE_UNAVAILABLE` — операция с хранилищем видео недоступна.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            StorageUnavailable: { $ref: '#/components/examples/StorageUnavailable' }
+    VideoNotFound:
+      description: |
+        - `VIDEO.NOT_FOUND` — видео не найдено.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            VideoNotFound: { $ref: '#/components/examples/VideoNotFound' }
+    GenreNotFound:
+      description: |
+        - `VIDEO.NOT_FOUND` — жанр не найден.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            GenreNotFound: { $ref: '#/components/examples/GenreNotFound' }
+    MissingGenreOrVideos:
+      description: |
+        - `VIDEO.NOT_FOUND` — жанр или одно из видео в video_ids не найдено.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            GenreNotFound: { $ref: '#/components/examples/GenreNotFound' }
+            GenreReferences: { $ref: '#/components/examples/GenreReferences' }
+    NoUpload:
+      description: |
+        - `VIDEO.INVALID_STATE` — нет активной загрузки.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            NoUpload: { $ref: '#/components/examples/NoUpload' }
+    AbortConflict:
+      description: |
+        - `VIDEO.INVALID_STATE` — нет активной загрузки или объект уже сохранён.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            NoUpload: { $ref: '#/components/examples/NoUpload' }
+            AlreadyCompleted: { $ref: '#/components/examples/AlreadyCompleted' }
+    DeleteConflict:
+      description: |
+        - `VIDEO.INVALID_STATE` — видео обрабатывается или загрузка уже завершилась при отмене.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            Processing: { $ref: '#/components/examples/Processing' }
+            AlreadyCompleted: { $ref: '#/components/examples/AlreadyCompleted' }
+    NotReady:
+      description: |
+        - `VIDEO.INVALID_STATE` — видео пока недоступно для просмотра.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            NotReady: { $ref: '#/components/examples/NotReady' }
+    ProcessingFailed:
+      description: |
+        - `VIDEO.PROCESSING_FAILED` — в HLS-плейлисте нет сегментов.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            ProcessingFailed: { $ref: '#/components/examples/ProcessingFailed' }
+  examples:
+    MalformedBody:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request body is invalid
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidVideoId:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field video_id is invalid
+            field_name: video_id
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidGenreId:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field genre_id is invalid
+            field_name: genre_id
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidFile:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field file is invalid
+            field_name: file
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidPage:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field page is invalid
+            field_name: page
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidSize:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field size is invalid
+            field_name: size
+        timestamp: '2026-09-20T14:25:31Z'
+    ReversedYears:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Video request validation failed
+        details:
+          - code: VIDEO.INVALID_YEAR_RANGE
+            description: Invalid release year range
+            field_name: year_from
+          - code: VIDEO.INVALID_YEAR_RANGE
+            description: Invalid release year range
+            field_name: year_to
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidSize:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Size must not exceed 100
+        details:
+          - code: VIDEO.INVALID_SIZE
+            description: Size must not exceed 100
+            field_name: size
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleQueryTooLong:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Search query is too long
+        details:
+          - code: VIDEO.QUERY_TOO_LONG
+            description: Search query is too long
+            field_name: query
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleGenreTooLong:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Genre name is too long
+        details:
+          - code: VIDEO.GENRE_TOO_LONG
+            description: Genre name is too long
+            field_name: genre
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleGenreTooLongList:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Genre name is too long
+        details:
+          - code: VIDEO.GENRE_TOO_LONG
+            description: Genre name is too long
+            field_name: genres
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidRating:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Rating must be between 1 and 10
+        details:
+          - code: VIDEO.INVALID_RATING
+            description: Rating must be between 1 and 10
+            field_name: ratings
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidMinRating:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Minimum rating must be between 1 and 10
+        details:
+          - code: VIDEO.INVALID_MIN_RATING
+            description: Minimum rating must be between 1 and 10
+            field_name: min_rating
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidYearRange:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Invalid release year range
+        details:
+          - code: VIDEO.INVALID_YEAR_RANGE
+            description: Invalid release year range
+            field_name: year_from
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidYearRangeEnd:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Invalid release year range
+        details:
+          - code: VIDEO.INVALID_YEAR_RANGE
+            description: Invalid release year range
+            field_name: year_to
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidLimit:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field limit is invalid
+            field_name: limit
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidLimit:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Limit must not exceed 100
+        details:
+          - code: VIDEO.INVALID_LIMIT
+            description: Limit must not exceed 100
+            field_name: limit
+        timestamp: '2026-09-20T14:25:31Z'
+    MultipleFields:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Video request validation failed
+        details:
+          - code: VIDEO.INVALID_TITLE
+            description: Video title is invalid
+            field_name: title
+          - code: VIDEO.INVALID_COVER_URL
+            description: Film cover URL must be a valid HTTPS URL
+            field_name: film_cover_url
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidOriginalName:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field original_name is invalid
+            field_name: original_name
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidFileName:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Video file name is invalid
+        details:
+          - code: VIDEO.INVALID_FILE_NAME
+            description: Video file name is invalid
+            field_name: original_name
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidContentType:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Only video/mp4 is supported
+        details:
+          - code: VIDEO.INVALID_CONTENT_TYPE
+            description: Only video/mp4 is supported
+            field_name: content_type
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidFileSize:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Video size is invalid
+        details:
+          - code: VIDEO.INVALID_FILE_SIZE
+            description: Video size is invalid
+            field_name: size_bytes
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidTitle:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Video title is invalid
+        details:
+          - code: VIDEO.INVALID_TITLE
+            description: Video title is invalid
+            field_name: title
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleDescriptionTooLong:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Video description is too long
+        details:
+          - code: VIDEO.DESCRIPTION_TOO_LONG
+            description: Video description is too long
+            field_name: description
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidReleaseYear:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Video release year is invalid
+        details:
+          - code: VIDEO.INVALID_RELEASE_YEAR
+            description: Video release year is invalid
+            field_name: release_year
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidAgeRating:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Age rating must be non-negative
+        details:
+          - code: VIDEO.INVALID_AGE_RATING
+            description: Age rating must be non-negative
+            field_name: age_rating
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidGenres:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Video genres are invalid
+        details:
+          - code: VIDEO.INVALID_GENRES
+            description: Video genres are invalid
+            field_name: genres
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleUnknownGenre:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Genre does not exist
+        details:
+          - code: VIDEO.UNKNOWN_GENRE
+            description: Genre does not exist
+            field_name: genres
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidTags:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Video tags are invalid
+        details:
+          - code: VIDEO.INVALID_TAGS
+            description: Video tags are invalid
+            field_name: tags
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidCoverUrl:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Film cover URL must be a valid HTTPS URL
+        details:
+          - code: VIDEO.INVALID_COVER_URL
+            description: Film cover URL must be a valid HTTPS URL
+            field_name: film_cover_url
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleTeaserNotFound:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Teaser video was not found
+        details:
+          - code: VIDEO.TEASER_NOT_FOUND
+            description: Teaser video was not found
+            field_name: teaser_video_id
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidTeaserSource:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Video request validation failed
+        details:
+          - code: VIDEO.INVALID_TEASER_SOURCE
+            description: Only a film can have a teaser and at most one source is allowed
+            field_name: teaser_video_id
+          - code: VIDEO.INVALID_TEASER_SOURCE
+            description: Only a film can have a teaser and at most one source is allowed
+            field_name: teaser_youtube_url
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidYoutubeUrl:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: YouTube teaser URL is invalid
+        details:
+          - code: VIDEO.INVALID_YOUTUBE_URL
+            description: YouTube teaser URL is invalid
+            field_name: teaser_youtube_url
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidPartNumber:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field part_number is invalid
+            field_name: part_number
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidPartNumber:
+      value:
+        code: VIDEO.INVALID_PARTS
+        description: Part number must be between 1 and 2
+        details:
+          - code: VIDEO.INVALID_PART_NUMBER
+            description: Part number is outside the upload range
+            field_name: part_number
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidParts:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field parts is invalid
+            field_name: parts
+        timestamp: '2026-09-20T14:25:31Z'
+    MultiplePartErrors:
+      value:
+        code: VIDEO.INVALID_PARTS
+        description: Completed parts must contain every part exactly once and in ascending order
+        details:
+          - code: VIDEO.INVALID_PARTS
+            description: Completed parts must contain every part exactly once and in ascending order
+            field_name: parts
+          - code: VIDEO.EMPTY_ETAG
+            description: Part ETag must not be blank
+            field_name: parts[0].etag
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidParts:
+      value:
+        code: VIDEO.INVALID_PARTS
+        description: Completed parts must contain every part exactly once and in ascending order
+        details:
+          - code: VIDEO.INVALID_PARTS
+            description: Completed parts must contain every part exactly once and in ascending order
+            field_name: parts
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleEmptyEtag:
+      value:
+        code: VIDEO.INVALID_PARTS
+        description: Part ETag must not be blank
+        details:
+          - code: VIDEO.EMPTY_ETAG
+            description: Part ETag must not be blank
+            field_name: parts[0].etag
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidName:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field name is invalid
+            field_name: name
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleInvalidGenreName:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Genre name is invalid
+        details:
+          - code: VIDEO.INVALID_GENRE_NAME
+            description: Genre name is invalid
+            field_name: name
+        timestamp: '2026-09-20T14:25:31Z'
+    RuleGenreAlreadyExists:
+      value:
+        code: VIDEO.INVALID_REQUEST
+        description: Genre already exists
+        details:
+          - code: VIDEO.GENRE_ALREADY_EXISTS
+            description: Genre already exists
+            field_name: name
+        timestamp: '2026-09-20T14:25:31Z'
+    Unauthorized:
+      value:
+        code: AUTH.UNAUTHORIZED
+        description: Authentication required
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    InternalError:
+      value:
+        code: APPLICATION.INTERNAL_ERROR
+        description: Unexpected internal error
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    StorageUnavailable:
+      value:
+        code: VIDEO.STORAGE_UNAVAILABLE
+        description: Video storage is unavailable
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    VideoNotFound:
+      value:
+        code: VIDEO.NOT_FOUND
+        description: Video was not found
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    GenreNotFound:
+      value:
+        code: VIDEO.NOT_FOUND
+        description: Genre was not found
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    GenreReferences:
+      value:
+        code: VIDEO.NOT_FOUND
+        description: "Videos were not found: 2d418f1d-5d37-4140-afe8-f810c1c80b82"
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    NoUpload:
+      value:
+        code: VIDEO.INVALID_STATE
+        description: Video does not have an active upload
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    AlreadyCompleted:
+      value:
+        code: VIDEO.INVALID_STATE
+        description: Video upload was already completed
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    Processing:
+      value:
+        code: VIDEO.INVALID_STATE
+        description: Video cannot be deleted while HLS processing is running
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    NotReady:
+      value:
+        code: VIDEO.INVALID_STATE
+        description: Video is not ready for playback
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    ProcessingFailed:
+      value:
+        code: VIDEO.PROCESSING_FAILED
+        description: HLS manifest does not contain segments
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
