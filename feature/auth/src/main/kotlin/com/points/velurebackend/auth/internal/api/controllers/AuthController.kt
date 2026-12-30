@@ -12,6 +12,7 @@ import com.points.velurebackend.auth.internal.api.extensions.toLoginInput
 import com.points.velurebackend.auth.internal.api.extensions.toRegistrationInput
 import com.points.velurebackend.auth.internal.domain.authorization.AuthService
 import com.points.velurebackend.auth.internal.domain.jwt.service.TokenPair
+import com.points.velurebackend.auth.internal.errors.InvalidSessionException
 import com.points.velurebackend.core.logging.handle
 import com.points.velurebackend.core.logging.runBlockingWithLoggingContext
 import org.springframework.http.HttpStatus
@@ -56,7 +57,7 @@ internal class AuthController(
 
     override fun postApiAuthLogout(): ResponseEntity<Unit> = runBlockingWithLoggingContext {
         handle(
-            map = { currentUser.requireId() },
+            map = { requireSessionUserId() },
             process = { userId -> authService.logout(userId = userId) },
             respond = { ResponseEntity.noContent().build() },
         )
@@ -66,11 +67,13 @@ internal class AuthController(
         deleteAccountRequest: DeleteAccountRequest
     ): ResponseEntity<Unit> = runBlockingWithLoggingContext {
         handle(
-            map = { deleteAccountRequest.toDeleteAccountInput(userId = currentUser.requireId()) },
+            map = { deleteAccountRequest.toDeleteAccountInput(userId = requireSessionUserId()) },
             process = { input -> authService.delete(input = input) },
             respond = { ResponseEntity.noContent().build() },
         )
     }
+
+    private fun requireSessionUserId() = currentUser.idOrNull() ?: throw InvalidSessionException()
 }
 
 private fun TokenPair.toResponse() = TokenResponse(

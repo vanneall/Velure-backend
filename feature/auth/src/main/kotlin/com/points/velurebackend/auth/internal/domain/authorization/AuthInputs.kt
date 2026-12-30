@@ -1,13 +1,14 @@
 package com.points.velurebackend.auth.internal.domain.authorization
 
-import java.util.UUID
 import java.time.Instant
+import java.util.UUID
 
 internal data class RegistrationInput(
     val firstName: String,
     val lastName: String,
     val email: String,
     val password: String,
+    val passwordConfirmation: String,
 )
 
 internal data class LoginInput(

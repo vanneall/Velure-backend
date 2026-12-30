@@ -3,7 +3,15 @@ package com.points.velurebackend.auth.internal.domain.authorization
 import com.points.velurebackend.auth.internal.AuthTestHelper.authUser
 import com.points.velurebackend.auth.internal.AuthTestHelper.userId
 import com.points.velurebackend.auth.internal.data.UserDatasource
-import com.points.velurebackend.auth.internal.domain.jwt.configuration.PasswordProperties
+import com.points.velurebackend.auth.internal.AuthTestHelper.authValidator
+import com.points.velurebackend.auth.internal.assertAuthError
+import com.points.velurebackend.auth.internal.errors.AuthErrorCode
+import com.points.velurebackend.auth.internal.errors.AuthValidationException
+import com.points.velurebackend.auth.internal.errors.EmailAlreadyExistsException
+import com.points.velurebackend.auth.internal.errors.InvalidCredentialsException
+import com.points.velurebackend.auth.internal.errors.InvalidRefreshTokenException
+import com.points.velurebackend.auth.internal.errors.InvalidSessionException
+import io.jsonwebtoken.JwtException
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtService
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtTokenType
 import com.points.velurebackend.auth.internal.domain.jwt.service.ParsedToken
@@ -17,6 +25,7 @@ import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 
 class AuthServiceTest {
 
@@ -27,7 +36,7 @@ class AuthServiceTest {
         userDatasource = userDatasource,
         encoder = passwordEncoder,
         jwtService = jwtService,
-        passwordProperties = PasswordProperties(minLength = 8),
+        validator = authValidator(),
     )
 
     init {
@@ -39,7 +48,7 @@ class AuthServiceTest {
 
     @Test
     fun `register rejects blank first name`() {
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<AuthValidationException>(AuthErrorCode.INVALID_FIRST_NAME) {
             register("   ", "Doe", "john@example.com", "Strong1Pass")
         }
 
@@ -48,7 +57,7 @@ class AuthServiceTest {
 
     @Test
     fun `register rejects blank last name`() {
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<AuthValidationException>(AuthErrorCode.INVALID_LAST_NAME) {
             register("John", "   ", "john@example.com", "Strong1Pass")
         }
 
@@ -59,28 +68,28 @@ class AuthServiceTest {
     fun `register rejects already registered email`() {
         every { userDatasource.existsByEmail("john@example.com") } returns true
 
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<EmailAlreadyExistsException>(AuthErrorCode.EMAIL_ALREADY_EXISTS) {
             register("John", "Doe", "JOHN@example.com", "Strong1Pass")
         }
     }
 
     @Test
     fun `register rejects password shorter than configured minimum`() {
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<AuthValidationException>(AuthErrorCode.PASSWORD_TOO_SHORT, "Password must contain at least 8 characters") {
             register("John", "Doe", "john@example.com", "Short1")
         }
     }
 
     @Test
     fun `register rejects password without uppercase letter`() {
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<AuthValidationException>(AuthErrorCode.PASSWORD_UPPERCASE_REQUIRED) {
             register("John", "Doe", "john@example.com", "lowercase1")
         }
     }
 
     @Test
     fun `register rejects password without digit`() {
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<AuthValidationException>(AuthErrorCode.PASSWORD_DIGIT_REQUIRED) {
             register("John", "Doe", "john@example.com", "NoDigitsPassword")
         }
     }
@@ -112,7 +121,7 @@ class AuthServiceTest {
     fun `login rejects unknown email`() {
         every { userDatasource.findByEmail("john@example.com") } returns null
 
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<InvalidCredentialsException>(AuthErrorCode.INVALID_CREDENTIALS) {
             login("john@example.com", "Strong1Pass")
         }
     }
@@ -122,7 +131,7 @@ class AuthServiceTest {
         val authenticatedUser = authUser(lockedUntil = Instant.now().plusSeconds(60))
         every { userDatasource.findByEmail("john@example.com") } returns authenticatedUser
 
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<InvalidCredentialsException>(AuthErrorCode.INVALID_CREDENTIALS) {
             login("john@example.com", "Strong1Pass")
         }
 
@@ -136,21 +145,7 @@ class AuthServiceTest {
         every { passwordEncoder.matches("wrong", authenticatedUser.passwordHash) } returns false
         every { userDatasource.recordFailedLoginAttempt(userId, 5, any()) } returns true
 
-        assertFailsWith<IllegalArgumentException> {
-            login("john@example.com", "wrong")
-        }
-
-        verify { userDatasource.recordFailedLoginAttempt(userId, 5, any()) }
-    }
-
-    @Test
-    fun `login locks account after fifth failed attempt`() {
-        val authenticatedUser = authUser()
-        every { userDatasource.findByEmail("john@example.com") } returns authenticatedUser
-        every { passwordEncoder.matches("wrong", authenticatedUser.passwordHash) } returns false
-        every { userDatasource.recordFailedLoginAttempt(userId, 5, any()) } returns true
-
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<InvalidCredentialsException>(AuthErrorCode.INVALID_CREDENTIALS) {
             login("john@example.com", "wrong")
         }
 
@@ -174,7 +169,7 @@ class AuthServiceTest {
     fun `refresh rejects access token`() {
         every { jwtService.parse("token") } returns ParsedToken(userId.toString(), JwtTokenType.ACCESS, 0)
 
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<InvalidRefreshTokenException>(AuthErrorCode.TOKEN_INVALID) {
             authService.refresh("token")
         }
     }
@@ -185,7 +180,7 @@ class AuthServiceTest {
         every { jwtService.parse("token") } returns ParsedToken(userId.toString(), JwtTokenType.REFRESH, 1)
         every { userDatasource.findTokenVersionById(userId) } returns authenticatedUser.tokenVersion
 
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<InvalidRefreshTokenException>(AuthErrorCode.TOKEN_INVALID) {
             authService.refresh("token")
         }
     }
@@ -207,7 +202,7 @@ class AuthServiceTest {
         every { jwtService.parse("token") } returns ParsedToken(userId.toString(), JwtTokenType.REFRESH, 0)
         every { userDatasource.findTokenVersionById(userId) } returns null
 
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<InvalidRefreshTokenException>(AuthErrorCode.TOKEN_INVALID) {
             authService.refresh("token")
         }
     }
@@ -227,7 +222,7 @@ class AuthServiceTest {
         every { userDatasource.findPasswordHashById(userId) } returns authenticatedUser.passwordHash
         every { passwordEncoder.matches("wrong", authenticatedUser.passwordHash) } returns false
 
-        assertFailsWith<IllegalArgumentException> {
+        assertAuthError<InvalidCredentialsException>(AuthErrorCode.INVALID_CREDENTIALS) {
             deleteAccount(userId, "wrong")
         }
     }
@@ -244,6 +239,92 @@ class AuthServiceTest {
         verify { userDatasource.deleteUserById(userId) }
     }
 
+    @Test
+    fun `registration rejects all failed rules before database or password encoding`() {
+        val error = assertAuthError<AuthValidationException>(AuthErrorCode.VALIDATION_FAILED) {
+            authService.register(RegistrationInput(" ", " ", "invalid", "weak", "different"))
+        }
+
+        assertEquals(7, error.fieldErrors.size)
+        verify(exactly = 0) { userDatasource.existsByEmail(any()) }
+        verify(exactly = 0) { passwordEncoder.encode(any()) }
+        verify(exactly = 0) { userDatasource.createUser(any(), any()) }
+    }
+
+    @Test
+    fun `registration propagates a concurrent email conflict without issuing tokens`() {
+        val conflict = EmailAlreadyExistsException()
+        every { userDatasource.createUser(any(), any()) } throws conflict
+
+        val error = assertAuthError<EmailAlreadyExistsException>(AuthErrorCode.EMAIL_ALREADY_EXISTS) {
+            register("John", "Doe", "john@example.com", "Strong1Pass")
+        }
+
+        assertSame(conflict, error)
+        verify(exactly = 0) { jwtService.access(any()) }
+    }
+
+    @Test
+    fun `refresh reports an invalid user id as a token error`() {
+        every { jwtService.parse("token") } returns ParsedToken("invalid", JwtTokenType.REFRESH, 1)
+
+        assertAuthError<InvalidRefreshTokenException>(AuthErrorCode.TOKEN_INVALID) {
+            authService.refresh("token")
+        }
+        verify(exactly = 0) { userDatasource.findTokenVersionById(any()) }
+    }
+
+    @Test
+    fun `refresh protects parser details and preserves the cause`() {
+        val failure = JwtException("private parser details")
+        every { jwtService.parse("bad") } throws failure
+
+        val error = assertAuthError<InvalidRefreshTokenException>(AuthErrorCode.TOKEN_INVALID) {
+            authService.refresh("bad")
+        }
+        assertSame(failure, error.cause)
+    }
+
+    @Test
+    fun `refresh rejects blank token`() {
+        every { jwtService.parse(" ") } throws IllegalArgumentException()
+
+        assertAuthError<InvalidRefreshTokenException>(AuthErrorCode.TOKEN_INVALID) { authService.refresh(" ") }
+    }
+
+    @Test
+    fun `refresh does not misclassify storage failures as invalid tokens`() {
+        every { jwtService.parse("token") } returns ParsedToken(userId.toString(), JwtTokenType.REFRESH, 1)
+        val failure = IllegalArgumentException("storage failure")
+        every { userDatasource.findTokenVersionById(userId) } throws failure
+
+        assertSame(failure, assertFailsWith<IllegalArgumentException> { authService.refresh("token") })
+    }
+
+    @Test
+    fun `logout rejects missing user`() {
+        every { userDatasource.incrementTokenVersion(userId) } returns false
+
+        assertAuthError<InvalidSessionException>(AuthErrorCode.UNAUTHORIZED) { authService.logout(userId) }
+    }
+
+    @Test
+    fun `delete rejects missing user before password verification`() {
+        every { userDatasource.findPasswordHashById(userId) } returns null
+
+        assertAuthError<InvalidSessionException>(AuthErrorCode.UNAUTHORIZED) { deleteAccount(userId, "password") }
+        verify(exactly = 0) { userDatasource.deleteUserById(any()) }
+    }
+
+    @Test
+    fun `delete rejects account removed during verification`() {
+        every { userDatasource.findPasswordHashById(userId) } returns "hash"
+        every { passwordEncoder.matches(any(), "hash") } returns true
+        every { userDatasource.deleteUserById(userId) } returns false
+
+        assertAuthError<InvalidSessionException>(AuthErrorCode.UNAUTHORIZED) { deleteAccount(userId, "password") }
+    }
+
     private fun register(firstName: String, lastName: String, email: String, password: String) =
         authService.register(
             RegistrationInput(
@@ -251,6 +332,7 @@ class AuthServiceTest {
                 lastName = lastName,
                 email = email,
                 password = password,
+                passwordConfirmation = password,
             )
         )
 

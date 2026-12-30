@@ -2,10 +2,14 @@ package com.points.velurebackend.auth.internal
 
 import com.points.velurebackend.auth.internal.data.UserEntity
 import com.points.velurebackend.auth.internal.domain.authorization.AuthUser
+import com.points.velurebackend.auth.internal.domain.authorization.AuthValidator
+import com.points.velurebackend.auth.internal.domain.jwt.configuration.PasswordProperties
 import java.time.Instant
 import java.util.UUID
 
 internal object AuthTestHelper {
+
+    fun authValidator(minLength: Int = 8) = AuthValidator(PasswordProperties(minLength))
 
     val userId: UUID = UUID.fromString("8f6d1d7d-4ef5-4c9d-b2ba-4d9c3ef6b7e3")
 

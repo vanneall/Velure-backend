@@ -1,12 +1,11 @@
 package com.points.velurebackend.auth.internal.api.controllers
 
 import com.points.velurebackend.auth.CurrentUserProvider
+import com.points.velurebackend.auth.internal.errors.InvalidSessionException
 import com.points.velurebackend.auth.internal.domain.authorization.AuthService
 import com.points.velurebackend.auth.internal.domain.authorization.DeleteAccountInput
 import com.points.velurebackend.auth.internal.domain.authorization.LoginInput
 import com.points.velurebackend.auth.internal.domain.authorization.RegistrationInput
-import com.points.velurebackend.auth.internal.domain.errors.AuthErrorCode
-import com.points.velurebackend.auth.internal.domain.errors.AuthException
 import com.points.velurebackend.auth.internal.domain.jwt.service.TokenPair
 import com.points.velurebackend.auth.internal.api.generated.model.DeleteAccountRequest
 import com.points.velurebackend.auth.internal.api.generated.model.LoginRequest
@@ -38,7 +37,7 @@ class AuthControllerTest {
 
     @Test
     fun `register returns created token response`() {
-        every { authService.register(RegistrationInput("John", "Doe", "john@example.com", "Strong1Pass")) } returns tokenPair()
+        every { authService.register(RegistrationInput("John", "Doe", "john@example.com", "Strong1Pass", "Strong1Pass")) } returns tokenPair()
 
         val response = controller.postApiAuthRegister(
             RegisterRequest(
@@ -53,25 +52,19 @@ class AuthControllerTest {
         assertEquals(201, response.statusCode.value())
         assertEquals("access-token", response.body?.accessToken)
         assertEquals("refresh-token", response.body?.refreshToken)
-        verify { authService.register(RegistrationInput("John", "Doe", "john@example.com", "Strong1Pass")) }
+        verify { authService.register(RegistrationInput("John", "Doe", "john@example.com", "Strong1Pass", "Strong1Pass")) }
     }
 
     @Test
-    fun `register rejects mismatched passwords`() {
-        val exception = assertFailsWith<AuthException> {
-            controller.postApiAuthRegister(
-                RegisterRequest(
-                    firstName = "John",
-                    lastName = "Doe",
-                    email = "john@example.com",
-                    password = "Strong1Pass",
-                    passwordConfirmation = "Other1Pass",
-                )
-            )
-        }
+    fun `registration forwards password confirmation for validation`() {
+        val input = RegistrationInput("John", "Doe", "john@example.com", "Strong1Pass", "Other1Pass")
+        every { authService.register(input) } returns tokenPair()
 
-        assertEquals(AuthErrorCode.PASSWORDS_DO_NOT_MATCH, exception.errorCode)
-        verify(exactly = 0) { authService.register(any()) }
+        controller.postApiAuthRegister(
+            RegisterRequest("John", "Doe", "john@example.com", "Strong1Pass", "Other1Pass")
+        )
+
+        verify { authService.register(input) }
     }
 
     @Test
@@ -126,7 +119,7 @@ class AuthControllerTest {
     fun `logout rejects missing authentication`() {
         SecurityContextHolder.clearContext()
 
-        val exception = assertFailsWith<IllegalArgumentException> {
+        val exception = assertFailsWith<InvalidSessionException> {
             controller.postApiAuthLogout()
         }
 

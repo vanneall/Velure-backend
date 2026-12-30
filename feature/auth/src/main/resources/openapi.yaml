@@ -38,16 +38,8 @@ paths:
               example:
                 access_token: eyJhbGciOiJIUzI1NiJ9...
                 refresh_token: eyJhbGciOiJIUzI1NiJ9...
-        '400':
-          description: Некорректные регистрационные данные.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example:
-                code: AUTH.EMAIL_ALREADY_EXISTS
-                description: Email is already registered
-                details: []
-                timestamp: '2026-09-20T14:25:31Z'
+        '400': { $ref: '#/components/responses/RegistrationValidation' }
+        '409': { $ref: '#/components/responses/EmailConflict' }
   /v1/api/auth/login:
     post:
       operationId: postApiAuthLogin
@@ -69,7 +61,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TokenResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
   /v1/api/auth/refresh:
     post:
       operationId: postApiAuthRefresh
@@ -90,7 +82,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TokenResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+        '401': { $ref: '#/components/responses/InvalidRefreshToken' }
   /v1/api/auth/logout:
     post:
       operationId: postApiAuthLogout
@@ -118,40 +110,41 @@ paths:
       responses:
         '204': { description: Аккаунт удалён. }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+        '401': { $ref: '#/components/responses/DeleteUnauthorized' }
 components:
   securitySchemes:
     bearerAuth:
       type: apiKey
       in: header
       name: X-User-Authorization
-      description: JWT access token in the format `Bearer <token>`.
+      description: "Токен доступа в формате `Bearer <token>`. `AUTH.UNAUTHORIZED` — нет действительной сессии."
   schemas:
     RegisterRequest:
+      description: "`AUTH.VALIDATION_FAILED` — нарушено несколько правил регистрации. Все нарушения перечислены в `details`."
       type: object
       required: [first_name, last_name, email, password, password_confirmation]
       properties:
-        first_name: { type: string, minLength: 1, pattern: '.*\S.*', description: Имя пользователя без пробельного значения., example: Иван }
-        last_name: { type: string, minLength: 1, pattern: '.*\S.*', description: Фамилия пользователя без пробельного значения., example: Иванов }
-        email: { type: string, format: email, description: Уникальный email., example: ivan@example.com }
-        password: { type: string, format: password, minLength: 8, description: Пароль минимум из 8 символов с заглавной буквой и цифрой., example: StrongPass1 }
-        password_confirmation: { type: string, format: password, minLength: 1, description: Повтор пароля., example: StrongPass1 }
+        first_name: { type: string, minLength: 1, pattern: '.*\S.*', description: "`AUTH.INVALID_FIRST_NAME` — имя пустое, состоит из пробелов или длиннее 255 символов.", example: Иван }
+        last_name: { type: string, minLength: 1, pattern: '.*\S.*', description: "`AUTH.INVALID_LAST_NAME` — фамилия пустая, состоит из пробелов или длиннее 255 символов.", example: Иванов }
+        email: { type: string, format: email, description: "`AUTH.INVALID_EMAIL` — адрес пустой, некорректный или длиннее 320 символов. `AUTH.EMAIL_ALREADY_EXISTS` — адрес уже зарегистрирован.", example: ivan@example.com }
+        password: { type: string, format: password, minLength: 8, description: "`AUTH.PASSWORD_TOO_SHORT` — длина пароля меньше установленного минимума (по умолчанию 8 символов). `AUTH.PASSWORD_UPPERCASE_REQUIRED` — нет заглавной буквы. `AUTH.PASSWORD_DIGIT_REQUIRED` — нет цифры. `AUTH.PASSWORDS_DO_NOT_MATCH` — подтверждение пустое или не совпадает с паролем.", example: StrongPass1 }
+        password_confirmation: { type: string, format: password, minLength: 1, description: "`AUTH.PASSWORDS_DO_NOT_MATCH` — подтверждение пустое или не совпадает с паролем.", example: StrongPass1 }
     LoginRequest:
       type: object
       required: [email, password]
       properties:
-        email: { type: string, format: email, description: Email пользователя., example: ivan@example.com }
-        password: { type: string, format: password, minLength: 1, description: Пароль пользователя., example: StrongPass1 }
+        email: { type: string, format: email, description: "`AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.", example: ivan@example.com }
+        password: { type: string, format: password, minLength: 1, description: "`AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.", example: StrongPass1 }
     RefreshRequest:
       type: object
       required: [refresh_token]
       properties:
-        refresh_token: { type: string, minLength: 1, description: JWT refresh-токен., example: eyJhbGciOiJIUzI1NiJ9... }
+        refresh_token: { type: string, minLength: 1, description: "`AUTH.TOKEN_INVALID` — refresh-токен не принят, истёк или отозван.", example: eyJhbGciOiJIUzI1NiJ9... }
     DeleteAccountRequest:
       type: object
       required: [password]
       properties:
-        password: { type: string, format: password, minLength: 1, description: Текущий пароль для подтверждения удаления., example: StrongPass1 }
+        password: { type: string, format: password, minLength: 1, description: "`AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.", example: StrongPass1 }
     TokenResponse:
       type: object
       required: [access_token, refresh_token]
@@ -163,27 +156,230 @@ components:
       required: [code, description, details, timestamp]
       properties:
         code: { type: string, pattern: '^[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)+$', description: Stable machine-readable error code., example: AUTH.INVALID_CREDENTIALS }
-        description: { type: string, description: Short human-readable error description in English., example: Email or password is invalid }
+        description: { type: string, description: Short human-readable error description in English., example: Invalid credentials }
         details:
           type: array
-          description: Detailed validation or domain errors.
+          description: Все нарушения по полям. Для одного поля возможны несколько разных кодов.
           items: { $ref: '#/components/schemas/ErrorDetail' }
         timestamp: { type: string, format: date-time, description: Time when the error occurred in UTC., example: '2026-09-20T14:25:31Z' }
     ErrorDetail:
       type: object
-      required: [code, description]
+      required: [code, description, field_name]
       properties:
         code: { type: string, pattern: '^[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)+$', description: Stable machine-readable detail code., example: VALIDATION.FAILED }
         field_name: { type: string, description: JSON field with the invalid value, example: email }
         description: { type: string, description: Field-level error description in English., example: Field email must be a valid email address }
   responses:
+    RegistrationValidation:
+      description: |
+        Spring сначала проверяет структуру запроса и ограничения схемы. При нарушении возвращается
+        `APPLICATION.VALIDATION_FAILED`, а для распознанных полей в `details` указывается `VALIDATION.FAILED`.
+        После этой проверки валидатор регистрации собирает все нарушения доменных правил.
+        Если нарушено одно правило, его код возвращается и в `code`, и в `details`.
+
+        - `first_name` — `AUTH.INVALID_FIRST_NAME` — имя пустое, состоит из пробелов или длиннее 255 символов.
+        - `last_name` — `AUTH.INVALID_LAST_NAME` — фамилия пустая, состоит из пробелов или длиннее 255 символов.
+        - `email` — `AUTH.INVALID_EMAIL` — адрес пустой, некорректный или длиннее 320 символов.
+        - `password` — `AUTH.PASSWORD_TOO_SHORT` — длина пароля меньше установленного минимума (по умолчанию 8 символов).
+        - `password` — `AUTH.PASSWORD_UPPERCASE_REQUIRED` — нет заглавной буквы.
+        - `password` — `AUTH.PASSWORD_DIGIT_REQUIRED` — нет цифры.
+        - `password_confirmation` — `AUTH.PASSWORDS_DO_NOT_MATCH` — подтверждение пустое или не совпадает с паролем.
+        - `AUTH.VALIDATION_FAILED` — нарушено несколько правил регистрации. Все нарушения перечислены в `details`.
+        - `APPLICATION.VALIDATION_FAILED` — тело запроса отсутствует, не читается или не прошло проверку Spring.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidFirstName: { $ref: '#/components/examples/InvalidFirstName' }
+            InvalidLastName: { $ref: '#/components/examples/InvalidLastName' }
+            InvalidEmail: { $ref: '#/components/examples/InvalidEmail' }
+            PasswordTooShort: { $ref: '#/components/examples/PasswordTooShort' }
+            PasswordUppercaseRequired: { $ref: '#/components/examples/PasswordUppercaseRequired' }
+            PasswordDigitRequired: { $ref: '#/components/examples/PasswordDigitRequired' }
+            PasswordsDoNotMatch: { $ref: '#/components/examples/PasswordsDoNotMatch' }
+            ValidationFailed: { $ref: '#/components/examples/ValidationFailed' }
+            ApplicationValidationFailed: { $ref: '#/components/examples/ApplicationValidationFailed' }
+            InvalidFields: { $ref: '#/components/examples/InvalidFields' }
+    EmailConflict:
+      description: |
+        - `email` — `AUTH.EMAIL_ALREADY_EXISTS` — адрес уже зарегистрирован.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            EmailAlreadyExists: { $ref: '#/components/examples/EmailAlreadyExists' }
     BadRequest:
-      description: Некорректные входные данные.
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — тело запроса отсутствует, не читается или не прошло проверку Spring.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            ApplicationValidationFailed: { $ref: '#/components/examples/ApplicationValidationFailed' }
+    InvalidCredentials:
+      description: |
+        - `password` — `AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Bearer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidCredentials: { $ref: '#/components/examples/InvalidCredentials' }
+    InvalidRefreshToken:
+      description: |
+        - `refresh_token` — `AUTH.TOKEN_INVALID` — refresh-токен не принят, истёк или отозван.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Bearer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            TokenInvalid: { $ref: '#/components/examples/TokenInvalid' }
     Unauthorized:
-      description: Требуется действительная аутентификация или токен недействителен.
+      description: |
+        - `X-User-Authorization` — `AUTH.UNAUTHORIZED` — нет действительной сессии.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Bearer }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            Unauthorized: { $ref: '#/components/examples/Unauthorized' }
+    DeleteUnauthorized:
+      description: |
+        - `X-User-Authorization` — `AUTH.UNAUTHORIZED` — нет действительной сессии.
+        - `password` — `AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Bearer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            Unauthorized: { $ref: '#/components/examples/Unauthorized' }
+            InvalidCredentials: { $ref: '#/components/examples/InvalidCredentials' }
+  examples:
+    InvalidFirstName:
+      value:
+        code: AUTH.INVALID_FIRST_NAME
+        description: First name is invalid
+        details:
+          - code: AUTH.INVALID_FIRST_NAME
+            description: First name is invalid
+            field_name: first_name
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidLastName:
+      value:
+        code: AUTH.INVALID_LAST_NAME
+        description: Last name is invalid
+        details:
+          - code: AUTH.INVALID_LAST_NAME
+            description: Last name is invalid
+            field_name: last_name
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidEmail:
+      value:
+        code: AUTH.INVALID_EMAIL
+        description: Email is invalid
+        details:
+          - code: AUTH.INVALID_EMAIL
+            description: Email is invalid
+            field_name: email
+        timestamp: '2026-09-20T14:25:31Z'
+    PasswordTooShort:
+      value:
+        code: AUTH.PASSWORD_TOO_SHORT
+        description: Password must contain at least 8 characters
+        details:
+          - code: AUTH.PASSWORD_TOO_SHORT
+            description: Password must contain at least 8 characters
+            field_name: password
+        timestamp: '2026-09-20T14:25:31Z'
+    PasswordUppercaseRequired:
+      value:
+        code: AUTH.PASSWORD_UPPERCASE_REQUIRED
+        description: Password must contain an uppercase letter
+        details:
+          - code: AUTH.PASSWORD_UPPERCASE_REQUIRED
+            description: Password must contain an uppercase letter
+            field_name: password
+        timestamp: '2026-09-20T14:25:31Z'
+    PasswordDigitRequired:
+      value:
+        code: AUTH.PASSWORD_DIGIT_REQUIRED
+        description: Password must contain a digit
+        details:
+          - code: AUTH.PASSWORD_DIGIT_REQUIRED
+            description: Password must contain a digit
+            field_name: password
+        timestamp: '2026-09-20T14:25:31Z'
+    PasswordsDoNotMatch:
+      value:
+        code: AUTH.PASSWORDS_DO_NOT_MATCH
+        description: Passwords do not match
+        details:
+          - code: AUTH.PASSWORDS_DO_NOT_MATCH
+            description: Passwords do not match
+            field_name: password_confirmation
+        timestamp: '2026-09-20T14:25:31Z'
+    ValidationFailed:
+      value:
+        code: AUTH.VALIDATION_FAILED
+        description: Registration validation failed
+        details:
+          - code: AUTH.PASSWORD_UPPERCASE_REQUIRED
+            description: Password must contain an uppercase letter
+            field_name: password
+          - code: AUTH.PASSWORD_DIGIT_REQUIRED
+            description: Password must contain a digit
+            field_name: password
+          - code: AUTH.PASSWORDS_DO_NOT_MATCH
+            description: Passwords do not match
+            field_name: password_confirmation
+        timestamp: '2026-09-20T14:25:31Z'
+    EmailAlreadyExists:
+      value:
+        code: AUTH.EMAIL_ALREADY_EXISTS
+        description: Email is already registered
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidCredentials:
+      value:
+        code: AUTH.INVALID_CREDENTIALS
+        description: Invalid credentials
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    TokenInvalid:
+      value:
+        code: AUTH.TOKEN_INVALID
+        description: Invalid refresh token
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    Unauthorized:
+      value:
+        code: AUTH.UNAUTHORIZED
+        description: Authentication required
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    ApplicationValidationFailed:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request body is invalid
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidFields:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field first_name is invalid
+            field_name: first_name
+          - code: VALIDATION.FAILED
+            description: Field email is invalid
+            field_name: email
+        timestamp: '2026-09-20T14:25:31Z'

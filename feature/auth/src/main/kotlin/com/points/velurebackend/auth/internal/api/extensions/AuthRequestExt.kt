@@ -6,22 +6,15 @@ import com.points.velurebackend.auth.internal.api.generated.model.RegisterReques
 import com.points.velurebackend.auth.internal.domain.authorization.DeleteAccountInput
 import com.points.velurebackend.auth.internal.domain.authorization.LoginInput
 import com.points.velurebackend.auth.internal.domain.authorization.RegistrationInput
-import com.points.velurebackend.auth.internal.domain.errors.AuthErrorCode
-import com.points.velurebackend.auth.internal.domain.errors.AuthException
 import java.util.UUID
 
-internal fun RegisterRequest.toRegistrationInput(): RegistrationInput {
-    if (password != passwordConfirmation) {
-        throw AuthException(AuthErrorCode.PASSWORDS_DO_NOT_MATCH, "Passwords do not match")
-    }
-
-    return RegistrationInput(
-        firstName = firstName,
-        lastName = lastName,
-        email = email,
-        password = password,
-    )
-}
+internal fun RegisterRequest.toRegistrationInput() = RegistrationInput(
+    firstName = firstName,
+    lastName = lastName,
+    email = email,
+    password = password,
+    passwordConfirmation = passwordConfirmation,
+)
 
 internal fun LoginRequest.toLoginInput() = LoginInput(
     email = email,
