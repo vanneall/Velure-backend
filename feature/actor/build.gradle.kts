@@ -10,6 +10,7 @@ dependencies {
     implementation(project(":core:coroutines"))
     implementation(project(":core:db"))
     implementation(project(":core:logging"))
+    implementation(project(":core:pagination"))
     implementation(project(":core:uuid"))
     implementation(libs.kotlin.logging)
     implementation(project(":feature:auth"))

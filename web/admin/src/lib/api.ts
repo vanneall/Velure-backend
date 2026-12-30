@@ -421,8 +421,8 @@ export function getVideo(videoId: string): Promise<VideoMetadata> {
   return apiRequest<VideoMetadata>(`/api/v1/videos/${videoId}`);
 }
 
-export function getActors(page: number, size: number, query = "", bornAfter = "", bornBefore = ""): Promise<ActorListResponse> {
-  const parameters = new URLSearchParams({ page: String(page), size: String(size) });
+export function getActors(limit: number, offset: number, query = "", bornAfter = "", bornBefore = ""): Promise<ActorListResponse> {
+  const parameters = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   if (query.trim()) parameters.set("query", query.trim());
   if (bornAfter) parameters.set("born_after", bornAfter);
   if (bornBefore) parameters.set("born_before", bornBefore);

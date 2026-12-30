@@ -3,8 +3,6 @@ package com.points.velurebackend.actor.internal.data.repositories
 import com.points.velurebackend.actor.internal.data.entities.ActorEntity
 import jakarta.persistence.Column
 import jakarta.persistence.Id
-import org.springframework.data.domain.Pageable
-import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -131,7 +129,8 @@ internal interface ActorRepository : JpaRepository<ActorEntity, UUID> {
                     AND coalesce(:bornBefore, CURRENT_DATE)
             )
             GROUP BY a.id
-            ORDER BY word_similarity(:query, lower(a.full_name)) DESC
+            ORDER BY word_similarity(:query, lower(a.full_name)) DESC, a.id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
@@ -139,8 +138,9 @@ internal interface ActorRepository : JpaRepository<ActorEntity, UUID> {
         @Param("query") query: String,
         @Param("bornBefore") bornBefore: LocalDate?,
         @Param("bornAfter") bornAfter: LocalDate?,
-        pageable: Pageable,
-    ): Slice<ActorInfoDetailsProjection>
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<ActorInfoDetailsProjection>
 }
 
 interface ActorInfoDetailsProjection {

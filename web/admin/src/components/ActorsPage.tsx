@@ -21,7 +21,7 @@ export function ActorsPage({ managementMode = false, confirmDelete = true, onWat
   const [actors, setActors] = useState<ActorListItem[]>([]);
   const [editor, setEditor] = useState<EditableActor | "new" | null>(null);
   const [query, setQuery] = useState("");
-  const [listRequest, setListRequest] = useState({ query: "", bornAfter: "", bornBefore: "", page: 0, refresh: 0 });
+  const [listRequest, setListRequest] = useState({ query: "", bornAfter: "", bornBefore: "", offset: 0, refresh: 0 });
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -40,7 +40,7 @@ export function ActorsPage({ managementMode = false, confirmDelete = true, onWat
       const normalizedQuery = query.trim();
       setListRequest((current) => current.query === normalizedQuery
         ? current
-        : { ...current, query: normalizedQuery, page: 0, refresh: current.refresh + 1 });
+        : { ...current, query: normalizedQuery, offset: 0, refresh: current.refresh + 1 });
     }, 300);
     return () => window.clearTimeout(timer);
   }, [query]);
@@ -50,15 +50,15 @@ export function ActorsPage({ managementMode = false, confirmDelete = true, onWat
     requestingMoreRef.current = true;
     setLoading(true);
     setError("");
-    if (listRequest.page === 0) {
+    if (listRequest.offset === 0) {
       setActors([]);
       setHasMore(true);
     }
-    void getActors(listRequest.page, PAGE_SIZE, listRequest.query, listRequest.bornAfter, listRequest.bornBefore)
+    void getActors(PAGE_SIZE, listRequest.offset, listRequest.query, listRequest.bornAfter, listRequest.bornBefore)
       .then((response) => {
         if (!active) return;
         setActors((current) => {
-          if (listRequest.page === 0) return response.items;
+          if (listRequest.offset === 0) return response.items;
           const existingIds = new Set(current.map((actor) => actor.id));
           return [...current, ...response.items.filter((item) => !existingIds.has(item.id))];
         });
@@ -80,7 +80,7 @@ export function ActorsPage({ managementMode = false, confirmDelete = true, onWat
       if (!entry.isIntersecting || requestingMoreRef.current) return;
       requestingMoreRef.current = true;
       observer.disconnect();
-      setListRequest((current) => ({ ...current, page: current.page + 1 }));
+      setListRequest((current) => ({ ...current, offset: current.offset + PAGE_SIZE }));
     }, { rootMargin: "320px 0px" });
     observer.observe(target);
     return () => observer.disconnect();
@@ -108,7 +108,7 @@ export function ActorsPage({ managementMode = false, confirmDelete = true, onWat
     if (editor === "new") await createActor(draft);
     else if (editor) await updateActor(editor.id, draft);
     setEditor(null);
-    setListRequest((current) => ({ ...current, page: 0, refresh: current.refresh + 1 }));
+    setListRequest((current) => ({ ...current, offset: 0, refresh: current.refresh + 1 }));
   }
 
   async function remove(actor: ActorListItem) {
@@ -119,7 +119,7 @@ export function ActorsPage({ managementMode = false, confirmDelete = true, onWat
       await deleteActor(actor.id);
       setSelectedActorIds((current) => { const next = new Set(current); next.delete(actor.id); return next; });
       if (editor !== "new" && editor?.id === actor.id) setEditor(null);
-      setListRequest((current) => ({ ...current, page: 0, refresh: current.refresh + 1 }));
+      setListRequest((current) => ({ ...current, offset: 0, refresh: current.refresh + 1 }));
     } catch (cause) { setError(message(cause, "Не удалось удалить актёра")); }
     finally { setSaving(false); }
   }
@@ -133,7 +133,7 @@ export function ActorsPage({ managementMode = false, confirmDelete = true, onWat
     try {
       await deleteActors(selectedIds);
       setSelectedActorIds(new Set());
-      setListRequest((current) => ({ ...current, page: 0, refresh: current.refresh + 1 }));
+      setListRequest((current) => ({ ...current, offset: 0, refresh: current.refresh + 1 }));
     } catch (cause) { setError(message(cause, "Не удалось удалить актёров")); }
     finally { setSaving(false); }
   }
@@ -180,7 +180,7 @@ export function ActorsPage({ managementMode = false, confirmDelete = true, onWat
   }
 
   function changeBirthFilter(field: "bornAfter" | "bornBefore", value: string) {
-    setListRequest((current) => ({ ...current, [field]: value, page: 0, refresh: current.refresh + 1 }));
+    setListRequest((current) => ({ ...current, [field]: value, offset: 0, refresh: current.refresh + 1 }));
   }
 
   return (
@@ -206,7 +206,7 @@ export function ActorsPage({ managementMode = false, confirmDelete = true, onWat
           <div className="actor-filters">
             <label><span>Родился не раньше</span><input type="date" min="1800-01-01" max={listRequest.bornBefore || undefined} value={listRequest.bornAfter} onChange={(event) => changeBirthFilter("bornAfter", event.target.value)} /></label>
             <label><span>Родился не позже</span><input type="date" min={listRequest.bornAfter || "1800-01-01"} max={new Date().toISOString().slice(0, 10)} value={listRequest.bornBefore} onChange={(event) => changeBirthFilter("bornBefore", event.target.value)} /></label>
-            {(listRequest.bornAfter || listRequest.bornBefore) && <button type="button" className="button button-ghost" onClick={() => setListRequest((current) => ({ ...current, bornAfter: "", bornBefore: "", page: 0, refresh: current.refresh + 1 }))}>Сбросить даты</button>}
+            {(listRequest.bornAfter || listRequest.bornBefore) && <button type="button" className="button button-ghost" onClick={() => setListRequest((current) => ({ ...current, bornAfter: "", bornBefore: "", offset: 0, refresh: current.refresh + 1 }))}>Сбросить даты</button>}
             <small>Фильтр использует полную дату рождения актёра.</small>
           </div>
           {actors.length === 0 ? <p className="actors-empty">{loading ? "Загружаем актёров…" : error ? "Не удалось загрузить актёров." : query.trim() ? "Актёры не найдены." : "Актёров пока нет."}</p> : (

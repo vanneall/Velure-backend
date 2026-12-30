@@ -13,7 +13,6 @@ import com.points.velurebackend.core.db.findAllByIdInBatches
 import com.points.velurebackend.core.logging.Loggable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.*
@@ -38,19 +37,18 @@ internal class ActorService(
         }
 
     suspend fun getActorVideos(input: ActorVideoListInput): List<ActorVideoDetails> {
-        validatePageableBorders(input.offset, input.limit)
+        val pagination = input.pagination
         val normalizedQuery = normalizedAndValidateQuery(input.query)
 
         val videos = withContext(Dispatchers.IO) {
             actorDatasource.findActorVideos(
                 actorId = input.actorId,
                 query = normalizedQuery,
-                limit = input.limit,
-                offset = input.offset,
+                pagination = pagination,
             )
         }
         logger.debug {
-            "Actor videos loaded: actor_id=${input.actorId}, limit=${input.limit}, offset=${input.offset}, " +
+            "Actor videos loaded: actor_id=${input.actorId}, limit=${pagination.limit}, offset=${pagination.offset}, " +
                     "query=${normalizedQuery.ifEmpty { "{null}" }}, result_count=${videos.size}"
         }
         return videos
@@ -58,15 +56,15 @@ internal class ActorService(
 
     fun getActorDetails(input: ActorListInput): List<ActorListItem> {
         val validatedQuery = validateListInput(input)
-        val pageable = PageRequest.of(input.page, input.size)
+        val pagination = input.pagination
         return actorDatasource.getActorsDetailsByQuery(
             query = validatedQuery,
-            pageable = pageable,
+            pagination = pagination,
             bornBefore = input.bornBefore,
             bornAfter = input.bornAfter,
         ).also { items ->
             logger.debug {
-                "Actors listed: page=${input.page}, size=${input.size}, " +
+                "Actors listed: limit=${pagination.limit}, offset=${pagination.offset}, " +
                         "query=${validatedQuery.ifEmpty { "{null}" } }, result_count=${items.size}"
             }
         }
@@ -139,7 +137,6 @@ internal class ActorService(
     }
 
     private fun validateListInput(input: ActorListInput): String {
-        validatePageableBorders(input.page, input.size)
         val normalizedQuery = normalizedAndValidateQuery(input.query)
 
         requireActorInput(
@@ -149,10 +146,6 @@ internal class ActorService(
             ActorErrorCode.INVALID_BIRTH_DATE_RANGE,
         )
         return normalizedQuery
-    }
-
-    private fun validatePageableBorders(page: Int, pageSize: Int) {
-        requireActorInput(page >= MIN_PAGE && pageSize in MIN_PAGE_SIZE..MAX_PAGE_SIZE, ActorErrorCode.INVALID_PAGINATION)
     }
 
     private fun normalizedAndValidateQuery(query: String?): String {
@@ -166,13 +159,7 @@ internal class ActorService(
     }
 
     private companion object : Loggable() {
-        const val MIN_PAGE = 0
-        const val MIN_PAGE_SIZE = 1
-        const val MAX_PAGE_SIZE = 100
         const val MAX_QUERY_LENGTH = 255
         const val MAX_VIDEO_QUERY_LENGTH = 255
-        const val MIN_ACTOR_VIDEO_LIMIT = 1
-        const val MAX_ACTOR_VIDEO_LIMIT = 100
-        const val MIN_OFFSET = 0
     }
 }

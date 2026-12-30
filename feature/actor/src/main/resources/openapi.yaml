@@ -142,10 +142,17 @@ components:
   schemas:
     ActorListQuery:
       type: object
-      required: [page, size]
       properties:
-        page: { type: integer, minimum: 0, default: 0, description: "`ACTOR.INVALID_PAGINATION` — номер страницы меньше 0." }
-        size: { type: integer, minimum: 1, maximum: 100, default: 20, description: "`ACTOR.INVALID_PAGINATION` — размер страницы вне диапазона от 1 до 100." }
+        limit:
+          type: integer
+          minimum: 1
+          default: 20
+          description: "Максимальное количество актёров в ответе. Сервер ограничивает выборку 100 записями."
+        offset:
+          type: integer
+          minimum: 0
+          default: 0
+          description: "Количество актёров, которых нужно пропустить."
         query: { type: string, maxLength: 255, description: "`ACTOR.QUERY_TOO_LONG` — поисковый запрос длиннее 255 символов." }
         born_after: { type: string, format: date, description: "Родился не раньше этой даты. `ACTOR.INVALID_BIRTH_DATE_RANGE` — начало диапазона дат рождения позже его окончания." }
         born_before: { type: string, format: date, description: "Родился не позже этой даты. `ACTOR.INVALID_BIRTH_DATE_RANGE` — начало диапазона дат рождения позже его окончания." }
@@ -155,14 +162,13 @@ components:
         limit:
           type: integer
           minimum: 1
-          maximum: 100
           default: 20
-          description: "Максимальное количество фильмов в ответе. `ACTOR.INVALID_PAGINATION` — лимит вне диапазона от 1 до 100."
+          description: "Максимальное количество фильмов в ответе. Сервер ограничивает выборку 100 записями."
         offset:
           type: integer
           minimum: 0
           default: 0
-          description: "Количество фильмов, которое нужно пропустить. `ACTOR.INVALID_PAGINATION` — смещение меньше 0."
+          description: "Количество фильмов, которое нужно пропустить."
         query:
           type: string
           maxLength: 255
@@ -299,7 +305,7 @@ components:
             InvalidRequest: { $ref: '#/components/examples/InvalidRequest' }
     InvalidActorListQuery:
       description: |
-        - `page`, `size` — `ACTOR.INVALID_PAGINATION` — номер страницы меньше 0 или размер страницы вне диапазона от 1 до 100.
+        - `limit` меньше 1 или `offset` меньше 0 — `APPLICATION.VALIDATION_FAILED`.
         - `query` — `ACTOR.QUERY_TOO_LONG` — поисковый запрос длиннее 255 символов.
         - `born_after`, `born_before` — `ACTOR.INVALID_BIRTH_DATE_RANGE` — начало диапазона дат рождения позже его окончания.
         - `APPLICATION.VALIDATION_FAILED` — Spring отклонил запрос до доменной проверки. Для ошибок полей в `details` используется `VALIDATION.FAILED`.
@@ -307,20 +313,18 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
           examples:
-            InvalidPagination: { $ref: '#/components/examples/InvalidPagination' }
             QueryTooLong: { $ref: '#/components/examples/QueryTooLong' }
             InvalidBirthDateRange: { $ref: '#/components/examples/InvalidBirthDateRange' }
             InvalidRequest: { $ref: '#/components/examples/InvalidRequest' }
     InvalidVideoQuery:
       description: |
-        - `offset`, `limit` — `ACTOR.INVALID_PAGINATION` — смещение меньше 0 или лимит вне диапазона от 1 до 100.
+        - `limit` меньше 1 или `offset` меньше 0 — `APPLICATION.VALIDATION_FAILED`.
         - `query` — `ACTOR.QUERY_TOO_LONG` — поисковый запрос длиннее 255 символов.
         - `APPLICATION.VALIDATION_FAILED` — Spring отклонил запрос до доменной проверки. Для ошибок полей в `details` используется `VALIDATION.FAILED`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
           examples:
-            InvalidPagination: { $ref: '#/components/examples/InvalidPagination' }
             QueryTooLong: { $ref: '#/components/examples/QueryTooLong' }
             InvalidRequest: { $ref: '#/components/examples/InvalidRequest' }
     InvalidParameters:
@@ -475,12 +479,6 @@ components:
       value:
         code: ACTOR.VIDEO_NOT_FOUND
         description: Video with id=be24cd8b-e966-44d1-b14a-e4579b64aa27 was not found
-        details: []
-        timestamp: '2026-12-28T12:00:00Z'
-    InvalidPagination:
-      value:
-        code: ACTOR.INVALID_PAGINATION
-        description: Page must be non-negative and size must be between 1 and 100
         details: []
         timestamp: '2026-12-28T12:00:00Z'
     QueryTooLong:

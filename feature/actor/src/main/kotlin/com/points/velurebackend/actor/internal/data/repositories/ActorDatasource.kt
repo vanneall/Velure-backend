@@ -14,9 +14,9 @@ import com.points.velurebackend.actor.internal.domain.models.ActorUpdateInput
 import com.points.velurebackend.actor.internal.domain.models.ActorVideoDetails
 import com.points.velurebackend.actor.internal.errors.ActorNotFoundException
 import com.points.velurebackend.actor.internal.errors.ActorVideoNotFoundException
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.core.uuid.UuidGenerator
 import com.points.velurebackend.video.VideoCatalog
-import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -50,7 +50,7 @@ internal class ActorDatasource(
     }
 
     @Transactional(readOnly = true)
-    fun findActorVideos(actorId: UUID, query: String, limit: Int, offset: Int): List<ActorVideoDetails> {
+    fun findActorVideos(actorId: UUID, query: String, pagination: OffsetPagination): List<ActorVideoDetails> {
         if (!actorRepository.existsById(actorId)) {
             throw ActorNotFoundException(missingActorMessage(actorId))
         }
@@ -58,8 +58,8 @@ internal class ActorDatasource(
         return actorRepository.findActorVideos(
             actorId = actorId,
             query = query,
-            limit = limit,
-            offset = offset,
+            limit = pagination.limit,
+            offset = pagination.offset,
         ).map { video ->
             ActorVideoDetails(
                 id = video.videoId,
@@ -75,7 +75,7 @@ internal class ActorDatasource(
     @Transactional(readOnly = true)
     fun getActorsDetailsByQuery(
         query: String,
-        pageable: Pageable,
+        pagination: OffsetPagination,
         bornAfter: LocalDate?,
         bornBefore: LocalDate?
     ): List<ActorListItem> {
@@ -83,8 +83,9 @@ internal class ActorDatasource(
             query = query,
             bornBefore = bornBefore,
             bornAfter = bornAfter,
-            pageable = pageable
-        ).content.map { actor ->
+            limit = pagination.limit,
+            offset = pagination.offset,
+        ).map { actor ->
             actor.toActorListItem()
         }
     }

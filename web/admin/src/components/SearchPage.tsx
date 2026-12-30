@@ -36,7 +36,7 @@ export function SearchPage({ query, initialActorId, onSearch, onWatchVideo, onOp
   const [moreVideosLoading, setMoreVideosLoading] = useState(false);
   const [moreActorsLoading, setMoreActorsLoading] = useState(false);
   const [videosPage, setVideosPage] = useState(0);
-  const [actorsPage, setActorsPage] = useState(0);
+  const [actorsOffset, setActorsOffset] = useState(0);
   const [hasMoreVideos, setHasMoreVideos] = useState(false);
   const [hasMoreActors, setHasMoreActors] = useState(false);
   const [videoError, setVideoError] = useState("");
@@ -150,7 +150,7 @@ export function SearchPage({ query, initialActorId, onSearch, onWatchVideo, onOp
     const version = ++requestVersion.current;
     const normalizedQuery = query.trim();
     setVideosPage(0);
-    setActorsPage(0);
+    setActorsOffset(0);
     setHasMoreVideos(false);
     setHasMoreActors(false);
     setVideoError("");
@@ -168,7 +168,7 @@ export function SearchPage({ query, initialActorId, onSearch, onWatchVideo, onOp
     setLoading(true);
     void Promise.allSettled([
       getVideos(0, PAGE_SIZE, normalizedQuery, "", selectedGenres, [], selectedMinRating ?? undefined, selectedYears?.[0], selectedYears?.[1]),
-      normalizedQuery ? getActors(0, PAGE_SIZE, normalizedQuery) : Promise.resolve({ items: [] as ActorListItem[] }),
+      normalizedQuery ? getActors(PAGE_SIZE, 0, normalizedQuery) : Promise.resolve({ items: [] as ActorListItem[] }),
     ]).then(([videoResult, actorResult]) => {
       if (version !== requestVersion.current) return;
       if (videoResult.status === "fulfilled") {
@@ -212,14 +212,14 @@ export function SearchPage({ query, initialActorId, onSearch, onWatchVideo, onOp
   async function loadMoreActors() {
     if (loading || moreActorsLoading || !hasMoreActors) return;
     const version = requestVersion.current;
-    const nextPage = actorsPage + 1;
+    const nextOffset = actorsOffset + PAGE_SIZE;
     setMoreActorsLoading(true);
     setActorError("");
     try {
-      const response = await getActors(nextPage, PAGE_SIZE, query.trim());
+      const response = await getActors(PAGE_SIZE, nextOffset, query.trim());
       if (version !== requestVersion.current) return;
       setActors((current) => [...current, ...response.items.filter((item) => !current.some((existing) => existing.id === item.id))]);
-      setActorsPage(nextPage);
+      setActorsOffset(nextOffset);
       setHasMoreActors(response.items.length === PAGE_SIZE);
     } catch (error) {
       if (version === requestVersion.current) setActorError(errorMessage(error, "Не удалось загрузить ещё актёров"));

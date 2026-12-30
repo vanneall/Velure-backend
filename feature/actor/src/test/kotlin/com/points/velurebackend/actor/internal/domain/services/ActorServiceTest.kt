@@ -15,6 +15,7 @@ import com.points.velurebackend.actor.internal.errors.ActorErrorCode
 import com.points.velurebackend.actor.internal.errors.ActorNotFoundException
 import com.points.velurebackend.actor.internal.errors.ActorValidationException
 import com.points.velurebackend.actor.internal.errors.ActorVideoNotFoundException
+import com.points.velurebackend.core.pagination.OffsetPagination
 import io.mockk.Called
 import io.mockk.every
 import io.mockk.mockk
@@ -66,14 +67,15 @@ class ActorServiceTest {
                 previewUrl = null,
             ),
         )
-        every { actorDatasource.findActorVideos(actorId, "matrix", 1, 0) } returns actorVideos
+        val pagination = OffsetPagination.build(limit = 1, offset = 0)
+        every { actorDatasource.findActorVideos(actorId, "matrix", pagination) } returns actorVideos
 
         val result = service.getActorVideos(
-            ActorVideoListInput(actorId = actorId, limit = 1, offset = 0, query = " Matrix ")
+            ActorVideoListInput(actorId = actorId, pagination = pagination, query = " Matrix ")
         )
 
         assertEquals(actorVideos, result)
-        verify { actorDatasource.findActorVideos(actorId, "matrix", 1, 0) }
+        verify { actorDatasource.findActorVideos(actorId, "matrix", pagination) }
     }
 
     @Test
@@ -105,8 +107,7 @@ class ActorServiceTest {
     @Test
     fun `list validates input and delegates to datasource`() {
         val input = ActorListInput(
-            page = 1,
-            size = 12,
+            pagination = OffsetPagination.build(limit = 12, offset = 17),
             query = "  Keanu  ",
             bornAfter = LocalDate.parse("1960-01-01"),
             bornBefore = LocalDate.parse("1970-12-31"),
@@ -115,7 +116,7 @@ class ActorServiceTest {
         every {
             actorDatasource.getActorsDetailsByQuery(
                 query = "keanu",
-                pageable = any(),
+                pagination = input.pagination,
                 bornAfter = input.bornAfter,
                 bornBefore = input.bornBefore,
             )
@@ -143,65 +144,28 @@ class ActorServiceTest {
         verify { actorDatasource.deleteActorsByIds(ids) }
     }
     @Test
-    fun `list rejects negative page`() {
-        assertInvalid(ActorErrorCode.INVALID_PAGINATION) {
-            service.getActorDetails(ActorListInput(page = -1, size = 10, query = null))
-        }
-    }
-
-    @Test
-    fun `list rejects zero size`() {
-        assertInvalid(ActorErrorCode.INVALID_PAGINATION) {
-            service.getActorDetails(ActorListInput(page = 0, size = 0, query = null))
-        }
-    }
-
-    @Test
-    fun `list rejects oversized page`() {
-        assertInvalid(ActorErrorCode.INVALID_PAGINATION) {
-            service.getActorDetails(ActorListInput(page = 0, size = 101, query = null))
-        }
-    }
-
-    @Test
     fun `list rejects overly long query`() {
         assertInvalid(ActorErrorCode.QUERY_TOO_LONG) {
-            service.getActorDetails(ActorListInput(page = 0, size = 10, query = "a".repeat(256)))
+            service.getActorDetails(ActorListInput(pagination = OffsetPagination.build(10, 0), query = "a".repeat(256)))
         }
     }
 
     @Test
-    fun `filmography rejects negative offset`() {
-        assertInvalid(ActorErrorCode.INVALID_PAGINATION) {
-            runBlocking {
-                service.getActorVideos(ActorVideoListInput(actorId, limit = 10, offset = -1, query = ""))
-            }
-        }
-    }
+    fun `filmography passes clamped pagination to datasource`() = runBlocking {
+        val pagination = OffsetPagination.build(limit = 101, offset = -1)
+        every { actorDatasource.findActorVideos(actorId, "", OffsetPagination.build(100, 0)) } returns emptyList()
 
-    @Test
-    fun `filmography rejects zero limit`() {
-        assertInvalid(ActorErrorCode.INVALID_PAGINATION) {
-            runBlocking {
-                service.getActorVideos(ActorVideoListInput(actorId, limit = 0, offset = 0, query = ""))
-            }
-        }
-    }
+        service.getActorVideos(ActorVideoListInput(actorId, pagination, query = ""))
 
-    @Test
-    fun `filmography rejects excessive limit`() {
-        assertInvalid(ActorErrorCode.INVALID_PAGINATION) {
-            runBlocking {
-                service.getActorVideos(ActorVideoListInput(actorId, limit = 101, offset = 0, query = ""))
-            }
-        }
+        verify { actorDatasource.findActorVideos(actorId, "", OffsetPagination.build(100, 0)) }
     }
 
     @Test
     fun `filmography rejects overly long query`() {
         assertInvalid(ActorErrorCode.QUERY_TOO_LONG) {
             runBlocking {
-                service.getActorVideos(ActorVideoListInput(actorId, limit = 10, offset = 0, query = "a".repeat(256)))
+                val pagination = OffsetPagination.build(limit = 10, offset = 0)
+                service.getActorVideos(ActorVideoListInput(actorId, pagination, query = "a".repeat(256)))
             }
         }
     }
@@ -211,8 +175,7 @@ class ActorServiceTest {
         assertInvalid(ActorErrorCode.INVALID_BIRTH_DATE_RANGE) {
             service.getActorDetails(
                 ActorListInput(
-                    page = 0,
-                    size = 10,
+                    pagination = OffsetPagination.build(10, 0),
                     query = null,
                     bornAfter = LocalDate.parse("1970-01-01"),
                     bornBefore = LocalDate.parse("1960-01-01"),
@@ -292,11 +255,12 @@ class ActorServiceTest {
     @Test
     fun `filmography propagates missing actor`() {
         val error = ActorNotFoundException("Actor with id=$actorId was not found")
-        every { actorDatasource.findActorVideos(actorId, "", 10, 0) } throws error
+        val pagination = OffsetPagination.build(limit = 10, offset = 0)
+        every { actorDatasource.findActorVideos(actorId, "", pagination) } throws error
 
         assertMissingActor(error) {
             runBlocking {
-                service.getActorVideos(ActorVideoListInput(actorId, limit = 10, offset = 0, query = ""))
+                service.getActorVideos(ActorVideoListInput(actorId, pagination, query = ""))
             }
         }
     }

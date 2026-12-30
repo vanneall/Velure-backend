@@ -12,6 +12,7 @@ import com.points.velurebackend.actor.internal.domain.services.ActorValidator
 import com.points.velurebackend.actor.internal.errors.ActorNotFoundException
 import com.points.velurebackend.actor.internal.errors.ActorVideoNotFoundException
 import com.points.velurebackend.core.api.errors.ApplicationControllerAdvice
+import com.points.velurebackend.core.pagination.OffsetPagination
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -59,12 +60,13 @@ class ActorControllerTest {
 
     @Test
     fun `get actors returns contract response`() {
-        every { service.getActorDetails(any<ActorListInput>()) } returns listOf(actorListItem())
+        val input = ActorListInput(OffsetPagination.build(20, 35), query = null)
+        every { service.getActorDetails(input) } returns listOf(actorListItem())
 
         val result = mockMvc.perform(
             get("/api/v1/actors")
-                .param("page", "0")
-                .param("size", "20")
+                .param("limit", "20")
+                .param("offset", "35")
                 .accept(MediaType.APPLICATION_JSON)
         )
             .andExpect(status().isOk)
@@ -77,7 +79,41 @@ class ActorControllerTest {
             replacements = mapOf("{{actorId}}" to actorId.toString()),
         )
 
-        verify { service.getActorDetails(any<ActorListInput>()) }
+        verify { service.getActorDetails(input) }
+    }
+
+    @Test
+    fun `actor list defaults to twenty items at offset zero`() {
+        val input = ActorListInput(OffsetPagination.build(20, 0), query = null)
+        every { service.getActorDetails(input) } returns emptyList()
+
+        mockMvc.perform(get("/api/v1/actors")).andExpect(status().isOk)
+
+        verify { service.getActorDetails(input) }
+    }
+
+    @Test
+    fun `actor list and filmography reject pagination below the minimum`() {
+        for (path in listOf("/api/v1/actors", "/api/v1/actors/$actorId/videos")) {
+            for ((field, value) in listOf("limit" to "0", "limit" to "-1", "offset" to "-1")) {
+                mockMvc.perform(get(path).param(field, value))
+                    .andExpect(status().isBadRequest)
+            }
+        }
+
+        verify(exactly = 0) { service.getActorDetails(any<ActorListInput>()) }
+        coVerify(exactly = 0) { service.getActorVideos(any()) }
+    }
+
+    @Test
+    fun `actor list clamps excessive limit before calling service`() {
+        val input = ActorListInput(OffsetPagination.build(100, 0), query = null)
+        every { service.getActorDetails(input) } returns emptyList()
+
+        mockMvc.perform(get("/api/v1/actors").param("limit", "101").param("offset", "0"))
+            .andExpect(status().isOk)
+
+        verify { service.getActorDetails(input) }
     }
 
     @Test
@@ -106,11 +142,28 @@ class ActorControllerTest {
     }
 
     @Test
+    fun `get actor videos clamps excessive limit before calling service`() {
+        val input = ActorVideoListInput(actorId, OffsetPagination.build(100, 0), query = "")
+        coEvery { service.getActorVideos(input) } returns emptyList()
+
+        mockMvc.perform(
+            get("/api/v1/actors/{actorId}/videos", actorId)
+                .param("limit", "500")
+                .param("offset", "0")
+        ).andExpect(status().isOk)
+
+        coVerify { service.getActorVideos(input) }
+    }
+
+    @Test
     fun `get actor videos includes video metadata and rating summary`() {
         val filmId = java.util.UUID.randomUUID()
-        coEvery {
-            service.getActorVideos(ActorVideoListInput(actorId = actorId, limit = 10, offset = 0, query = "matrix"))
-        } returns listOf(
+        val input = ActorVideoListInput(
+            actorId = actorId,
+            pagination = OffsetPagination.build(limit = 10, offset = 7),
+            query = "matrix",
+        )
+        coEvery { service.getActorVideos(input) } returns listOf(
             ActorVideoDetails(
                 id = filmId,
                 title = "The Matrix",
@@ -123,7 +176,7 @@ class ActorControllerTest {
         val result = mockMvc.perform(
             get("/api/v1/actors/{actorId}/videos", actorId)
                 .param("limit", "10")
-                .param("offset", "0")
+                .param("offset", "7")
                 .param("query", "matrix")
                 .accept(MediaType.APPLICATION_JSON)
         )
@@ -137,9 +190,7 @@ class ActorControllerTest {
         assertTrue(responseJson.contains("\"release_year\":1999"))
         assertTrue(!responseJson.contains("description"))
         assertTrue(!responseJson.contains("genres"))
-        coVerify {
-            service.getActorVideos(ActorVideoListInput(actorId = actorId, limit = 10, offset = 0, query = "matrix"))
-        }
+        coVerify { service.getActorVideos(input) }
     }
 
     @Test
@@ -361,8 +412,7 @@ class ActorControllerTest {
     fun `invalid model attribute returns typed validation response`() {
         val result = mockMvc.perform(
             get("/api/v1/actors")
-                .param("page", "-1")
-                .param("size", "20")
+                .param("limit", "abc")
                 .accept(MediaType.APPLICATION_JSON)
         )
             .andExpect(status().isBadRequest)

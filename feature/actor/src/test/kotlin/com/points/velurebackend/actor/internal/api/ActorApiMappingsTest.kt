@@ -51,8 +51,8 @@ class ActorApiMappingsTest {
     @Test
     fun `actor list query is mapped to input`() {
         val query = ActorListQuery(
-            page = 2,
-            propertySize = 25,
+            limit = 25,
+            offset = 37,
             query = "Keanu",
             bornAfter = LocalDate.of(1960, 1, 1),
             bornBefore = LocalDate.of(1970, 1, 1),
@@ -60,8 +60,8 @@ class ActorApiMappingsTest {
 
         val input = query.toInput()
 
-        assertEquals(query.page, input.page)
-        assertEquals(query.propertySize, input.size)
+        assertEquals(query.offset, input.pagination.offset)
+        assertEquals(query.limit, input.pagination.limit)
         assertEquals(query.query, input.query)
         assertEquals(query.bornAfter, input.bornAfter)
         assertEquals(query.bornBefore, input.bornBefore)

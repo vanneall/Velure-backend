@@ -173,7 +173,7 @@ class ApplicationControllerAdviceTest {
         assertInvalid(get("/api/v1/actors/not-a-uuid"), "actor_id")
         assertInvalid(get("/api/v1/videos/not-a-uuid/reviews"), "video_id")
         assertInvalid(get("/api/v1/videos?size=abc"), "size")
-        assertInvalid(get("/api/v1/actors?page=-1"), "page")
+        assertInvalid(get("/api/v1/actors?offset=abc"), "offset")
         assertInvalid(get("/api/v1/videos/${UUID.randomUUID()}/reviews?page=abc"), "page")
         assertInvalid(get("/probe"), "page_size")
         assertInvalid(multipart("/upload"), "version")

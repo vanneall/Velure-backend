@@ -16,6 +16,5 @@ internal enum class ActorErrorCode(val description: String) : ErrorCode {
     INVALID_FILMOGRAPHY_YEARS("Filmography years are invalid"),
     INVALID_AVATAR_URL("Avatar URL is invalid"),
     INVALID_BIRTH_DATE_RANGE("Birth date range is invalid"),
-    INVALID_PAGINATION("Page must be non-negative and size must be between 1 and 100"),
     QUERY_TOO_LONG("Search query is too long"),
 }

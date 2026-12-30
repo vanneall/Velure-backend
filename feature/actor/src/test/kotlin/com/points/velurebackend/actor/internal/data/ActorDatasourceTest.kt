@@ -10,6 +10,7 @@ import com.points.velurebackend.actor.internal.domain.models.ActorUpdateInput
 import com.points.velurebackend.actor.internal.errors.ActorErrorCode
 import com.points.velurebackend.actor.internal.errors.ActorNotFoundException
 import com.points.velurebackend.actor.internal.errors.ActorVideoNotFoundException
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.video.VideoCatalog
 import io.mockk.every
 import io.mockk.mockk
@@ -22,6 +23,18 @@ class ActorDatasourceTest {
     private val actors = mockk<ActorRepository>()
     private val videos = mockk<VideoCatalog>()
     private val datasource = ActorDatasource(mockk(), actors, videos, mockk())
+
+    @Test
+    fun `list forwards exact offset and filters to repository`() {
+        val pagination = OffsetPagination.build(limit = 20, offset = 35)
+        val after = java.time.LocalDate.of(1960, 1, 1)
+        val before = java.time.LocalDate.of(1970, 1, 1)
+        every { actors.searchActorByQueryAndBirthDate("keanu", before, after, 20, 35) } returns emptyList()
+
+        datasource.getActorsDetailsByQuery("keanu", pagination, after, before)
+
+        verify { actors.searchActorByQueryAndBirthDate("keanu", before, after, 20, 35) }
+    }
 
     @Test
     fun `get reports the missing actor id`() {
@@ -41,10 +54,21 @@ class ActorDatasourceTest {
     }
 
     @Test
+    fun `filmography forwards the normalized limit and exact offset to the repository`() {
+        val pagination = OffsetPagination.build(limit = 500, offset = 35, maxLimit = 50)
+        every { actors.existsById(actorId) } returns true
+        every { actors.findActorVideos(actorId, "matrix", 50, 35) } returns emptyList()
+
+        datasource.findActorVideos(actorId, "matrix", pagination)
+
+        verify(exactly = 1) { actors.findActorVideos(actorId, "matrix", 50, 35) }
+    }
+
+    @Test
     fun `filmography lookup stops when the actor is missing`() {
         every { actors.existsById(actorId) } returns false
 
-        assertMissingActor { datasource.findActorVideos(actorId, "", 10, 0) }
+        assertMissingActor { datasource.findActorVideos(actorId, "", OffsetPagination.build(10, 0)) }
 
         verify(exactly = 0) { actors.findActorVideos(any(), any(), any(), any()) }
     }
