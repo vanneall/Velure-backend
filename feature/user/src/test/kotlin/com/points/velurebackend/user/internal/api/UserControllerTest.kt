@@ -5,10 +5,10 @@ import com.points.velurebackend.core.api.errors.ApplicationControllerAdvice
 import com.points.velurebackend.core.api.review.ReviewRegistry
 import com.points.velurebackend.core.api.review.UserRatingsPage
 import com.points.velurebackend.core.pagination.OffsetPagination
+import com.points.velurebackend.core.preview.PreviewService
 import com.points.velurebackend.user.internal.api.controllers.UserProfileController
 import com.points.velurebackend.user.internal.api.controllers.UserRatingStatisticsController
 import com.points.velurebackend.user.internal.api.handlers.UserControllerAdvice
-import com.points.velurebackend.user.internal.data.ProfileImageStorage
 import com.points.velurebackend.user.internal.data.UserProfileDatasource
 import com.points.velurebackend.user.internal.data.UserProfileUpdateResult
 import com.points.velurebackend.user.internal.domain.services.UserProfileService
@@ -48,7 +48,7 @@ class UserControllerTest {
     private val id = UUID.randomUUID()
     private val currentUser = mock<CurrentUserProvider>()
     private val datasource = mock<UserProfileDatasource>()
-    private val storage = mock<ProfileImageStorage>()
+    private val storage = mock<PreviewService>()
     private val reviews = mock<ReviewRegistry>()
     private val profiles = UserProfileService(datasource, storage, reviews, UserValidator())
     private val statistics = UserRatingStatisticsService(reviews, mock())

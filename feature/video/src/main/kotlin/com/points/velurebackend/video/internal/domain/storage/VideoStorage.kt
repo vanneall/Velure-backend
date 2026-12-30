@@ -14,8 +14,6 @@ internal interface VideoStorage {
 
     fun abortUpload(objectKey: String, uploadId: String)
 
-    fun putObject(objectKey: String, contentType: String, content: ByteArray)
-
     fun putObject(objectKey: String, contentType: String, content: Path)
 
     fun getObject(objectKey: String): ByteArray

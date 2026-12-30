@@ -12,10 +12,7 @@ internal data class UpdateUserProfileInput(
     val email: String,
 )
 
-internal enum class ProfileImageKind(val key: String) {
-    AVATAR("avatar"),
-    WALLPAPER("wallpaper")
-}
+internal enum class ProfileImageKind { AVATAR, WALLPAPER }
 
 internal data class UpdateProfileImageUrlInput(
     val userId: UUID,

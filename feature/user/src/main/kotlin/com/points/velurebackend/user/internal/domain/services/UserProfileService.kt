@@ -3,7 +3,7 @@ package com.points.velurebackend.user.internal.domain.services
 import com.points.velurebackend.core.api.review.ReviewRegistry
 import com.points.velurebackend.core.api.review.UserReviewDetails
 import com.points.velurebackend.core.logging.Loggable
-import com.points.velurebackend.user.internal.data.ProfileImageStorage
+import com.points.velurebackend.core.preview.PreviewService
 import com.points.velurebackend.user.internal.data.UserProfileDatasource
 import com.points.velurebackend.user.internal.data.UserProfileUpdateResult
 import com.points.velurebackend.user.internal.domain.models.ProfileImageKind
@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service
 @Service
 internal class UserProfileService(
     private val datasource: UserProfileDatasource,
-    private val imageStorage: ProfileImageStorage,
+    private val previews: PreviewService,
     private val reviews: ReviewRegistry,
     private val validator: UserValidator,
 ) {
@@ -66,13 +66,8 @@ internal class UserProfileService(
     }
 
     fun uploadImage(input: UploadProfileImageInput): UserProfile {
-        val normalizedContentType = validator.validateImage(input)
-        val objectKey = imageStorage.upload(
-            userId = input.userId,
-            imageKind = input.imageKind,
-            contentType = normalizedContentType,
-            bytes = input.bytes,
-        )
+        validator.validateImage(input)
+        val objectKey = previews.upload(UUID.randomUUID(), input.bytes)
         val result = try {
             datasource.updateImageObjectKey(input.userId, input.imageKind, objectKey)
         } catch (exception: Exception) {
@@ -100,15 +95,15 @@ internal class UserProfileService(
         firstName = firstName,
         lastName = lastName,
         email = email,
-        avatarUrl = avatarUrl?.let(URI::create) ?: avatarObjectKey?.let(imageStorage::createUrl),
-        wallpaperUrl = wallpaperUrl?.let(URI::create) ?: wallpaperObjectKey?.let(imageStorage::createUrl),
+        avatarUrl = avatarUrl?.let(URI::create) ?: avatarObjectKey?.let { previews.createUrl(it) },
+        wallpaperUrl = wallpaperUrl?.let(URI::create) ?: wallpaperObjectKey?.let { previews.createUrl(it) },
         createdAt = createdAt,
         updatedAt = updatedAt,
     )
 
     private fun deleteReplacedImage(objectKey: String?) {
         if (objectKey == null) return
-        runCatching { imageStorage.delete(objectKey) }
+        runCatching { previews.delete(objectKey) }
             .onFailure { exception -> logger.warn(exception) { "Replaced profile image could not be deleted from object storage" } }
     }
 

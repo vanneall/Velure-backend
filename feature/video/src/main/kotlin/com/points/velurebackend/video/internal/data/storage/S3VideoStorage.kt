@@ -122,18 +122,6 @@ internal class S3VideoStorage(
         }
     }
 
-    override fun putObject(objectKey: String, contentType: String, content: ByteArray): Unit =
-        storageCall {
-            client.putObject(
-                PutObjectRequest.builder()
-                    .bucket(properties.bucket)
-                    .key(objectKey)
-                    .contentType(contentType)
-                    .build(),
-                RequestBody.fromBytes(content)
-            )
-        }
-
     override fun putObject(objectKey: String, contentType: String, content: Path): Unit =
         storageCall {
             client.putObject(

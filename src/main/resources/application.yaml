@@ -38,6 +38,12 @@ auth:
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:30d}
 
+preview:
+  storage:
+    bucket: ${PREVIEW_BUCKET:previews}
+    legacy-bucket: ${video.storage.bucket}
+    url-ttl: ${PREVIEW_URL_TTL:6h}
+
 video:
   storage:
     endpoint: ${VIDEO_STORAGE_ENDPOINT:http://localhost:9000}

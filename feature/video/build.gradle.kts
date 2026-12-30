@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":core:api"))
     implementation(project(":core:logging"))
     implementation(project(":core:pagination"))
+    implementation(project(":core:preview"))
     implementation(project(":feature:auth"))
     implementation(libs.kotlin.logging)
     implementation(libs.spring.boot.starter.data.jpa)

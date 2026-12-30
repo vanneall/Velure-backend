@@ -1,6 +1,8 @@
 package com.points.velurebackend.video.internal.domain.services
 
 import com.points.velurebackend.core.pagination.OffsetPagination
+import com.points.velurebackend.core.preview.PreviewService
+import com.points.velurebackend.core.preview.PreviewStorageException
 import com.points.velurebackend.video.internal.domain.events.VideoProcessingRequested
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.PresignedUrl
@@ -39,9 +41,10 @@ class VideoServiceTest {
 
     private val repository: VideoRepository = mock()
     private val storage: VideoStorage = mock()
+    private val previews: PreviewService = mock()
     private val genreService: GenreService = mock()
     private val eventPublisher: ApplicationEventPublisher = mock()
-    private val service = VideoService(repository, storage, genreService, eventPublisher, VideoValidator())
+    private val service = VideoService(repository, storage, previews, genreService, eventPublisher, VideoValidator())
 
     @Test
     fun `create upload starts multipart upload and saves metadata`() {
@@ -190,6 +193,41 @@ class VideoServiceTest {
     }
 
     @Test
+    fun `only ready posters are signed and no video playback URL is issued`() {
+        val key = VIDEO_ID.toString()
+        val video = uploadingVideo().copy(previewObjectKey = key, previewStatus = VideoPreviewStatus.READY)
+        val url = URI("https://example.org/poster.jpg")
+        whenever(previews.createUrl(key)).thenReturn(url)
+
+        assertNull(service.createPreviewUrl(video.copy(previewStatus = VideoPreviewStatus.PENDING)))
+        assertNull(service.createPreviewUrl(video.copy(previewObjectKey = null)))
+        assertEquals(url, service.createPreviewUrl(video))
+        verify(previews).createUrl(key)
+        verifyNoInteractions(storage)
+    }
+
+    @Test
+    fun `unavailable preview leaves the URL empty without a playback fallback`() {
+        val key = VIDEO_ID.toString()
+        whenever(previews.createUrl(key, throwOnError = false)).thenReturn(null)
+        assertNull(service.createPreviewUrl(key))
+        verify(previews).createUrl(key, throwOnError = false)
+        verifyNoInteractions(storage)
+    }
+
+    @Test
+    fun `preview deletion failures retain the video storage error contract`() {
+        val key = VIDEO_ID.toString()
+        val video = uploadingVideo().copy(status = VideoStatus.READY, s3UploadId = null, previewObjectKey = key)
+        whenever(repository.findById(VIDEO_ID)).thenReturn(video)
+        val failure = PreviewStorageException(IllegalStateException("private"))
+        whenever(previews.delete(key)).thenThrow(failure)
+        val error = assertThrows<VideoStorageUnavailableException> { service.deleteVideo(VIDEO_ID) }
+        assertEquals(VideoErrorCode.STORAGE_UNAVAILABLE, error.errorCode)
+        assertEquals(failure, error.cause)
+    }
+
+    @Test
     fun `delete video removes original preview and database record`() {
         val video = uploadingVideo().copy(
             s3UploadId = null,
@@ -201,7 +239,8 @@ class VideoServiceTest {
 
         service.deleteVideo(VIDEO_ID)
 
-        verify(storage).deleteObjects(listOf(video.objectKey, video.previewObjectKey!!))
+        verify(previews).delete(video.previewObjectKey!!)
+        verify(storage).deleteObjects(listOf(video.objectKey))
         verify(storage).deleteObjectsByPrefix("hls/$VIDEO_ID/")
         verify(repository).delete(video)
     }

@@ -1,7 +1,9 @@
 package com.points.velurebackend.video.internal.domain.services
 
-import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.core.logging.Loggable
+import com.points.velurebackend.core.pagination.OffsetPagination
+import com.points.velurebackend.core.preview.PreviewService
+import com.points.velurebackend.core.preview.PreviewStorageException
 import com.points.velurebackend.video.internal.domain.events.VideoProcessingRequested
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.PresignedUrl
@@ -22,6 +24,7 @@ import com.points.velurebackend.video.internal.errors.VideoNotFoundException
 import com.points.velurebackend.video.internal.errors.VideoProcessingException
 import com.points.velurebackend.video.internal.errors.VideoStorageUnavailableException
 import com.points.velurebackend.video.internal.errors.VideoValidationException
+import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.Year
@@ -36,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional
 internal class VideoService(
     private val repository: VideoRepository,
     private val storage: VideoStorage,
+    private val previews: PreviewService,
     private val genreService: GenreService,
     private val eventPublisher: ApplicationEventPublisher,
     private val validator: VideoValidator,
@@ -182,7 +186,8 @@ internal class VideoService(
         if (video.status == VideoStatus.UPLOADING && video.s3UploadId != null) {
             storage.abortUpload(video.objectKey, video.s3UploadId)
         } else {
-            storage.deleteObjects(listOfNotNull(video.objectKey, video.previewObjectKey))
+            video.previewObjectKey?.let(::deletePreview)
+            storage.deleteObjects(listOf(video.objectKey))
             storage.deleteObjectsByPrefix("hls/$videoId/")
         }
 
@@ -328,16 +333,17 @@ internal class VideoService(
         }
     }
 
-    fun createPreviewUrl(video: Video): PresignedUrl? {
-        val objectKey = video.previewObjectKey
-            ?.takeIf { video.previewStatus == VideoPreviewStatus.READY }
-            ?: return null
+    fun createPreviewUrl(video: Video): URI? =
+        createPreviewUrl(video.previewObjectKey?.takeIf { video.previewStatus == VideoPreviewStatus.READY })
 
-        return storage.createPlaybackUrl(objectKey)
+    fun createPreviewUrl(previewObjectKey: String?): URI? =
+        previewObjectKey?.let { previews.createUrl(it) }
+
+    private fun deletePreview(objectKey: String) = try {
+        previews.delete(objectKey)
+    } catch (exception: PreviewStorageException) {
+        throw VideoStorageUnavailableException(exception)
     }
-
-    fun createPreviewUrl(previewObjectKey: String?): PresignedUrl? =
-        previewObjectKey?.let(storage::createPlaybackUrl)
 
     private fun uploadingVideo(videoId: UUID): Video {
         val video = getVideo(videoId)

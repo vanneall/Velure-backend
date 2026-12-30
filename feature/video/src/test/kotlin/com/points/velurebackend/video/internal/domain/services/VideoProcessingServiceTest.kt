@@ -1,5 +1,7 @@
 package com.points.velurebackend.video.internal.domain.services
 
+import com.points.velurebackend.core.preview.PreviewService
+import com.points.velurebackend.core.preview.PreviewStorageException
 import com.points.velurebackend.video.internal.domain.events.VideoProcessingRequested
 import com.points.velurebackend.video.internal.domain.hls.HlsArtifact
 import com.points.velurebackend.video.internal.domain.hls.HlsPackage
@@ -16,7 +18,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -34,12 +35,14 @@ class VideoProcessingServiceTest {
 
     private val repository: VideoRepository = mock()
     private val storage: VideoStorage = mock()
+    private val previews: PreviewService = mock()
     private val metadataProbe: VideoMetadataProbe = mock()
     private val previewGenerator: VideoPreviewGenerator = mock()
     private val hlsGenerator: HlsVideoGenerator = mock()
     private val service = VideoProcessingService(
         repository,
         storage,
+        previews,
         metadataProbe,
         previewGenerator,
         hlsGenerator
@@ -47,6 +50,19 @@ class VideoProcessingServiceTest {
 
     @Test
     fun `processing stores HLS artifacts and marks video ready`() {
+        val video = processVideo(posterUploadFails = false)
+        assertEquals(VideoPreviewStatus.READY, video.previewStatus)
+        assertEquals(VIDEO_ID.toString(), video.previewObjectKey)
+    }
+
+    @Test
+    fun `failed poster upload does not block HLS playback`() {
+        val video = processVideo(posterUploadFails = true)
+        assertEquals(VideoPreviewStatus.FAILED, video.previewStatus)
+        assertEquals(null, video.previewObjectKey)
+    }
+
+    private fun processVideo(posterUploadFails: Boolean): Video {
         val video = processingVideo()
         val source = URI("http://localhost:9000/videos/source.mp4")
         val segmentPath = Files.write(temporaryDirectory.resolve("segment-00000.ts"), byteArrayOf(1))
@@ -64,7 +80,14 @@ class VideoProcessingServiceTest {
             PresignedUrl(source, Instant.now().plusSeconds(3600))
         )
         whenever(metadataProbe.getDurationSeconds(source)).thenReturn(120)
-        whenever(previewGenerator.generate(source, 10)).thenReturn(byteArrayOf(2))
+        val poster = byteArrayOf(2)
+        whenever(previewGenerator.generate(source, 10)).thenReturn(poster)
+        val upload = whenever(previews.upload(VIDEO_ID, poster))
+        if (posterUploadFails) {
+            upload.thenThrow(PreviewStorageException(IllegalStateException()))
+        } else {
+            upload.thenReturn(VIDEO_ID.toString())
+        }
         whenever(hlsGenerator.generate(source)).thenReturn(hlsPackage)
         whenever(hlsPackage.artifacts).thenReturn(listOf(manifest, segment))
         whenever(hlsPackage.manifest).thenReturn(manifest)
@@ -79,7 +102,7 @@ class VideoProcessingServiceTest {
         assertEquals(VideoStatus.READY, saved.lastValue.status)
         assertEquals("hls/$VIDEO_ID/index.m3u8", saved.lastValue.hlsManifestObjectKey)
         assertEquals(120, saved.lastValue.durationSeconds)
-        assertEquals(VideoPreviewStatus.READY, saved.lastValue.previewStatus)
+        return saved.lastValue
     }
 
     private fun processingVideo() = Video(

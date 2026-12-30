@@ -2,7 +2,6 @@ package com.points.velurebackend.video.internal.domain.services
 
 import com.points.velurebackend.video.FilmMatch
 import com.points.velurebackend.video.internal.domain.models.FilmSearchResult
-import com.points.velurebackend.video.internal.domain.models.PresignedUrl
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
@@ -10,7 +9,6 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import java.net.URI
-import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
 
@@ -29,7 +27,7 @@ class VideoCatalogAdapterTest {
                 FilmSearchResult(second, "Мир 2", null, null),
             )
         )
-        whenever(videos.createPreviewUrl("key")).thenReturn(PresignedUrl(url, Instant.MAX))
+        whenever(videos.createPreviewUrl("key")).thenReturn(url)
 
         assertEquals(
             listOf(FilmMatch(first, "Мир", "cover", url), FilmMatch(second, "Мир 2", null, null)),

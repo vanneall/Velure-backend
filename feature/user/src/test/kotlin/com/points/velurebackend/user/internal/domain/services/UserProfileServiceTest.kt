@@ -1,8 +1,9 @@
 package com.points.velurebackend.user.internal.domain.services
 
 import com.points.velurebackend.core.api.review.ReviewRegistry
-import com.points.velurebackend.user.internal.data.ProfileImageStorage
+import com.points.velurebackend.core.preview.PreviewService
 import com.points.velurebackend.user.internal.data.UserProfileDatasource
+import com.points.velurebackend.user.internal.data.UserProfileImageUpdateResult
 import com.points.velurebackend.user.internal.data.UserProfileUpdateResult
 import com.points.velurebackend.user.internal.domain.models.ProfileImageKind
 import com.points.velurebackend.user.internal.domain.models.UpdateProfileImageUrlInput
@@ -13,6 +14,7 @@ import com.points.velurebackend.user.internal.errors.UserEmailAlreadyExistsExcep
 import com.points.velurebackend.user.internal.errors.UserErrorCode
 import com.points.velurebackend.user.internal.errors.UserNotFoundException
 import com.points.velurebackend.user.internal.errors.UserValidationException
+import java.net.URI
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -22,7 +24,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -31,9 +35,9 @@ import org.springframework.dao.DataIntegrityViolationException
 class UserProfileServiceTest {
 
     private val datasource: UserProfileDatasource = mock()
-    private val imageStorage: ProfileImageStorage = mock()
+    private val previews: PreviewService = mock()
     private val reviews: ReviewRegistry = mock()
-    private val service = UserProfileService(datasource, imageStorage, reviews, UserValidator())
+    private val service = UserProfileService(datasource, previews, reviews, UserValidator())
 
     @Test
     fun `returns current user profile`() {
@@ -46,6 +50,25 @@ class UserProfileServiceTest {
         assertEquals("Doe", currentProfile.lastName)
         assertEquals("john@example.com", currentProfile.email)
         assertEquals("https://example.com/avatar.jpg", currentProfile.avatarUrl.toString())
+        verifyNoInteractions(previews)
+    }
+
+    @Test
+    fun `profile keeps wallpaper when avatar URL is unavailable`() {
+        val avatar = UUID.randomUUID().toString()
+        val wallpaper = UUID.randomUUID().toString()
+        val url = URI("https://example.org/wallpaper")
+        whenever(datasource.getProfile(USER_ID)).thenReturn(
+            profile(avatarUrl = null).copy(avatarObjectKey = avatar, wallpaperObjectKey = wallpaper)
+        )
+        whenever(previews.createUrl(avatar, throwOnError = false)).thenReturn(null)
+        whenever(previews.createUrl(wallpaper)).thenReturn(url)
+
+        val result = service.get(USER_ID)
+
+        assertNull(result.avatarUrl)
+        assertEquals(url, result.wallpaperUrl)
+        verify(previews).createUrl(avatar, throwOnError = false)
     }
 
     @Test
@@ -114,7 +137,7 @@ class UserProfileServiceTest {
             service.updateImageUrl(UpdateProfileImageUrlInput(USER_ID, ProfileImageKind.AVATAR, "https://example.com"))
         }
         assertThrows<UserNotFoundException> { service.removeImage(USER_ID, ProfileImageKind.WALLPAPER) }
-        verifyNoInteractions(imageStorage)
+        verifyNoInteractions(previews)
     }
 
     @Test
@@ -124,7 +147,7 @@ class UserProfileServiceTest {
         }
         assertEquals(listOf("first_name", "last_name", "email"), error.fieldErrors.map { it.fieldName })
         assertThrows<UserValidationException> { service.uploadImage(upload.copy(bytes = byteArrayOf())) }
-        verifyNoInteractions(datasource, imageStorage)
+        verifyNoInteractions(datasource, previews)
     }
 
     @Test
@@ -148,26 +171,62 @@ class UserProfileServiceTest {
     )
 
     @Test
+    fun `replacement signs the new avatar and existing wallpaper and removes the old avatar`() {
+        val key = UUID.randomUUID().toString()
+        val oldKey = "profiles/$USER_ID/avatar/old.jpg"
+        val wallpaper = UUID.randomUUID().toString()
+        val record = profile(avatarUrl = null).copy(avatarObjectKey = key, wallpaperObjectKey = wallpaper)
+        val avatarUrl = URI("https://example.org/avatar")
+        val wallpaperUrl = URI("https://example.org/wallpaper")
+        whenever(previews.upload(any(), eq(upload.bytes))).thenReturn(key)
+        whenever(datasource.updateImageObjectKey(USER_ID, upload.imageKind, key))
+            .thenReturn(UserProfileImageUpdateResult(record, oldKey))
+        whenever(previews.createUrl(key)).thenReturn(avatarUrl)
+        whenever(previews.createUrl(wallpaper)).thenReturn(wallpaperUrl)
+
+        val result = service.uploadImage(upload)
+
+        assertEquals(avatarUrl, result.avatarUrl)
+        assertEquals(wallpaperUrl, result.wallpaperUrl)
+        verify(previews).delete(oldKey)
+    }
+
+    @Test
+    fun `profile uploads use distinct image ids even for the same user and bytes`() {
+        val ids = argumentCaptor<UUID>()
+        whenever(previews.upload(any(), eq(upload.bytes))).thenAnswer { it.getArgument<UUID>(0).toString() }
+        whenever(datasource.updateImageObjectKey(any(), any(), any()))
+            .thenReturn(UserProfileImageUpdateResult(profile(), null))
+
+        service.uploadImage(upload)
+        service.uploadImage(upload.copy(imageKind = ProfileImageKind.WALLPAPER))
+        service.uploadImage(upload)
+
+        verify(previews, times(3)).upload(ids.capture(), eq(upload.bytes))
+        assertEquals(3, ids.allValues.distinct().size)
+    }
+
+    @Test
     fun `uploaded object is removed when user disappeared`() {
-        whenever(imageStorage.upload(USER_ID, upload.imageKind, "image/jpeg", upload.bytes)).thenReturn("key")
+        whenever(previews.upload(any(), eq(upload.bytes))).thenReturn("key")
         assertThrows<UserNotFoundException> { service.uploadImage(upload) }
-        verify(imageStorage).delete("key")
+        verify(previews).delete("key")
     }
 
     @Test
     fun `cleanup failure does not mask failed image update`() {
         val failure = IllegalStateException("write failed")
-        whenever(imageStorage.upload(USER_ID, upload.imageKind, "image/jpeg", upload.bytes)).thenReturn("key")
+        whenever(previews.upload(any(), eq(upload.bytes))).thenReturn("key")
         whenever(datasource.updateImageObjectKey(USER_ID, upload.imageKind, "key")).thenThrow(failure)
-        whenever(imageStorage.delete("key")).thenThrow(IllegalStateException("delete failed"))
+        whenever(previews.delete("key")).thenThrow(IllegalStateException("delete failed"))
         assertSame(failure, assertThrows<IllegalStateException> { service.uploadImage(upload) })
-        verify(imageStorage).delete("key")
+        verify(previews).delete("key")
     }
 
     @Test
     fun `upload failure prevents database update`() {
         val failure = IllegalStateException("upload failed")
-        whenever(imageStorage.upload(USER_ID, upload.imageKind, "image/jpeg", upload.bytes)).thenThrow(failure)
+        whenever(previews.upload(any(), eq(upload.bytes))).thenThrow(failure)
         assertSame(failure, assertThrows<IllegalStateException> { service.uploadImage(upload) })
         verifyNoInteractions(datasource)
     }

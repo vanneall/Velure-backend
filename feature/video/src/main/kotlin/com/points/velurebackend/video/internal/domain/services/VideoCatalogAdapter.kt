@@ -42,11 +42,11 @@ internal class VideoCatalogAdapter(
                 genres = video.genres,
                 tags = video.tags,
                 durationSeconds = video.durationSeconds,
-                previewUrl = videos.createPreviewUrl(video)?.url,
+                previewUrl = videos.createPreviewUrl(video),
                 filmCoverUrl = video.filmCoverUrl?.let(java.net.URI::create),
                 sizeBytes = video.sizeBytes
             )
         }
 
-    override fun createPreviewUrl(previewObjectKey: String?) = videos.createPreviewUrl(previewObjectKey)?.url
+    override fun createPreviewUrl(previewObjectKey: String?) = videos.createPreviewUrl(previewObjectKey)
 }

@@ -49,7 +49,7 @@ class VideoControllerTest {
     private val storage = mock<VideoStorage>()
     private val validator = VideoValidator()
     private val genreService = GenreService(genres, validator)
-    private val service = VideoService(repository, storage, genreService, mock(), validator)
+    private val service = VideoService(repository, storage, mock(), genreService, mock(), validator)
     private lateinit var mvc: MockMvc
 
     @BeforeEach

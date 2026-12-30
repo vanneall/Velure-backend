@@ -15,7 +15,7 @@ dependencies {
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.webmvc)
-    implementation(libs.aws.sdk.s3)
+    implementation(project(":core:preview"))
     testImplementation(libs.mockito.kotlin)
     testImplementation(libs.spring.boot.starter.webmvc.test)
     testImplementation(libs.jackson.module.kotlin)

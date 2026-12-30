@@ -290,7 +290,7 @@ internal class VideoController(
         tags = tags,
         actors = actorSummaries.map { it.toResponse() },
         durationSeconds = durationSeconds,
-        previewUrl = videoService.createPreviewUrl(this)?.url,
+        previewUrl = videoService.createPreviewUrl(this),
         filmCoverUrl = filmCoverUrl?.let(java.net.URI::create),
         teaserVideoId = teaserVideoId,
         teaserYoutubeUrl = teaserYoutubeUrl?.let(java.net.URI::create),

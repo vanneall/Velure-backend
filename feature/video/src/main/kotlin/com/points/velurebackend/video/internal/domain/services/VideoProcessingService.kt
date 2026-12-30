@@ -1,5 +1,7 @@
 package com.points.velurebackend.video.internal.domain.services
 
+import com.points.velurebackend.core.logging.Loggable
+import com.points.velurebackend.core.preview.PreviewService
 import com.points.velurebackend.video.internal.domain.events.VideoProcessingRequested
 import com.points.velurebackend.video.internal.domain.hls.HlsVideoGenerator
 import com.points.velurebackend.video.internal.domain.models.VideoPreviewStatus
@@ -8,7 +10,6 @@ import com.points.velurebackend.video.internal.domain.preview.VideoPreviewGenera
 import com.points.velurebackend.video.internal.domain.probe.VideoMetadataProbe
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.domain.storage.VideoStorage
-import com.points.velurebackend.core.logging.Loggable
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
 import org.springframework.transaction.event.TransactionPhase
@@ -20,6 +21,7 @@ import kotlin.io.path.name
 internal class VideoProcessingService(
     private val repository: VideoRepository,
     private val storage: VideoStorage,
+    private val previews: PreviewService,
     private val metadataProbe: VideoMetadataProbe,
     private val previewGenerator: VideoPreviewGenerator,
     private val hlsGenerator: HlsVideoGenerator
@@ -37,17 +39,15 @@ internal class VideoProcessingService(
         try {
             val source = storage.createPlaybackUrl(video.objectKey).url
             val durationSeconds = metadataProbe.getDurationSeconds(source)
-            val previewObjectKey = "previews/${video.id}/poster.jpg"
-            val previewStatus = try {
+            val previewObjectKey = try {
                 val preview = previewGenerator.generate(
                     source = source,
                     timestampSeconds = previewTimestamp(durationSeconds)
                 )
-                storage.putObject(previewObjectKey, PREVIEW_CONTENT_TYPE, preview)
-                VideoPreviewStatus.READY
+                previews.upload(video.id, preview)
             } catch (exception: Exception) {
                 logger.warn(exception) { "Preview generation failed: video_id=${video.id}" }
-                VideoPreviewStatus.FAILED
+                null
             }
 
             val currentVideo = repository.findById(video.id)
@@ -56,8 +56,8 @@ internal class VideoProcessingService(
             repository.save(
                 currentVideo.copy(
                     durationSeconds = durationSeconds,
-                    previewObjectKey = previewObjectKey.takeIf { previewStatus == VideoPreviewStatus.READY },
-                    previewStatus = previewStatus,
+                    previewObjectKey = previewObjectKey,
+                    previewStatus = if (previewObjectKey != null) VideoPreviewStatus.READY else VideoPreviewStatus.FAILED,
                     updatedAt = Instant.now()
                 )
             )
@@ -119,7 +119,6 @@ internal class VideoProcessingService(
     private fun hlsPrefix(videoId: String) = "hls/$videoId/"
 
     private companion object {
-        const val PREVIEW_CONTENT_TYPE = "image/jpeg"
         const val MAX_PREVIEW_TIMESTAMP_SECONDS = 10L
     }
 }

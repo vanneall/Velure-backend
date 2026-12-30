@@ -16,7 +16,9 @@ docker compose ps
 ./gradlew bootRun
 ```
 
-Compose поднимает PostgreSQL на `localhost:5432`, MinIO API на `localhost:9000`, консоль MinIO на `http://localhost:9001` и однократный `minio-init`, создающий приватный бакет `videos`. Backend слушает `http://localhost:8080`. При запуске применяются миграции Flyway; JPA проверяет схему (`ddl-auto: validate`). Значения для локальной среды берутся из `src/main/resources/application.yaml` и `compose.yaml`.
+Compose поднимает PostgreSQL на `localhost:5432`, MinIO API на `localhost:9000`, консоль MinIO на `http://localhost:9001` и однократный `minio-init`, создающий приватные бакеты `videos` и `previews`. Backend слушает `http://localhost:8080`. При запуске применяются миграции Flyway и JPA проверяет схему (`ddl-auto: validate`). Значения для локальной среды берутся из `src/main/resources/application.yaml` и `compose.yaml`.
+
+Для существующего локального окружения выполните `docker compose up -d minio-init`, чтобы создать второй бакет. Вне Compose подготовьте отдельный приватный бакет `PREVIEW_BUCKET` (по умолчанию `previews`) с доступом на чтение, запись и удаление для тех же учётных данных S3. Для подписанных ссылок на изображения задайте `PREVIEW_URL_TTL` (по умолчанию `6h`). Сохраните доступ к `VIDEO_BUCKET` для ранее загруженных изображений.
 
 В отдельном терминале запустите веб-панель:
 

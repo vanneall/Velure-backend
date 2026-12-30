@@ -45,13 +45,17 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
       VIDEO_BUCKET: ${VIDEO_BUCKET:-videos}
+      PREVIEW_BUCKET: ${PREVIEW_BUCKET:-previews}
     entrypoint:
       - /bin/sh
       - -c
       - |
+        set -e
         mc alias set velure http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"
         mc mb --ignore-existing "velure/$${VIDEO_BUCKET}"
         mc anonymous set none "velure/$${VIDEO_BUCKET}"
+        mc mb --ignore-existing "velure/$${PREVIEW_BUCKET}"
+        mc anonymous set none "velure/$${PREVIEW_BUCKET}"
 
 volumes:
   velure-postgres-data:
