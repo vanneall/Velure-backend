@@ -42,6 +42,44 @@ class AuthorizationControllerAdviceTest {
     }
 
     @Test
+    fun `schema violations use the common field code before registration`() {
+        val requests = mapOf(
+            "first_name" to request().replace("John", " "),
+            "last_name" to request().replace("Doe", ""),
+            "email" to request().replace("john@example.com", "invalid"),
+            "password" to request(password = "Short1"),
+            "password_confirmation" to request(confirmation = ""),
+        )
+        for ((field, body) in requests) {
+            register(body)
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value("APPLICATION.VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.description").value("Request validation failed"))
+                .andExpect(jsonPath("$.details.length()").value(1))
+                .andExpect(jsonPath("$.details[0].code").value("VALIDATION.FAILED"))
+                .andExpect(jsonPath("$.details[0].field_name").value(field))
+                .andExpect(jsonPath("$.details[0].description").value("Field $field is invalid"))
+        }
+        verify(exactly = 0) { service.register(any()) }
+    }
+
+    @Test
+    fun `password meeting schema minimum can fail a higher configured minimum`() {
+        val stricterValidator = authValidator(minLength = 12)
+        every { service.register(any()) } answers {
+            stricterValidator.validate(firstArg())
+            error("Expected password length violation")
+        }
+
+        register(request(password = "Strong1Pass"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("AUTH.PASSWORD_TOO_SHORT"))
+            .andExpect(jsonPath("$.description").value("Password must contain at least 12 characters"))
+            .andExpect(jsonPath("$.details[0].field_name").value("password"))
+            .andExpect(jsonPath("$.details[0].code").value("AUTH.PASSWORD_TOO_SHORT"))
+    }
+
+    @Test
     fun `multiple domain rules reach the client without rejected values`() {
         every { service.register(any()) } answers {
             validator.validate(firstArg())
@@ -91,6 +129,19 @@ class AuthorizationControllerAdviceTest {
         every { service.login(any()) } throws InvalidCredentialsException()
         unauthorized("login", """{"email":"john@example.com","password":"wrong"}""", "AUTH.INVALID_CREDENTIALS")
             .andExpect(jsonPath("$.description").value("Invalid credentials"))
+    }
+
+    @Test
+    fun `wrong account deletion password returns invalid credentials`() {
+        every { currentUser.idOrNull() } returns UUID.randomUUID()
+        every { service.delete(any()) } throws InvalidCredentialsException()
+
+        mvc.perform(delete("/v1/api/auth/account").contentType(APPLICATION_JSON).content("""{"password":"wrong"}"""))
+            .andExpect(status().isUnauthorized)
+            .andExpect(header().string("WWW-Authenticate", "Bearer"))
+            .andExpect(jsonPath("$.code").value("AUTH.INVALID_CREDENTIALS"))
+            .andExpect(jsonPath("$.description").value("Invalid credentials"))
+            .andExpect(jsonPath("$.details").isEmpty)
     }
 
     @Test

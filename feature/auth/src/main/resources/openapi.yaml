@@ -120,31 +120,98 @@ components:
       description: "Токен доступа в формате `Bearer <token>`. `AUTH.UNAUTHORIZED` — нет действительной сессии."
   schemas:
     RegisterRequest:
-      description: "`AUTH.VALIDATION_FAILED` — нарушено несколько правил регистрации. Все нарушения перечислены в `details`."
+      description: >-
+        Сначала Spring проверяет обязательные поля, формат и ограничения схемы.
+        Если эта проверка прошла, сервис нормализует имена и email и проверяет правила регистрации.
+        При нескольких доменных нарушениях возвращается `AUTH.VALIDATION_FAILED` со списком в `details`.
       type: object
       required: [first_name, last_name, email, password, password_confirmation]
       properties:
-        first_name: { type: string, minLength: 1, pattern: '.*\S.*', description: "`AUTH.INVALID_FIRST_NAME` — имя пустое, состоит из пробелов или длиннее 255 символов.", example: Иван }
-        last_name: { type: string, minLength: 1, pattern: '.*\S.*', description: "`AUTH.INVALID_LAST_NAME` — фамилия пустая, состоит из пробелов или длиннее 255 символов.", example: Иванов }
-        email: { type: string, format: email, description: "`AUTH.INVALID_EMAIL` — адрес пустой, некорректный или длиннее 320 символов. `AUTH.EMAIL_ALREADY_EXISTS` — адрес уже зарегистрирован.", example: ivan@example.com }
-        password: { type: string, format: password, minLength: 8, description: "`AUTH.PASSWORD_TOO_SHORT` — длина пароля меньше установленного минимума (по умолчанию 8 символов). `AUTH.PASSWORD_UPPERCASE_REQUIRED` — нет заглавной буквы. `AUTH.PASSWORD_DIGIT_REQUIRED` — нет цифры. `AUTH.PASSWORDS_DO_NOT_MATCH` — подтверждение пустое или не совпадает с паролем.", example: StrongPass1 }
-        password_confirmation: { type: string, format: password, minLength: 1, description: "`AUTH.PASSWORDS_DO_NOT_MATCH` — подтверждение пустое или не совпадает с паролем.", example: StrongPass1 }
+        first_name:
+          type: string
+          minLength: 1
+          pattern: '.*\S.*'
+          description: |
+            - `APPLICATION.VALIDATION_FAILED` — имя пустое или состоит из пробелов.
+            - `AUTH.INVALID_FIRST_NAME` — после удаления крайних пробелов имя длиннее 255 символов.
+          example: Иван
+        last_name:
+          type: string
+          minLength: 1
+          pattern: '.*\S.*'
+          description: |
+            - `APPLICATION.VALIDATION_FAILED` — фамилия пустая или состоит из пробелов.
+            - `AUTH.INVALID_LAST_NAME` — после удаления крайних пробелов фамилия длиннее 255 символов.
+          example: Иванов
+        email:
+          type: string
+          format: email
+          description: |
+            - `APPLICATION.VALIDATION_FAILED` — Spring отклонил формат адреса, например `invalid`.
+            - `AUTH.INVALID_EMAIL` — после проверки Spring адрес пустой, длиннее 320 символов или не прошёл проверку формата в сервисе, например `a@localhost`.
+            - `AUTH.EMAIL_ALREADY_EXISTS` — адрес уже зарегистрирован, включая конфликт при одновременной регистрации.
+          example: ivan@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          description: |
+            - `APPLICATION.VALIDATION_FAILED` — пароль короче 8 символов.
+            - `AUTH.PASSWORD_TOO_SHORT` — пароль содержит не менее 8 символов, но короче настроенного минимума, если он выше 8.
+            - `AUTH.PASSWORD_UPPERCASE_REQUIRED` — нет заглавной буквы.
+            - `AUTH.PASSWORD_DIGIT_REQUIRED` — нет цифры.
+            - `AUTH.PASSWORDS_DO_NOT_MATCH` — пароль и подтверждение различаются. Ошибка относится к `password_confirmation`.
+          example: StrongPass1
+        password_confirmation:
+          type: string
+          format: password
+          minLength: 1
+          description: |
+            - `APPLICATION.VALIDATION_FAILED` — подтверждение пустое.
+            - `AUTH.PASSWORDS_DO_NOT_MATCH` — непустое подтверждение не совпадает с паролем.
+          example: StrongPass1
     LoginRequest:
       type: object
       required: [email, password]
       properties:
-        email: { type: string, format: email, description: "`AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.", example: ivan@example.com }
-        password: { type: string, format: password, minLength: 1, description: "`AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.", example: StrongPass1 }
+        email:
+          type: string
+          format: email
+          description: |
+            - `APPLICATION.VALIDATION_FAILED` — Spring отклонил формат адреса.
+            - `AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.
+          example: ivan@example.com
+        password:
+          type: string
+          format: password
+          minLength: 1
+          description: |
+            - `APPLICATION.VALIDATION_FAILED` — пароль пустой.
+            - `AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.
+          example: StrongPass1
     RefreshRequest:
       type: object
       required: [refresh_token]
       properties:
-        refresh_token: { type: string, minLength: 1, description: "`AUTH.TOKEN_INVALID` — refresh-токен не принят, истёк или отозван.", example: eyJhbGciOiJIUzI1NiJ9... }
+        refresh_token:
+          type: string
+          minLength: 1
+          description: |
+            - `APPLICATION.VALIDATION_FAILED` — токен пустой.
+            - `AUTH.TOKEN_INVALID` — непустой токен не принят, истёк или отозван.
+          example: eyJhbGciOiJIUzI1NiJ9...
     DeleteAccountRequest:
       type: object
       required: [password]
       properties:
-        password: { type: string, format: password, minLength: 1, description: "`AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.", example: StrongPass1 }
+        password:
+          type: string
+          format: password
+          minLength: 1
+          description: |
+            - `APPLICATION.VALIDATION_FAILED` — пароль пустой.
+            - `AUTH.INVALID_CREDENTIALS` — не удалось подтвердить пароль.
+          example: StrongPass1
     TokenResponse:
       type: object
       required: [access_token, refresh_token]
@@ -168,22 +235,22 @@ components:
       properties:
         code: { type: string, pattern: '^[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)+$', description: Stable machine-readable detail code., example: VALIDATION.FAILED }
         field_name: { type: string, description: JSON field with the invalid value, example: email }
-        description: { type: string, description: Field-level error description in English., example: Field email must be a valid email address }
+        description: { type: string, description: Field-level error description in English., example: Field email is invalid }
   responses:
     RegistrationValidation:
       description: |
         Spring сначала проверяет структуру запроса и ограничения схемы. При нарушении возвращается
         `APPLICATION.VALIDATION_FAILED`, а для распознанных полей в `details` указывается `VALIDATION.FAILED`.
-        После этой проверки валидатор регистрации собирает все нарушения доменных правил.
+        Только если проверка Spring прошла, валидатор регистрации собирает все нарушения доменных правил.
         Если нарушено одно правило, его код возвращается и в `code`, и в `details`.
 
-        - `first_name` — `AUTH.INVALID_FIRST_NAME` — имя пустое, состоит из пробелов или длиннее 255 символов.
-        - `last_name` — `AUTH.INVALID_LAST_NAME` — фамилия пустая, состоит из пробелов или длиннее 255 символов.
-        - `email` — `AUTH.INVALID_EMAIL` — адрес пустой, некорректный или длиннее 320 символов.
-        - `password` — `AUTH.PASSWORD_TOO_SHORT` — длина пароля меньше установленного минимума (по умолчанию 8 символов).
+        - `first_name` — `AUTH.INVALID_FIRST_NAME` — имя после нормализации длиннее 255 символов.
+        - `last_name` — `AUTH.INVALID_LAST_NAME` — фамилия после нормализации длиннее 255 символов.
+        - `email` — `AUTH.INVALID_EMAIL` — адрес прошёл проверку Spring, но пустой, длиннее 320 символов или не соответствует формату сервиса.
+        - `password` — `AUTH.PASSWORD_TOO_SHORT` — пароль прошёл проверку 8 символов, но настроенный минимум выше его длины.
         - `password` — `AUTH.PASSWORD_UPPERCASE_REQUIRED` — нет заглавной буквы.
         - `password` — `AUTH.PASSWORD_DIGIT_REQUIRED` — нет цифры.
-        - `password_confirmation` — `AUTH.PASSWORDS_DO_NOT_MATCH` — подтверждение пустое или не совпадает с паролем.
+        - `password_confirmation` — `AUTH.PASSWORDS_DO_NOT_MATCH` — непустое подтверждение не совпадает с паролем.
         - `AUTH.VALIDATION_FAILED` — нарушено несколько правил регистрации. Все нарушения перечислены в `details`.
         - `APPLICATION.VALIDATION_FAILED` — тело запроса отсутствует, не читается или не прошло проверку Spring.
       content:
@@ -200,6 +267,7 @@ components:
             ValidationFailed: { $ref: '#/components/examples/ValidationFailed' }
             ApplicationValidationFailed: { $ref: '#/components/examples/ApplicationValidationFailed' }
             InvalidFields: { $ref: '#/components/examples/InvalidFields' }
+            ShortPassword: { $ref: '#/components/examples/ShortPassword' }
     EmailConflict:
       description: |
         - `email` — `AUTH.EMAIL_ALREADY_EXISTS` — адрес уже зарегистрирован.
@@ -210,7 +278,8 @@ components:
             EmailAlreadyExists: { $ref: '#/components/examples/EmailAlreadyExists' }
     BadRequest:
       description: |
-        - `APPLICATION.VALIDATION_FAILED` — тело запроса отсутствует, не читается или не прошло проверку Spring.
+        - `APPLICATION.VALIDATION_FAILED` — тело отсутствует или не читается (`Request body is invalid`).
+        - `APPLICATION.VALIDATION_FAILED` — Spring отклонил поля запроса (`Request validation failed`). Каждому полю в `details` соответствует `VALIDATION.FAILED`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -218,7 +287,7 @@ components:
             ApplicationValidationFailed: { $ref: '#/components/examples/ApplicationValidationFailed' }
     InvalidCredentials:
       description: |
-        - `password` — `AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.
+        - `email`, `password` — `AUTH.INVALID_CREDENTIALS` — не удалось подтвердить учётные данные.
       headers:
         WWW-Authenticate:
           schema: { type: string, example: Bearer }
@@ -291,12 +360,13 @@ components:
             field_name: email
         timestamp: '2026-09-20T14:25:31Z'
     PasswordTooShort:
+      summary: Настроенный минимум 12 символов, пароль длиной от 8 до 11 символов
       value:
         code: AUTH.PASSWORD_TOO_SHORT
-        description: Password must contain at least 8 characters
+        description: Password must contain at least 12 characters
         details:
           - code: AUTH.PASSWORD_TOO_SHORT
-            description: Password must contain at least 8 characters
+            description: Password must contain at least 12 characters
             field_name: password
         timestamp: '2026-09-20T14:25:31Z'
     PasswordUppercaseRequired:
@@ -382,4 +452,14 @@ components:
           - code: VALIDATION.FAILED
             description: Field email is invalid
             field_name: email
+        timestamp: '2026-09-20T14:25:31Z'
+    ShortPassword:
+      summary: Пароль короче 8 символов
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field password is invalid
+            field_name: password
         timestamp: '2026-09-20T14:25:31Z'

@@ -2,6 +2,9 @@ package com.points.velurebackend.auth.internal.data
 
 import com.points.velurebackend.auth.internal.domain.authorization.AuthUser
 import com.points.velurebackend.auth.internal.domain.authorization.RegistrationInput
+import com.points.velurebackend.auth.internal.errors.EmailAlreadyExistsException
+import org.hibernate.exception.ConstraintViolationException
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -17,7 +20,13 @@ internal class UserDatasource(
 
     @Transactional
     fun createUser(input: RegistrationInput, passwordHash: String): UUID =
-        requireNotNull(userRepository.save(input.toEntity(passwordHash)).id)
+        try {
+            checkNotNull(userRepository.saveAndFlush(input.toEntity(passwordHash)).id)
+        } catch (exception: DataIntegrityViolationException) {
+            val violation = exception.cause as? ConstraintViolationException
+            if (violation?.constraintName != "uk_users_email") throw exception
+            throw EmailAlreadyExistsException(exception)
+        }
 
     @Transactional(readOnly = true)
     fun findByEmail(email: String): AuthUser? = userRepository.findAuthUserByEmail(email)?.toAuthUser()
