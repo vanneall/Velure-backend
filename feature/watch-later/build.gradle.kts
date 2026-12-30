@@ -10,6 +10,7 @@ dependencies {
     implementation(project(":feature:auth"))
     implementation(project(":feature:video"))
     implementation(project(":core:logging"))
+    implementation(project(":core:pagination"))
     implementation(libs.kotlin.logging)
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.security)

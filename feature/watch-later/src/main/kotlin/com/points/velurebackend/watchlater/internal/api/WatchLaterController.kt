@@ -6,6 +6,7 @@ import com.points.velurebackend.core.api.review.UserVideoReview
 import com.points.velurebackend.core.api.review.VideoRatingSummary
 import com.points.velurebackend.core.api.watchhistory.WatchHistoryRegistry
 import com.points.velurebackend.core.api.watchhistory.WatchProgress
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.video.VideoCatalogItem
 import com.points.velurebackend.watchlater.internal.api.generated.WatchLaterApi
 import com.points.velurebackend.watchlater.internal.api.generated.model.WatchLaterListResponse
@@ -24,13 +25,13 @@ internal class WatchLaterController(
 ) : WatchLaterApi {
 
     override fun getApiV1WatchLater(
-        page: Int,
-        size: Int,
+        limit: Int,
+        offset: Int,
         query: String?,
         genre: String?
     ): ResponseEntity<WatchLaterListResponse> {
         val userId = currentUser.requireId()
-        val videos = watchLater.getVideos(userId, page, size, query, genre)
+        val videos = watchLater.getVideos(userId, OffsetPagination.build(limit, offset), query, genre)
         if (videos.isEmpty()) return ResponseEntity.ok(WatchLaterListResponse(items = emptyList()))
 
         val videoIds = videos.map(VideoCatalogItem::id)

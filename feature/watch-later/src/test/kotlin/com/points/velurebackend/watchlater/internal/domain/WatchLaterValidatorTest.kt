@@ -14,29 +14,26 @@ class WatchLaterValidatorTest {
     private val validator = WatchLaterValidator()
 
     @Test
-    fun `valid boundaries and empty pagination`() {
-        validator.validateFilters(100, "q".repeat(255), "g".repeat(100))
-        validator.validateFilters(0)
-        validator.validateFilters(Int.MIN_VALUE)
+    fun `valid filter boundaries`() {
+        validator.validateFilters("q".repeat(255), "g".repeat(100))
+        validator.validateFilters()
     }
 
     @Test
     fun `individual filters report their own reason`() {
-        assertField("size", WatchLaterErrorCode.INVALID_SIZE) { validator.validateFilters(101) }
-        assertField("query", WatchLaterErrorCode.QUERY_TOO_LONG) { validator.validateFilters(1, "q".repeat(256)) }
-        assertField("genre", WatchLaterErrorCode.GENRE_TOO_LONG) { validator.validateFilters(1, genre = "g".repeat(101)) }
+        assertField("query", WatchLaterErrorCode.QUERY_TOO_LONG) { validator.validateFilters("q".repeat(256)) }
+        assertField("genre", WatchLaterErrorCode.GENRE_TOO_LONG) { validator.validateFilters(genre = "g".repeat(101)) }
     }
 
     @Test
     fun `all invalid filters are included once in request order`() {
         val error = assertFailsWith<WatchLaterValidationException> {
-            validator.validateFilters(101, "q".repeat(256), "g".repeat(101))
+            validator.validateFilters("q".repeat(256), "g".repeat(101))
         }
         assertSame(WatchLaterErrorHost, error.errorHost)
         assertEquals("WATCH_LATER.INVALID_REQUEST", ErrorCodeFactory.create(error.errorHost, error.errorCode))
         assertEquals("Watch later request validation failed", error.message)
         assertEquals(listOf(
-            WatchLaterFieldError("size", WatchLaterErrorCode.INVALID_SIZE),
             WatchLaterFieldError("query", WatchLaterErrorCode.QUERY_TOO_LONG),
             WatchLaterFieldError("genre", WatchLaterErrorCode.GENRE_TOO_LONG),
         ), error.fieldErrors)

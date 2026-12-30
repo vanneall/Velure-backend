@@ -13,6 +13,7 @@ import org.hamcrest.Matchers.endsWith
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.springframework.aop.framework.ProxyFactory
@@ -65,7 +66,7 @@ class WatchHistoryControllerTest {
     }
 
     private fun invalidFilters() = get(path)
-        .param("limit", "101")
+        .param("limit", "0")
         .param("query", "q".repeat(256))
         .param("genre", "g".repeat(101))
 
@@ -86,34 +87,33 @@ class WatchHistoryControllerTest {
             .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
             .andExpect(jsonPath("$.code").value("WATCH_HISTORY.INVALID_REQUEST"))
             .andExpect(jsonPath("$.description").value("Watch history request validation failed"))
-            .andExpect(jsonPath("$.details.length()").value(3))
-            .andExpect(jsonPath("$.details[0].field_name").value("limit"))
-            .andExpect(jsonPath("$.details[0].code").value("WATCH_HISTORY.INVALID_LIMIT"))
-            .andExpect(jsonPath("$.details[0].description").value("Limit must not exceed 100"))
-            .andExpect(jsonPath("$.details[1].field_name").value("query"))
-            .andExpect(jsonPath("$.details[1].code").value("WATCH_HISTORY.QUERY_TOO_LONG"))
-            .andExpect(jsonPath("$.details[2].field_name").value("genre"))
-            .andExpect(jsonPath("$.details[2].code").value("WATCH_HISTORY.GENRE_TOO_LONG"))
+            .andExpect(jsonPath("$.details.length()").value(2))
+            .andExpect(jsonPath("$.details[0].field_name").value("query"))
+            .andExpect(jsonPath("$.details[0].code").value("WATCH_HISTORY.QUERY_TOO_LONG"))
+            .andExpect(jsonPath("$.details[1].field_name").value("genre"))
+            .andExpect(jsonPath("$.details[1].code").value("WATCH_HISTORY.GENRE_TOO_LONG"))
             .andExpect(jsonPath("$.timestamp").value(endsWith("Z")))
         verifyNoInteractions(repository, videos)
     }
 
     @Test
-    fun `empty pagination skips downstream lookups`() {
+    fun `pagination defaults and clamped limits reach the repository with exact offsets`() {
         for (route in listOf(path, "$path/continue")) {
-            for ((limit, offset) in listOf(20 to -1, -1 to 5, -1 to -1, 0 to 1)) {
-                mvc.perform(get(route).param("limit", limit.toString()).param("offset", offset.toString()))
-                    .andExpect(status().isOk)
-                    .andExpect(jsonPath("$.items").isEmpty)
-            }
+            mvc.perform(get(route)).andExpect(status().isOk)
+            mvc.perform(get(route).param("limit", "101").param("offset", "35"))
+                .andExpect(status().isOk)
         }
-        verifyNoInteractions(repository, videos, watchLater, reviews)
+        verify(repository).findVideoIds(userId, 20, 0)
+        verify(repository).findVideoIds(userId, 100, 35)
+        verify(repository).findContinueVideoIds(userId, 20, 0)
+        verify(repository).findContinueVideoIds(userId, 100, 35)
     }
 
     @Test
-    fun `invalid pagination type and oversized limit are rejected`() {
+    fun `invalid pagination is rejected before repository access`() {
+        val invalid = listOf("limit" to "0", "limit" to "-1", "offset" to "-1", "limit" to "abc", "offset" to "abc")
         for (route in listOf(path, "$path/continue")) {
-            for ((field, value) in listOf("limit" to "101", "limit" to "abc", "offset" to "abc")) {
+            for ((field, value) in invalid) {
                 mvc.perform(get(route).param(field, value))
                     .andExpect(status().isBadRequest)
                     .andExpect(jsonPath("$.code").value("APPLICATION.VALIDATION_FAILED"))

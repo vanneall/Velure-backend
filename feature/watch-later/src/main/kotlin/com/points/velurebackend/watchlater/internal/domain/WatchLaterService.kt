@@ -2,11 +2,11 @@ package com.points.velurebackend.watchlater.internal.domain
 
 import com.points.velurebackend.core.api.watchlater.WatchLaterRegistry
 import com.points.velurebackend.core.logging.Loggable
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.video.VideoCatalog
 import com.points.velurebackend.video.VideoCatalogItem
 import com.points.velurebackend.watchlater.internal.data.WatchLaterRepository
 import com.points.velurebackend.watchlater.internal.errors.WatchLaterVideoNotFoundException
-import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.Locale
@@ -43,28 +43,26 @@ internal class WatchLaterService(
     @Transactional(readOnly = true)
     fun getVideos(
         userId: UUID,
-        page: Int,
-        size: Int,
+        pagination: OffsetPagination,
         query: String?,
         genre: String?
     ): List<VideoCatalogItem> {
         val normalizedQuery = normalize(query)
         val normalizedGenre = normalize(genre)
 
-        validator.validateFilters(size, normalizedQuery, normalizedGenre)
-        if (page < 0 || size <= 0) return emptyList()
+        validator.validateFilters(normalizedQuery, normalizedGenre)
 
-        val pageable = PageRequest.of(page, size)
+        val (limit, offset) = pagination
         val videoIds = when {
             normalizedQuery != null && normalizedGenre != null ->
-                repository.searchVideoIdsByGenre(userId, normalizedQuery, normalizedGenre, pageable)
-            normalizedQuery != null -> repository.searchVideoIds(userId, normalizedQuery, pageable)
-            normalizedGenre != null -> repository.findVideoIdsByGenre(userId, normalizedGenre, pageable)
-            else -> repository.findVideoIds(userId, pageable)
+                repository.searchVideoIdsByGenre(userId, normalizedQuery, normalizedGenre, limit, offset)
+            normalizedQuery != null -> repository.searchVideoIds(userId, normalizedQuery, limit, offset)
+            normalizedGenre != null -> repository.findVideoIdsByGenre(userId, normalizedGenre, limit, offset)
+            else -> repository.findVideoIds(userId, limit, offset)
         }
         if (videoIds.isEmpty()) return emptyList()
         val result = videos.findByIds(videoIds)
-        logger.debug { "Watch later listed: user_id=$userId, page=$page, size=$size, result_count=${result.size}" }
+        logger.debug { "Watch later listed: user_id=$userId, limit=$limit, offset=$offset, result_count=${result.size}" }
         return result
     }
 

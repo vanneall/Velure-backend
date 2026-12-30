@@ -17,14 +17,12 @@ paths:
       parameters:
         - name: limit
           in: query
-          required: false
-          description: 'При значении 0 или меньше список пуст. Неверный формат или значение больше 100 — `APPLICATION.VALIDATION_FAILED`. При проверке в сервисе превышение лимита даёт `WATCH_HISTORY.INVALID_LIMIT` в details.'
-          schema: { type: integer, maximum: 100, default: 20 }
+          description: Максимальное количество записей в ответе. Сервер ограничивает выборку 100 записями.
+          schema: { type: integer, minimum: 1, default: 20 }
         - name: offset
           in: query
-          required: false
-          description: 'При отрицательном смещении список пуст. Неверный формат — `APPLICATION.VALIDATION_FAILED`.'
-          schema: { type: integer, default: 0 }
+          description: Количество записей, которые нужно пропустить.
+          schema: { type: integer, minimum: 0, default: 0 }
         - name: query
           in: query
           required: false
@@ -64,16 +62,12 @@ paths:
       parameters:
         - name: limit
           in: query
-          required: false
-          description: 'При значении 0 или меньше список пуст. Неверный формат или значение больше 100 — `APPLICATION.VALIDATION_FAILED`. При проверке в сервисе превышение лимита даёт `WATCH_HISTORY.INVALID_LIMIT` в details.'
-          schema: { type: integer, maximum: 100, default: 20 }
-          example: 10
+          description: Максимальное количество записей в ответе. Сервер ограничивает выборку 100 записями.
+          schema: { type: integer, minimum: 1, default: 20 }
         - name: offset
           in: query
-          required: false
-          description: 'При отрицательном смещении список пуст. Неверный формат — `APPLICATION.VALIDATION_FAILED`.'
-          schema: { type: integer, default: 0 }
-          example: 0
+          description: Количество записей, которые нужно пропустить.
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         '200':
           description: Начатые фильмы, отсортированные по последнему просмотру.
@@ -232,8 +226,7 @@ components:
   responses:
     InvalidFilters:
       description: |
-        - `APPLICATION.VALIDATION_FAILED` — неверный формат limit или offset, limit больше 100, query длиннее 255 или genre длиннее 100 символов. Код поля — `VALIDATION.FAILED`.
-        - `WATCH_HISTORY.INVALID_REQUEST` — `WATCH_HISTORY.INVALID_LIMIT` для limit больше 100.
+        - `APPLICATION.VALIDATION_FAILED` — неверный формат параметров, `limit` меньше 1 или `offset` меньше 0, query длиннее 255 или genre длиннее 100 символов. Код поля — `VALIDATION.FAILED`.
         - `WATCH_HISTORY.INVALID_REQUEST` — `WATCH_HISTORY.QUERY_TOO_LONG` для query длиннее 255 и `WATCH_HISTORY.GENRE_TOO_LONG` для genre длиннее 100 символов. Все нарушения перечислены в details.
       content:
         application/json:
@@ -241,21 +234,18 @@ components:
           examples:
             InvalidOffset: { $ref: '#/components/examples/InvalidOffset' }
             FilterFields: { $ref: '#/components/examples/FilterFields' }
-            LimitExceeded: { $ref: '#/components/examples/LimitExceeded' }
             LongQuery: { $ref: '#/components/examples/LongQuery' }
             LongGenre: { $ref: '#/components/examples/LongGenre' }
             MultipleFilters: { $ref: '#/components/examples/MultipleFilters' }
     InvalidPagination:
       description: |
-        - `APPLICATION.VALIDATION_FAILED` — неверный формат limit или offset либо limit больше 100. Код поля — `VALIDATION.FAILED`.
-        - `WATCH_HISTORY.INVALID_REQUEST` — `WATCH_HISTORY.INVALID_LIMIT` для limit больше 100.
+        - `APPLICATION.VALIDATION_FAILED` — неверный формат параметров, `limit` меньше 1 или `offset` меньше 0. Код поля — `VALIDATION.FAILED`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
           examples:
             InvalidOffset: { $ref: '#/components/examples/InvalidOffset' }
             InvalidLimit: { $ref: '#/components/examples/InvalidLimit' }
-            LimitExceeded: { $ref: '#/components/examples/LimitExceeded' }
     InvalidVideoId:
       description: |
         - `APPLICATION.VALIDATION_FAILED` — неверный UUID videoId. В details поле video_id с кодом `VALIDATION.FAILED`.
@@ -328,15 +318,6 @@ components:
             description: Field genre is invalid
             field_name: genre
         timestamp: '2026-09-20T14:25:31Z'
-    LimitExceeded:
-      value:
-        code: WATCH_HISTORY.INVALID_REQUEST
-        description: Limit must not exceed 100
-        details:
-          - code: WATCH_HISTORY.INVALID_LIMIT
-            description: Limit must not exceed 100
-            field_name: limit
-        timestamp: '2026-09-20T14:25:31Z'
     LongQuery:
       value:
         code: WATCH_HISTORY.INVALID_REQUEST
@@ -360,9 +341,6 @@ components:
         code: WATCH_HISTORY.INVALID_REQUEST
         description: Watch history request validation failed
         details:
-          - code: WATCH_HISTORY.INVALID_LIMIT
-            description: Limit must not exceed 100
-            field_name: limit
           - code: WATCH_HISTORY.QUERY_TOO_LONG
             description: Search query is too long
             field_name: query

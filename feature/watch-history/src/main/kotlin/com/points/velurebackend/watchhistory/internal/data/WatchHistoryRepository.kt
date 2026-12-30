@@ -1,7 +1,5 @@
 package com.points.velurebackend.watchhistory.internal.data
 
-import org.springframework.data.domain.Pageable
-import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -74,10 +72,15 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
             SELECT history.video_id FROM user_watch_history history
             WHERE history.user_id = :userId
             ORDER BY history.updated_at DESC, history.video_id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
-    fun findVideoIds(@Param("userId") userId: UUID, pageable: Pageable): Slice<UUID>
+    fun findVideoIds(
+        @Param("userId") userId: UUID,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<UUID>
 
     @Query(
         value = """
@@ -88,10 +91,15 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
               AND history.completed = false
               AND video.status = 'READY'
             ORDER BY history.updated_at DESC, history.video_id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
-    fun findContinueVideoIds(@Param("userId") userId: UUID, pageable: Pageable): Slice<UUID>
+    fun findContinueVideoIds(
+        @Param("userId") userId: UUID,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<UUID>
 
     @Query(
         value = """
@@ -106,14 +114,16 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
                 word_similarity(:query, lower(video.title)) DESC,
                 history.updated_at DESC,
                 history.video_id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
     fun searchVideoIds(
         @Param("userId") userId: UUID,
         @Param("query") query: String,
-        pageable: Pageable
-    ): Slice<UUID>
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<UUID>
 
     @Query(
         value = """
@@ -125,14 +135,16 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
                   WHERE video_genre.video_id = history.video_id AND lower(genre.name) = :genre
               )
             ORDER BY history.updated_at DESC, history.video_id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
     fun findVideoIdsByGenre(
         @Param("userId") userId: UUID,
         @Param("genre") genre: String,
-        pageable: Pageable
-    ): Slice<UUID>
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<UUID>
 
     @Query(
         value = """
@@ -152,6 +164,7 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
                 word_similarity(:query, lower(video.title)) DESC,
                 history.updated_at DESC,
                 history.video_id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
@@ -159,6 +172,7 @@ internal interface WatchHistoryRepository : JpaRepository<WatchHistoryEntity, Wa
         @Param("userId") userId: UUID,
         @Param("query") query: String,
         @Param("genre") genre: String,
-        pageable: Pageable
-    ): Slice<UUID>
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<UUID>
 }

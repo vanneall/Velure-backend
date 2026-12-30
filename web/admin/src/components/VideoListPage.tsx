@@ -82,11 +82,8 @@ export function VideoListPage({
       const cachedPage = pageCache.current.get(cacheKey);
       if (cachedPage) return cachedPage;
 
-      const response = watchLaterOnly
-        ? await getWatchLaterVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre)
-        : watchHistoryOnly
-          ? await getWatchHistoryVideos(pageNumber * PAGE_SIZE, PAGE_SIZE, debouncedQuery, selectedGenre)
-          : await getVideos(PAGE_SIZE, pageNumber * PAGE_SIZE, debouncedQuery, selectedGenre);
+      const fetchVideos = watchLaterOnly ? getWatchLaterVideos : watchHistoryOnly ? getWatchHistoryVideos : getVideos;
+      const response = await fetchVideos(PAGE_SIZE, pageNumber * PAGE_SIZE, debouncedQuery, selectedGenre);
       pageCache.current.set(cacheKey, response.items);
       return response.items;
     }

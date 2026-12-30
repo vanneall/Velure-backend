@@ -16,16 +16,14 @@ paths:
       tags: [WatchLater]
       security: [{ bearerAuth: [] }]
       parameters:
-        - name: page
+        - name: limit
           in: query
-          required: false
-          description: 'При отрицательном номере страницы список пуст. Неверный формат — `APPLICATION.VALIDATION_FAILED`.'
-          schema: { type: integer, default: 0 }
-        - name: size
+          description: Максимальное количество записей в ответе. Сервер ограничивает выборку 100 записями.
+          schema: { type: integer, minimum: 1, default: 20 }
+        - name: offset
           in: query
-          required: false
-          description: 'При размере страницы 0 или меньше список пуст. Неверный формат или значение больше 100 — `APPLICATION.VALIDATION_FAILED`. Превышение лимита в сервисе — `WATCH_LATER.INVALID_SIZE` в details.'
-          schema: { type: integer, maximum: 100, default: 20 }
+          description: Количество записей, которые нужно пропустить.
+          schema: { type: integer, minimum: 0, default: 0 }
         - name: query
           in: query
           required: false
@@ -187,16 +185,14 @@ components:
   responses:
     InvalidFilters:
       description: |
-        - `APPLICATION.VALIDATION_FAILED` — неверный формат size или page, size больше 100, query длиннее 255 или genre длиннее 100 символов. Код поля — `VALIDATION.FAILED`.
-        - `WATCH_LATER.INVALID_REQUEST` — `WATCH_LATER.INVALID_SIZE` для size больше 100.
+        - `APPLICATION.VALIDATION_FAILED` — неверный формат параметров, `limit` меньше 1 или `offset` меньше 0, query длиннее 255 или genre длиннее 100 символов. Код поля — `VALIDATION.FAILED`.
         - `WATCH_LATER.INVALID_REQUEST` — `WATCH_LATER.QUERY_TOO_LONG` для query длиннее 255 и `WATCH_LATER.GENRE_TOO_LONG` для genre длиннее 100 символов. Все нарушения перечислены в details.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
           examples:
-            InvalidPage: { $ref: '#/components/examples/InvalidPage' }
+            InvalidOffset: { $ref: '#/components/examples/InvalidOffset' }
             FilterFields: { $ref: '#/components/examples/FilterFields' }
-            SizeExceeded: { $ref: '#/components/examples/SizeExceeded' }
             LongQuery: { $ref: '#/components/examples/LongQuery' }
             LongGenre: { $ref: '#/components/examples/LongGenre' }
             MultipleFilters: { $ref: '#/components/examples/MultipleFilters' }
@@ -236,14 +232,14 @@ components:
           examples:
             InternalError: { $ref: '#/components/examples/InternalError' }
   examples:
-    InvalidPage:
+    InvalidOffset:
       value:
         code: APPLICATION.VALIDATION_FAILED
         description: Request validation failed
         details:
           - code: VALIDATION.FAILED
-            description: Field page is invalid
-            field_name: page
+            description: Field offset is invalid
+            field_name: offset
         timestamp: '2026-09-20T14:25:31Z'
     FilterFields:
       value:
@@ -251,23 +247,14 @@ components:
         description: Request validation failed
         details:
           - code: VALIDATION.FAILED
-            description: Field size is invalid
-            field_name: size
+            description: Field limit is invalid
+            field_name: limit
           - code: VALIDATION.FAILED
             description: Field query is invalid
             field_name: query
           - code: VALIDATION.FAILED
             description: Field genre is invalid
             field_name: genre
-        timestamp: '2026-09-20T14:25:31Z'
-    SizeExceeded:
-      value:
-        code: WATCH_LATER.INVALID_REQUEST
-        description: Size must not exceed 100
-        details:
-          - code: WATCH_LATER.INVALID_SIZE
-            description: Size must not exceed 100
-            field_name: size
         timestamp: '2026-09-20T14:25:31Z'
     LongQuery:
       value:
@@ -292,9 +279,6 @@ components:
         code: WATCH_LATER.INVALID_REQUEST
         description: Watch later request validation failed
         details:
-          - code: WATCH_LATER.INVALID_SIZE
-            description: Size must not exceed 100
-            field_name: size
           - code: WATCH_LATER.QUERY_TOO_LONG
             description: Search query is too long
             field_name: query

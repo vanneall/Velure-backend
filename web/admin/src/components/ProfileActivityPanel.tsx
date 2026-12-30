@@ -48,8 +48,8 @@ export function ProfileActivityPanel({
     setLoading(true);
     setError("");
     void Promise.all([
-      getWatchHistoryVideos(0, HISTORY_PAGE_SIZE),
-      getWatchLaterVideos(0, 100),
+      getWatchHistoryVideos(HISTORY_PAGE_SIZE, 0),
+      getWatchLaterVideos(100, 0),
       getUserRatingStatistics(),
       getUserRatings(10, 0),
     ]).then(([history, watchLater, statistics, ratings]) => {
@@ -72,7 +72,7 @@ export function ProfileActivityPanel({
     loadingHistoryRef.current = true;
     setLoadingMoreHistory(true);
     try {
-      const response = await getWatchHistoryVideos(nextOffset, HISTORY_PAGE_SIZE);
+      const response = await getWatchHistoryVideos(HISTORY_PAGE_SIZE, nextOffset);
       setActivity((current) => current ? {
         ...current,
         recentlyViewed: [...current.recentlyViewed, ...response.items.filter(

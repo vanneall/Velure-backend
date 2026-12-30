@@ -1,5 +1,6 @@
 package com.points.velurebackend.watchhistory.internal.domain
 
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.video.VideoCatalog
 import com.points.velurebackend.video.VideoCatalogItem
 import com.points.velurebackend.watchhistory.internal.data.WatchHistoryEntity
@@ -17,7 +18,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -25,8 +25,6 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.data.domain.Pageable
-import org.springframework.data.domain.SliceImpl
 
 class WatchHistoryServiceTest {
 
@@ -83,7 +81,7 @@ class WatchHistoryServiceTest {
     fun `continue videos preserve recent viewing order`() {
         val olderVideoId = UUID.randomUUID()
         val videoIds = listOf(VIDEO_ID, olderVideoId)
-        whenever(repository.findContinueVideoIds(eq(USER_ID), org.mockito.kotlin.any())).thenReturn(SliceImpl(videoIds))
+        whenever(repository.findContinueVideoIds(USER_ID, 20, 7)).thenReturn(videoIds)
         whenever(repository.findProgress(USER_ID, videoIds)).thenReturn(videoIds.mapIndexed { index, videoId ->
             WatchHistoryEntity(
                 id = WatchHistoryId(USER_ID, videoId),
@@ -106,7 +104,7 @@ class WatchHistoryServiceTest {
             )
         })
 
-        val result = service.getContinueVideos(USER_ID, 20, 0)
+        val result = service.getContinueVideos(USER_ID, OffsetPagination.build(20, 7))
 
         assertEquals(videoIds, result.map { it.video.id })
         assertEquals(listOf(1L, 2L), result.map { it.progress.positionSeconds })
@@ -131,19 +129,9 @@ class WatchHistoryServiceTest {
     @Test
     fun `invalid filters stop lookup and keep all details`() {
         val error = assertFailsWith<WatchHistoryValidationException> {
-            service.getVideos(USER_ID, 101, 0, "q".repeat(256), "g".repeat(101))
+            service.getVideos(USER_ID, OffsetPagination.build(20, 0), "q".repeat(256), "g".repeat(101))
         }
-        assertEquals(listOf("limit", "query", "genre"), error.fieldErrors.map { it.fieldName })
-        assertFailsWith<WatchHistoryValidationException> { service.getContinueVideos(USER_ID, 101, 0) }
-        verifyNoInteractions(repository, videos)
-    }
-
-    @Test
-    fun `empty pagination skips both queries`() {
-        for ((limit, offset) in listOf(20 to -1, -1 to 5, -1 to -1, 0 to 1)) {
-            assertTrue(service.getVideos(USER_ID, limit, offset, null, null).isEmpty())
-            assertTrue(service.getContinueVideos(USER_ID, limit, offset).isEmpty())
-        }
+        assertEquals(listOf("query", "genre"), error.fieldErrors.map { it.fieldName })
         verifyNoInteractions(repository, videos)
     }
 
@@ -164,14 +152,10 @@ class WatchHistoryServiceTest {
 
     @Test
     fun `valid filters preserve the exact offset and limit`() {
-        val page = argumentCaptor<Pageable>()
-        whenever(repository.searchVideoIdsByGenre(eq(USER_ID), eq("film"), eq("drama"), page.capture()))
-            .thenReturn(SliceImpl(emptyList()))
+        val pagination = OffsetPagination.build(100, 7)
+        assertTrue(service.getVideos(USER_ID, pagination, " Film ", " Drama ").isEmpty())
 
-        assertTrue(service.getVideos(USER_ID, 100, 7, " Film ", " Drama ").isEmpty())
-
-        assertEquals(7L, page.firstValue.offset)
-        assertEquals(100, page.firstValue.pageSize)
+        verify(repository).searchVideoIdsByGenre(USER_ID, "film", "drama", 100, 7)
     }
 
     private fun prepareVideo(durationSeconds: Long, savedPosition: Long, completed: Boolean) {

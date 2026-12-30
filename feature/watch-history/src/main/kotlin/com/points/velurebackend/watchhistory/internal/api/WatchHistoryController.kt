@@ -1,5 +1,6 @@
 package com.points.velurebackend.watchhistory.internal.api
 
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.auth.CurrentUserProvider
 import com.points.velurebackend.core.api.review.ReviewRegistry
 import com.points.velurebackend.core.api.review.UserVideoReview
@@ -32,13 +33,13 @@ internal class WatchHistoryController(
         genre: String?
     ): ResponseEntity<WatchHistoryListResponse> {
         val userId = currentUser.requireId()
-        val items = history.getVideos(userId, limit, offset, query, genre)
+        val items = history.getVideos(userId, OffsetPagination.build(limit, offset), query, genre)
         return toListResponse(userId, items)
     }
 
     override fun getApiV1WatchHistoryContinue(limit: Int, offset: Int): ResponseEntity<WatchHistoryListResponse> {
         val userId = currentUser.requireId()
-        val items = history.getContinueVideos(userId, limit, offset)
+        val items = history.getContinueVideos(userId, OffsetPagination.build(limit, offset))
         return toListResponse(userId, items)
     }
 

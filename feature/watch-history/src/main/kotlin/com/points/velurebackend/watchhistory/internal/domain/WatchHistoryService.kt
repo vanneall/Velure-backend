@@ -4,15 +4,13 @@ import com.points.velurebackend.core.api.watchhistory.WatchHistoryRegistry
 import com.points.velurebackend.core.api.watchhistory.WatchHistoryStatistics
 import com.points.velurebackend.core.api.watchhistory.WatchProgress
 import com.points.velurebackend.core.logging.Loggable
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.video.VideoCatalog
 import com.points.velurebackend.video.VideoCatalogItem
 import com.points.velurebackend.watchhistory.internal.data.WatchHistoryEntity
 import com.points.velurebackend.watchhistory.internal.data.WatchHistoryId
 import com.points.velurebackend.watchhistory.internal.data.WatchHistoryRepository
 import com.points.velurebackend.watchhistory.internal.errors.WatchHistoryVideoNotFoundException
-import org.springframework.data.domain.Pageable
-import org.springframework.data.domain.Slice
-import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.Locale
@@ -65,25 +63,22 @@ internal class WatchHistoryService(
     @Transactional(readOnly = true)
     fun getVideos(
         userId: UUID,
-        limit: Int,
-        offset: Int,
+        pagination: OffsetPagination,
         query: String?,
         genre: String?
     ): List<WatchHistoryItem> {
         val normalizedQuery = normalize(query)
         val normalizedGenre = normalize(genre)
-        validator.validateFilters(limit, normalizedQuery, normalizedGenre)
-        if (offset < 0 || limit <= 0) return emptyList()
+        validator.validateFilters(normalizedQuery, normalizedGenre)
 
-        val pageable = OffsetLimitPageable(offset = offset, limit = limit)
-        val videoIdSlice: Slice<UUID> = when {
+        val (limit, offset) = pagination
+        val videoIds = when {
             normalizedQuery != null && normalizedGenre != null ->
-                repository.searchVideoIdsByGenre(userId, normalizedQuery, normalizedGenre, pageable)
-            normalizedQuery != null -> repository.searchVideoIds(userId, normalizedQuery, pageable)
-            normalizedGenre != null -> repository.findVideoIdsByGenre(userId, normalizedGenre, pageable)
-            else -> repository.findVideoIds(userId, pageable)
+                repository.searchVideoIdsByGenre(userId, normalizedQuery, normalizedGenre, limit, offset)
+            normalizedQuery != null -> repository.searchVideoIds(userId, normalizedQuery, limit, offset)
+            normalizedGenre != null -> repository.findVideoIdsByGenre(userId, normalizedGenre, limit, offset)
+            else -> repository.findVideoIds(userId, limit, offset)
         }
-        val videoIds = videoIdSlice.content
         val progress = findProgress(userId, videoIds)
         val items = videos.findByIds(videoIds).mapNotNull { video ->
             progress[video.id]?.let { WatchHistoryItem(video, it) }
@@ -93,11 +88,8 @@ internal class WatchHistoryService(
     }
 
     @Transactional(readOnly = true)
-    fun getContinueVideos(userId: UUID, limit: Int, offset: Int): List<WatchHistoryItem> {
-        validator.validateFilters(limit)
-        if (offset < 0 || limit <= 0) return emptyList()
-
-        val videoIds = repository.findContinueVideoIds(userId, OffsetLimitPageable(offset, limit)).content
+    fun getContinueVideos(userId: UUID, pagination: OffsetPagination): List<WatchHistoryItem> {
+        val videoIds = repository.findContinueVideoIds(userId, pagination.limit, pagination.offset)
         val progress = findProgress(userId, videoIds)
         val videosById = videos.findByIds(videoIds).associateBy(VideoCatalogItem::id)
         return videoIds.mapNotNull { videoId ->
@@ -139,22 +131,6 @@ internal class WatchHistoryService(
     private companion object {
         const val COMPLETION_PERCENT = 98L
     }
-}
-
-private data class OffsetLimitPageable(
-    private val offset: Int,
-    private val limit: Int,
-    private val sort: Sort = Sort.unsorted()
-) : Pageable {
-    override fun getPageNumber(): Int = offset / limit
-    override fun getPageSize(): Int = limit
-    override fun getOffset(): Long = offset.toLong()
-    override fun getSort(): Sort = sort
-    override fun next(): Pageable = OffsetLimitPageable(offset + limit, limit, sort)
-    override fun previousOrFirst(): Pageable = if (hasPrevious()) OffsetLimitPageable(offset - limit, limit, sort) else first()
-    override fun first(): Pageable = OffsetLimitPageable(0, limit, sort)
-    override fun withPage(pageNumber: Int): Pageable = OffsetLimitPageable(pageNumber * limit, limit, sort)
-    override fun hasPrevious(): Boolean = offset > 0
 }
 
 internal data class WatchHistoryItem(

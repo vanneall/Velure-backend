@@ -14,12 +14,11 @@ class WatchHistoryValidatorTest {
     private val validator = WatchHistoryValidator()
 
     @Test
-    fun `valid boundaries and empty pagination`() {
+    fun `valid filter boundaries`() {
         validator.validatePosition(0)
         validator.validatePosition(Long.MAX_VALUE)
-        validator.validateFilters(100, "q".repeat(255), "g".repeat(100))
-        validator.validateFilters(0)
-        validator.validateFilters(Int.MIN_VALUE)
+        validator.validateFilters("q".repeat(255), "g".repeat(100))
+        validator.validateFilters()
     }
 
     @Test
@@ -29,21 +28,19 @@ class WatchHistoryValidatorTest {
 
     @Test
     fun `individual filters report their own reason`() {
-        assertField("limit", WatchHistoryErrorCode.INVALID_LIMIT) { validator.validateFilters(101) }
-        assertField("query", WatchHistoryErrorCode.QUERY_TOO_LONG) { validator.validateFilters(1, "q".repeat(256)) }
-        assertField("genre", WatchHistoryErrorCode.GENRE_TOO_LONG) { validator.validateFilters(1, genre = "g".repeat(101)) }
+        assertField("query", WatchHistoryErrorCode.QUERY_TOO_LONG) { validator.validateFilters("q".repeat(256)) }
+        assertField("genre", WatchHistoryErrorCode.GENRE_TOO_LONG) { validator.validateFilters(genre = "g".repeat(101)) }
     }
 
     @Test
     fun `all invalid filters are included once in request order`() {
         val error = assertFailsWith<WatchHistoryValidationException> {
-            validator.validateFilters(101, "q".repeat(256), "g".repeat(101))
+            validator.validateFilters("q".repeat(256), "g".repeat(101))
         }
         assertSame(WatchHistoryErrorHost, error.errorHost)
         assertEquals("WATCH_HISTORY.INVALID_REQUEST", ErrorCodeFactory.create(error.errorHost, error.errorCode))
         assertEquals("Watch history request validation failed", error.message)
         assertEquals(listOf(
-            WatchHistoryFieldError("limit", WatchHistoryErrorCode.INVALID_LIMIT),
             WatchHistoryFieldError("query", WatchHistoryErrorCode.QUERY_TOO_LONG),
             WatchHistoryFieldError("genre", WatchHistoryErrorCode.GENRE_TOO_LONG),
         ), error.fieldErrors)

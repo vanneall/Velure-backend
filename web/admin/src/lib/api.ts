@@ -314,12 +314,12 @@ export function getRecentTeasers(limit = 10, offset = 0): Promise<{ items: Tease
 }
 
 export function getWatchLaterVideos(
-  page: number,
-  size: number,
+  limit: number,
+  offset: number,
   query = "",
   genre = "",
 ): Promise<VideoListResponse> {
-  const parameters = videoListParameters(page, size, query, genre);
+  const parameters = videoListParameters(limit, offset, query, genre);
   return apiRequest<VideoListResponse>(
     `/api/v1/watch-later?${parameters.toString()}`,
   );
@@ -338,20 +338,18 @@ export function clearWatchLater(): Promise<void> {
 }
 
 export function getWatchHistoryVideos(
-  offset: number,
   limit: number,
+  offset: number,
   query = "",
   genre = "",
 ): Promise<VideoListResponse> {
-  const parameters = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  if (query) parameters.set("query", query.toLowerCase());
-  if (genre) parameters.set("genre", genre.toLowerCase());
+  const parameters = videoListParameters(limit, offset, query, genre);
   return apiRequest<VideoListResponse>(
     `/api/v1/watch-history?${parameters.toString()}`,
   );
 }
 
-export function getContinueWatchingVideos(offset = 0, limit = 20): Promise<VideoListResponse> {
+export function getContinueWatchingVideos(limit = 20, offset = 0): Promise<VideoListResponse> {
   const parameters = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   return apiRequest<VideoListResponse>(`/api/v1/watch-history/continue?${parameters.toString()}`);
 }
@@ -384,12 +382,12 @@ export function clearWatchHistory(): Promise<void> {
 }
 
 function videoListParameters(
-  page: number,
-  size: number,
+  limit: number,
+  offset: number,
   query: string,
   genre: string,
 ): URLSearchParams {
-  const parameters = new URLSearchParams({ page: String(page), size: String(size) });
+  const parameters = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   if (query) parameters.set("query", query.toLowerCase());
   if (genre) parameters.set("genre", genre.toLowerCase());
   return parameters;

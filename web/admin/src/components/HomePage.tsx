@@ -50,7 +50,7 @@ export function HomePage({ isActive = true, query = "", selectedGenre = "", onWa
     setError("");
 
     Promise.all([
-      query || selectedGenre ? Promise.resolve({ items: [] }) : getContinueWatchingVideos(0, 20),
+      query || selectedGenre ? Promise.resolve({ items: [] }) : getContinueWatchingVideos(20, 0),
       query || selectedGenre ? Promise.resolve({ items: [] }) : getNewestVideos(10, 0),
       getVideos(query || selectedGenre ? 100 : HOME_PAGE_SIZE, 0, query, selectedGenre),
       query || selectedGenre ? Promise.resolve({ items: [] as TeaserListItem[] }) : getRecentTeasers(100).catch(() => ({ items: [] as TeaserListItem[] })),

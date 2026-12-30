@@ -1,5 +1,6 @@
 package com.points.velurebackend.watchlater.internal.domain
 
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.video.VideoCatalog
 import com.points.velurebackend.video.VideoCatalogItem
 import com.points.velurebackend.watchlater.internal.data.WatchLaterRepository
@@ -12,14 +13,12 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.data.domain.PageRequest
 import java.util.UUID
 
 class WatchLaterServiceTest {
@@ -50,11 +49,11 @@ class WatchLaterServiceTest {
     @Test
     fun `list applies normalized query and genre and preserves repository order`() {
         val expected = listOf(video(VIDEO_ID), video(SECOND_VIDEO_ID))
-        whenever(repository.searchVideoIdsByGenre(eq(USER_ID), eq("матрица"), eq("фантастика"), any()))
+        whenever(repository.searchVideoIdsByGenre(USER_ID, "матрица", "фантастика", 20, 7))
             .thenReturn(listOf(VIDEO_ID, SECOND_VIDEO_ID))
         whenever(videos.findByIds(listOf(VIDEO_ID, SECOND_VIDEO_ID))).thenReturn(expected)
 
-        val result = service.getVideos(USER_ID, 0, 20, " Матрица ", " Фантастика ")
+        val result = service.getVideos(USER_ID, OffsetPagination.build(20, 7), " Матрица ", " Фантастика ")
 
         assertEquals(expected, result)
     }
@@ -68,26 +67,17 @@ class WatchLaterServiceTest {
     @Test
     fun `invalid filters fail together before database access`() {
         val error = assertThrows<WatchLaterValidationException> {
-            service.getVideos(USER_ID, 0, 101, "q".repeat(256), "g".repeat(101))
+            service.getVideos(USER_ID, OffsetPagination.build(20, 0), "q".repeat(256), "g".repeat(101))
         }
-        assertEquals(listOf("size", "query", "genre"), error.fieldErrors.map { it.fieldName })
+        assertEquals(listOf("query", "genre"), error.fieldErrors.map { it.fieldName })
         verifyNoInteractions(repository, videos)
     }
 
     @Test
-    fun `nonpositive size and negative page skip all lookups`() {
-        for ((page, size) in listOf(-1 to 20, 1 to 0, 1 to -1, -1 to -1)) {
-            assertTrue(service.getVideos(USER_ID, page, size, null, null).isEmpty())
-        }
-        verifyNoInteractions(repository, videos)
-    }
-
-    @Test
-    fun `valid pagination preserves page and size and empty results skip the catalog`() {
-        val pageable = PageRequest.of(2, 100)
-        whenever(repository.findVideoIds(USER_ID, pageable)).thenReturn(emptyList())
-        assertTrue(service.getVideos(USER_ID, 2, 100, null, null).isEmpty())
-        verify(repository).findVideoIds(USER_ID, pageable)
+    fun `exact offset reaches the repository and empty results skip the catalog`() {
+        val pagination = OffsetPagination.build(100, 35)
+        assertTrue(service.getVideos(USER_ID, pagination, null, null).isEmpty())
+        verify(repository).findVideoIds(USER_ID, 100, 35)
         verifyNoInteractions(videos)
     }
 
