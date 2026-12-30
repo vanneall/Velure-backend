@@ -1,7 +1,7 @@
 package com.points.velurebackend.review.internal.api
 
 import com.points.velurebackend.auth.CurrentUserProvider
-import com.points.velurebackend.core.api.errors.ApplicationExceptionHandler
+import com.points.velurebackend.core.api.errors.ApplicationControllerAdvice
 import com.points.velurebackend.review.internal.ReviewTestHelper.review
 import com.points.velurebackend.review.internal.ReviewTestHelper.userId
 import com.points.velurebackend.review.internal.ReviewTestHelper.videoId
@@ -43,7 +43,7 @@ class ReviewControllerTest {
     fun setUp() {
         mockMvc = MockMvcBuilders
             .standaloneSetup(controller)
-            .setControllerAdvice(ReviewExceptionHandler(), ApplicationExceptionHandler())
+            .setControllerAdvice(ReviewControllerAdvice(), ApplicationControllerAdvice())
             .setMessageConverters(
                 JacksonJsonHttpMessageConverter(
                     JsonMapper.builder()

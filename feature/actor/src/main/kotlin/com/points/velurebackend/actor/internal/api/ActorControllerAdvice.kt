@@ -9,9 +9,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
-@RestControllerAdvice(basePackageClasses = [ActorController::class])
+@RestControllerAdvice(basePackages = ["com.points.velurebackend.actor"])
 @Order(0)
-internal class ActorExceptionHandler {
+internal class ActorControllerAdvice {
 
     // Keep the published v1 code for missing actors and related resources.
     @ExceptionHandler(NoSuchElementException::class)

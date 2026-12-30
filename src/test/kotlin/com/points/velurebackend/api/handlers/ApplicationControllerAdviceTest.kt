@@ -3,7 +3,7 @@ package com.points.velurebackend.api.handlers
 import com.points.velurebackend.actor.internal.api.generated.ActorApi
 import com.points.velurebackend.auth.CurrentUserProvider
 import com.points.velurebackend.auth.internal.api.generated.AuthorizationApi
-import com.points.velurebackend.core.api.errors.ApplicationExceptionHandler
+import com.points.velurebackend.core.api.errors.ApplicationControllerAdvice
 import com.points.velurebackend.core.logging.LoggingFilter
 import com.points.velurebackend.review.internal.api.generated.ReviewApi
 import com.points.velurebackend.video.internal.api.generated.VideoApi
@@ -55,8 +55,8 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
-@SpringJUnitWebConfig(ApplicationExceptionHandlerTest.WebConfig::class)
-class ApplicationExceptionHandlerTest {
+@SpringJUnitWebConfig(ApplicationControllerAdviceTest.WebConfig::class)
+class ApplicationControllerAdviceTest {
 
     @TestConfiguration
     @EnableWebMvc
@@ -141,14 +141,27 @@ class ApplicationExceptionHandlerTest {
     @Test
     fun `validation advice runs strictly after all feature handlers`(@Autowired context: WebApplicationContext) {
         val handlers = ControllerAdviceBean.findAnnotatedBeans(context)
-        val fallback = handlers.single { it.beanType == ApplicationExceptionHandler::class.java }
+        val fallback = handlers.single { it.beanType == ApplicationControllerAdvice::class.java }
         assertEquals(fallback, handlers.last())
         assertEquals(Ordered.LOWEST_PRECEDENCE, fallback.order)
         assertEquals(setOf(0), handlers.dropLast(1).map { it.order }.toSet())
     }
 
     @Test
-    fun `authorization errors are handled outside the auth package`() {
+    fun `each advice is scoped to its module or the application root`(@Autowired context: WebApplicationContext) {
+        val root = "com.points.velurebackend"
+        val handlers = ControllerAdviceBean.findAnnotatedBeans(context)
+        for (handler in handlers) {
+            val type = requireNotNull(handler.beanType)
+            val expected = if (type == ApplicationControllerAdvice::class.java) root
+                else "$root.${type.packageName.removePrefix("$root.").substringBefore('.')}"
+            val advice = type.getAnnotation(RestControllerAdvice::class.java)
+            assertEquals(listOf(expected), advice.basePackages.toList(), type.name)
+        }
+    }
+
+    @Test
+    fun `missing current user keeps the existing response outside auth`() {
         val result = mvc.perform(get("/probe/user"))
             .andExpect(status().isBadRequest)
             .andReturn()

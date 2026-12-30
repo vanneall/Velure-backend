@@ -15,7 +15,7 @@ import java.time.ZoneOffset
 
 @RestControllerAdvice(basePackages = ["com.points.velurebackend.video"])
 @Order(0)
-internal class VideoExceptionHandler : Loggable() {
+internal class VideoControllerAdvice : Loggable() {
 
     @ExceptionHandler(VideoException::class)
     fun handleVideoException(exception: VideoException): ResponseEntity<ErrorResponse> {

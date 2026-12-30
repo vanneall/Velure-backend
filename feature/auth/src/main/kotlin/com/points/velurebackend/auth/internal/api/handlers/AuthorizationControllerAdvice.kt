@@ -10,9 +10,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
-@RestControllerAdvice
+@RestControllerAdvice(basePackages = ["com.points.velurebackend.auth"])
 @Order(0)
-internal class AuthorizationExceptionHandler {
+internal class AuthorizationControllerAdvice {
 
     @ExceptionHandler(AuthException::class)
     fun handleAuthException(exception: AuthException): ResponseEntity<ErrorResponse> =

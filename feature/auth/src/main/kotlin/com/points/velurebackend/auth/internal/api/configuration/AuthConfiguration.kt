@@ -5,19 +5,21 @@ import com.points.velurebackend.auth.internal.domain.jwt.configuration.JwtProper
 import com.points.velurebackend.auth.internal.domain.jwt.configuration.PasswordProperties
 import com.points.velurebackend.auth.internal.domain.jwt.service.JwtService
 import com.points.velurebackend.auth.internal.api.filters.JwtFilter
-import org.springframework.beans.factory.annotation.Qualifier
+import com.points.velurebackend.core.api.errors.ApplicationControllerAdvice
+import com.points.velurebackend.core.api.errors.ErrorResponse
+import jakarta.servlet.http.HttpServletResponse
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
-import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
-import org.springframework.web.servlet.HandlerExceptionResolver
+import tools.jackson.databind.ObjectMapper
 
 @Configuration
 @EnableConfigurationProperties(JwtProperties::class, PasswordProperties::class)
@@ -31,21 +33,17 @@ internal class AuthConfiguration {
         http: HttpSecurity,
         jwt: JwtService,
         userDatasource: UserDatasource,
-        @Qualifier("handlerExceptionResolver") resolver: HandlerExceptionResolver,
+        errors: ApplicationControllerAdvice,
+        mapper: ObjectMapper,
     ) =
         http.csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .exceptionHandling {
-                it.authenticationEntryPoint { request, response, exception ->
-                    if (resolver.resolveException(request, response, null, exception) == null) {
-                        response.status = HttpStatus.UNAUTHORIZED.value()
-                        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
-                    }
+                it.authenticationEntryPoint { _, response, _ ->
+                    response.writeError(errors.handleUnauthorized(), mapper)
                 }
-                it.accessDeniedHandler { request, response, exception ->
-                    if (resolver.resolveException(request, response, null, exception) == null) {
-                        response.status = HttpStatus.FORBIDDEN.value()
-                    }
+                it.accessDeniedHandler { _, response, _ ->
+                    response.writeError(errors.handleForbidden(), mapper)
                 }
             }
             .authorizeHttpRequests {
@@ -63,4 +61,11 @@ internal class AuthConfiguration {
                 UsernamePasswordAuthenticationFilter::class.java
             )
             .build()
+
+    private fun HttpServletResponse.writeError(error: ResponseEntity<ErrorResponse>, mapper: ObjectMapper) {
+        status = error.statusCode.value()
+        error.headers.forEach { name, values -> values.forEach { addHeader(name, it) } }
+        contentType = MediaType.APPLICATION_JSON_VALUE
+        mapper.writeValue(outputStream, error.body)
+    }
 }

@@ -13,9 +13,9 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
-@RestControllerAdvice
+@RestControllerAdvice(basePackages = ["com.points.velurebackend.user"])
 @Order(0)
-internal class UserExceptionHandler {
+internal class UserControllerAdvice {
 
     @ExceptionHandler(UserException::class)
     fun handle(exception: UserException): ResponseEntity<ErrorResponse> =

@@ -8,7 +8,7 @@ import com.points.velurebackend.actor.internal.domain.models.ActorListInput
 import com.points.velurebackend.actor.internal.domain.models.ActorVideoDetails
 import com.points.velurebackend.actor.internal.domain.models.ActorVideoListInput
 import com.points.velurebackend.actor.internal.domain.services.ActorService
-import com.points.velurebackend.core.api.errors.ApplicationExceptionHandler
+import com.points.velurebackend.core.api.errors.ApplicationControllerAdvice
 import com.points.velurebackend.core.api.errors.InvalidInputException
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -43,7 +43,7 @@ class ActorControllerTest {
     fun setUp() {
         mockMvc = MockMvcBuilders
             .standaloneSetup(controller)
-            .setControllerAdvice(ActorExceptionHandler(), ApplicationExceptionHandler())
+            .setControllerAdvice(ActorControllerAdvice(), ApplicationControllerAdvice())
             .setMessageConverters(
                 JacksonJsonHttpMessageConverter(
                     JsonMapper.builder()

@@ -31,9 +31,9 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import org.springframework.web.ErrorResponse as SpringErrorResponse
 
-@RestControllerAdvice
+@RestControllerAdvice(basePackages = ["com.points.velurebackend"])
 @Order(Ordered.LOWEST_PRECEDENCE)
-class ApplicationExceptionHandler {
+class ApplicationControllerAdvice {
 
     @ExceptionHandler(InvalidInputException::class)
     fun handleInvalidInput() = validationFailed(emptyList())
@@ -94,6 +94,9 @@ class ApplicationExceptionHandler {
         }
         return validationFailed(fields)
     }
+
+    @ExceptionHandler(MissingCurrentUserException::class)
+    fun handleMissingCurrentUser() = statusResponse(HttpStatus.BAD_REQUEST, ApplicationErrorCode.MISSING_CURRENT_USER)
 
     @ExceptionHandler(AuthenticationException::class)
     fun handleUnauthorized() = statusResponse(HttpStatus.UNAUTHORIZED, ApplicationErrorCode.UNAUTHORIZED)
@@ -172,6 +175,6 @@ class ApplicationExceptionHandler {
 
     private companion object {
         val wordBoundary = Regex("([a-z0-9])([A-Z])")
-        val logger = LoggerFactory.getLogger(ApplicationExceptionHandler::class.java)
+        val logger = LoggerFactory.getLogger(ApplicationControllerAdvice::class.java)
     }
 }

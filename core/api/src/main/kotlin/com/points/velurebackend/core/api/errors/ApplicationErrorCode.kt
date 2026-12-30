@@ -6,6 +6,7 @@ internal enum class ApplicationErrorCode(
 ) {
     VALIDATION_FAILED("Request validation failed"),
     INVALID_BODY("Request body is invalid", "APPLICATION.VALIDATION_FAILED"),
+    MISSING_CURRENT_USER("Authentication required", "AUTH.ILLEGAL_ARGUMENT"),
     UNAUTHORIZED("Authentication required", "AUTH.UNAUTHORIZED"),
     FORBIDDEN("Access denied", "AUTH.FORBIDDEN"),
     TOO_MANY_REQUESTS("Too many requests. Please try again later."),

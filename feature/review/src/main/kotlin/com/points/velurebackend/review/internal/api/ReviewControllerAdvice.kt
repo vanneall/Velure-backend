@@ -13,7 +13,7 @@ import java.time.ZoneOffset
 
 @RestControllerAdvice(basePackages = ["com.points.velurebackend.review"])
 @Order(0)
-internal class ReviewExceptionHandler {
+internal class ReviewControllerAdvice {
 
     @ExceptionHandler(ReviewException::class)
     fun handle(exception: ReviewException): ResponseEntity<ErrorResponse> =

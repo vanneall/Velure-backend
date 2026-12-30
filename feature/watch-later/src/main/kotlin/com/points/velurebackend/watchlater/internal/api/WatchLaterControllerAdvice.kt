@@ -13,7 +13,7 @@ import java.time.ZoneOffset
 
 @RestControllerAdvice(basePackages = ["com.points.velurebackend.watchlater"])
 @Order(0)
-internal class WatchLaterExceptionHandler {
+internal class WatchLaterControllerAdvice {
 
     @ExceptionHandler(WatchLaterException::class)
     fun handle(exception: WatchLaterException): ResponseEntity<ErrorResponse> =

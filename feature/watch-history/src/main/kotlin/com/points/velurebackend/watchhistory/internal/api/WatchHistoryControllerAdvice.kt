@@ -13,7 +13,7 @@ import java.time.ZoneOffset
 
 @RestControllerAdvice(basePackages = ["com.points.velurebackend.watchhistory"])
 @Order(0)
-internal class WatchHistoryExceptionHandler {
+internal class WatchHistoryControllerAdvice {
 
     @ExceptionHandler(WatchHistoryException::class)
     fun handle(exception: WatchHistoryException): ResponseEntity<ErrorResponse> =
