@@ -9,8 +9,6 @@ internal enum class VideoErrorCode(val description: String) : ErrorCode {
     INVALID_PARTS("Completed parts must contain every part exactly once and in ascending order"),
     PROCESSING_FAILED("Video processing failed"),
     STORAGE_UNAVAILABLE("Video storage is unavailable"),
-    INVALID_SIZE("Size must not exceed 100"),
-    INVALID_LIMIT("Limit must not exceed 100"),
     QUERY_TOO_LONG("Search query is too long"),
     GENRE_TOO_LONG("Genre name is too long"),
     INVALID_RATING("Rating must be between 1 and 10"),

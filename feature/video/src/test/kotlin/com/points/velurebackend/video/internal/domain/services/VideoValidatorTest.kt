@@ -75,10 +75,9 @@ class VideoValidatorTest {
     fun `filters identify all fields and deduplicate invalid values`() {
         val long = "x".repeat(256)
         val error = assertFailsWith<VideoValidationException> {
-            validator.validateFilters(101, long, long, listOf(long, long), listOf(0, 11), 0, 2025, 2020)
+            validator.validateFilters(long, long, listOf(long, long), listOf(0, 11), 0, 2025, 2020)
         }
         assertEquals(listOf(
-            VideoFieldError("size", VideoErrorCode.INVALID_SIZE),
             VideoFieldError("query", VideoErrorCode.QUERY_TOO_LONG),
             VideoFieldError("genre", VideoErrorCode.GENRE_TOO_LONG),
             VideoFieldError("genres", VideoErrorCode.GENRE_TOO_LONG),
@@ -91,17 +90,13 @@ class VideoValidatorTest {
 
     @Test
     fun `invalid single year does not implicate the valid bound`() {
-        validator.validateFilters(100, minRating = 10, yearFrom = 1888, yearTo = 2100)
-        val error = assertFailsWith<VideoValidationException> { validator.validateFilters(0, yearFrom = 2101, yearTo = 2020) }
+        validator.validateFilters(minRating = 10, yearFrom = 1888, yearTo = 2100)
+        val error = assertFailsWith<VideoValidationException> { validator.validateFilters(yearFrom = 2101, yearTo = 2020) }
         assertEquals(listOf(VideoFieldError("year_from", VideoErrorCode.INVALID_YEAR_RANGE)), error.fieldErrors)
     }
 
     @Test
-    fun `limit and genre name rules`() {
-        validator.validateLimit(-1)
-        validator.validateLimit(100)
-        val error = assertFailsWith<VideoValidationException> { validator.validateLimit(101) }
-        assertEquals(listOf(VideoFieldError("limit", VideoErrorCode.INVALID_LIMIT)), error.fieldErrors)
+    fun `genre name rules`() {
         for (name in listOf(" ", "a".repeat(101))) {
             val invalid = assertFailsWith<VideoValidationException> { validator.normalizeGenreName(name) }
             assertEquals(listOf(VideoFieldError("name", VideoErrorCode.INVALID_GENRE_NAME)), invalid.fieldErrors)

@@ -1,5 +1,6 @@
 package com.points.velurebackend.video.internal.domain.services
 
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.core.logging.Loggable
 import com.points.velurebackend.video.internal.domain.events.VideoProcessingRequested
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
@@ -252,7 +253,16 @@ internal class VideoService(
     }
 
     @Transactional(readOnly = true)
-    fun getVideos(page: Int, size: Int, query: String? = null, genre: String? = null, genres: List<String> = emptyList(), ratings: List<Int> = emptyList(), minRating: Int? = null, yearFrom: Int? = null, yearTo: Int? = null): List<Video> {
+    fun getVideos(
+        pagination: OffsetPagination,
+        query: String? = null,
+        genre: String? = null,
+        genres: List<String> = emptyList(),
+        ratings: List<Int> = emptyList(),
+        minRating: Int? = null,
+        yearFrom: Int? = null,
+        yearTo: Int? = null,
+    ): List<Video> {
         val normalizedQuery = query
             ?.trim()
             ?.lowercase(Locale.ROOT)
@@ -264,35 +274,30 @@ internal class VideoService(
 
         val normalizedGenres = genres.map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }.distinct()
         val combinedGenres = (normalizedGenres + listOfNotNull(normalizedGenre)).distinct()
-        validator.validateFilters(size, normalizedQuery, normalizedGenre, normalizedGenres, ratings, minRating, yearFrom, yearTo)
-        if (page < 0 || size <= 0) return emptyList()
+        validator.validateFilters(normalizedQuery, normalizedGenre, normalizedGenres, ratings, minRating, yearFrom, yearTo)
         val videos = if (minRating != null || yearFrom != null || yearTo != null) {
-            repository.findPageByRanges(page, size, normalizedQuery, combinedGenres, ratings.distinct(), minRating, yearFrom, yearTo)
+            repository.findPageByRanges(pagination, normalizedQuery, combinedGenres, ratings.distinct(), minRating, yearFrom, yearTo)
         } else if (ratings.isNotEmpty()) {
-            repository.findPageByRatings(page, size, normalizedQuery, combinedGenres, ratings.distinct())
+            repository.findPageByRatings(pagination, normalizedQuery, combinedGenres, ratings.distinct())
         } else if (normalizedGenres.isEmpty()) {
-            repository.findPage(page, size, normalizedQuery, normalizedGenre)
+            repository.findPage(pagination, normalizedQuery, normalizedGenre)
         } else {
-            repository.findPageByGenres(page, size, normalizedQuery, normalizedGenres)
+            repository.findPageByGenres(pagination, normalizedQuery, normalizedGenres)
         }
-        logger.debug { "Videos listed: page=$page, size=$size, result_count=${videos.size}" }
+        logger.debug { "Videos listed: limit=${pagination.limit}, offset=${pagination.offset}, result_count=${videos.size}" }
         return videos
     }
 
     @Transactional(readOnly = true)
-    fun getNewestVideos(page: Int, size: Int): List<Video> {
-        validator.validateFilters(size)
-        if (page < 0 || size <= 0) return emptyList()
-        val videos = repository.findNewestReady(page, size)
-        logger.debug { "Newest videos listed: page=$page, size=$size, result_count=${videos.size}" }
+    fun getNewestVideos(pagination: OffsetPagination): List<Video> {
+        val videos = repository.findNewestReady(pagination)
+        logger.debug { "Newest videos listed: limit=${pagination.limit}, offset=${pagination.offset}, result_count=${videos.size}" }
         return videos
     }
 
     @Transactional(readOnly = true)
-    fun getRecentTeasers(limit: Int): List<Teaser> {
-        validator.validateLimit(limit)
-        if (limit <= 0) return emptyList()
-        return repository.findRecentTeaserFilms(limit).map { video ->
+    fun getRecentTeasers(pagination: OffsetPagination): List<Teaser> {
+        return repository.findRecentTeaserFilms(pagination).map { video ->
             Teaser(video.id, video.title, video.teaserVideoId, video.teaserYoutubeUrl?.let(validator::youtubeVideoId))
         }
     }

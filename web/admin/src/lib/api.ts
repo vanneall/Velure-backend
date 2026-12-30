@@ -272,8 +272,8 @@ export async function uploadVideo(
 }
 
 export function getVideos(
-  page: number,
-  size: number,
+  limit: number,
+  offset: number,
   query = "",
   genre = "",
   genres: string[] = [],
@@ -283,8 +283,8 @@ export function getVideos(
   yearTo?: number,
 ): Promise<VideoListResponse> {
   const parameters = new URLSearchParams({
-    page: String(page),
-    size: String(size),
+    limit: String(limit),
+    offset: String(offset),
   });
   if (query) parameters.set("query", query.toLowerCase());
   if (genre) parameters.set("genre", genre.toLowerCase());
@@ -299,18 +299,18 @@ export function getVideos(
   );
 }
 
-export function getNewestVideos(page = 0, size = 20): Promise<VideoListResponse> {
+export function getNewestVideos(limit = 20, offset = 0): Promise<VideoListResponse> {
   const parameters = new URLSearchParams({
-    page: String(page),
-    size: String(size),
+    limit: String(limit),
+    offset: String(offset),
   });
   return apiRequest<VideoListResponse>(
     `/api/v1/videos/new?${parameters.toString()}`,
   );
 }
 
-export function getRecentTeasers(limit = 10): Promise<{ items: TeaserListItem[] }> {
-  return apiRequest<{ items: TeaserListItem[] }>(`/api/v1/videos/teasers?limit=${limit}`);
+export function getRecentTeasers(limit = 10, offset = 0): Promise<{ items: TeaserListItem[] }> {
+  return apiRequest<{ items: TeaserListItem[] }>(`/api/v1/videos/teasers?limit=${limit}&offset=${offset}`);
 }
 
 export function getWatchLaterVideos(

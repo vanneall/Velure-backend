@@ -169,10 +169,18 @@ class ApplicationControllerAdviceTest {
     }
 
     @Test
+    fun `video list pagination rejects values below minimums`() {
+        for (url in listOf("/api/v1/videos", "/api/v1/videos/new", "/api/v1/videos/teasers")) {
+            assertInvalid(get("$url?limit=0"), "limit")
+            assertInvalid(get("$url?offset=-1"), "offset")
+        }
+    }
+
+    @Test
     fun `invalid path query and model attributes return public field names`() {
         assertInvalid(get("/api/v1/actors/not-a-uuid"), "actor_id")
         assertInvalid(get("/api/v1/videos/not-a-uuid/reviews"), "video_id")
-        assertInvalid(get("/api/v1/videos?size=abc"), "size")
+        assertInvalid(get("/api/v1/videos?limit=abc"), "limit")
         assertInvalid(get("/api/v1/actors?offset=abc"), "offset")
         assertInvalid(get("/api/v1/videos/${UUID.randomUUID()}/reviews?offset=abc"), "offset")
         assertInvalid(get("/probe"), "page_size")
@@ -182,7 +190,7 @@ class ApplicationControllerAdviceTest {
 
     @Test
     fun `both controller validation mechanisms resolve named parameters`() {
-        assertInvalid(get("/api/v1/videos?size=101&year_from=1"), "size", "year_from")
+        assertInvalid(get("/api/v1/videos?limit=0&year_from=1"), "limit", "year_from")
         assertInvalid(get("/probe?page_size=0"), "page_size")
     }
 

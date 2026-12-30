@@ -1,5 +1,6 @@
 package com.points.velurebackend.video.internal.domain.services
 
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.video.internal.domain.events.VideoProcessingRequested
 import com.points.velurebackend.video.internal.domain.models.CompletedUploadPart
 import com.points.velurebackend.video.internal.domain.models.PresignedUrl
@@ -25,7 +26,6 @@ import kotlin.test.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -221,85 +221,67 @@ class VideoServiceTest {
     @Test
     fun `get videos returns requested page`() {
         val expected = listOf(uploadingVideo())
-        whenever(repository.findPage(1, 10, null, null)).thenReturn(expected)
+        whenever(repository.findPage(OffsetPagination.build(10, 17), null, null)).thenReturn(expected)
 
-        assertEquals(expected, service.getVideos(1, 10))
+        assertEquals(expected, service.getVideos(OffsetPagination.build(10, 17)))
     }
 
     @Test
     fun `get videos normalizes search query`() {
         val expected = listOf(uploadingVideo())
-        whenever(repository.findPage(0, 10, "my movie", null)).thenReturn(expected)
+        whenever(repository.findPage(OffsetPagination.build(10, 0), "my movie", null)).thenReturn(expected)
 
-        assertEquals(expected, service.getVideos(0, 10, "  MY MOVIE  "))
+        assertEquals(expected, service.getVideos(OffsetPagination.build(10, 0), "  MY MOVIE  "))
     }
 
     @Test
     fun `get videos normalizes genre filter`() {
         val expected = listOf(uploadingVideo())
-        whenever(repository.findPage(0, 10, null, "драма")).thenReturn(expected)
+        whenever(repository.findPage(OffsetPagination.build(10, 0), null, "драма")).thenReturn(expected)
 
-        assertEquals(expected, service.getVideos(0, 10, genre = "  ДРАМА  "))
+        assertEquals(expected, service.getVideos(OffsetPagination.build(10, 0), genre = "  ДРАМА  "))
     }
 
     @Test
     fun `get videos searches across selected genres`() {
         val expected = listOf(uploadingVideo())
-        whenever(repository.findPageByGenres(0, 10, "my movie", listOf("драма", "комедия"))).thenReturn(expected)
+        whenever(repository.findPageByGenres(OffsetPagination.build(10, 0), "my movie", listOf("драма", "комедия"))).thenReturn(expected)
 
         assertEquals(
             expected,
-            service.getVideos(0, 10, " MY MOVIE ", genres = listOf(" Драма ", "КОМЕДИЯ", "драма"))
+            service.getVideos(OffsetPagination.build(10, 0), " MY MOVIE ", genres = listOf(" Драма ", "КОМЕДИЯ", "драма"))
         )
     }
 
     @Test
     fun `get videos applies selected rating buckets with genres`() {
         val expected = listOf(uploadingVideo())
-        whenever(repository.findPageByRatings(0, 10, "my movie", listOf("драма"), listOf(7, 8))).thenReturn(expected)
+        whenever(repository.findPageByRatings(OffsetPagination.build(10, 0), "my movie", listOf("драма"), listOf(7, 8))).thenReturn(expected)
 
         assertEquals(
             expected,
-            service.getVideos(0, 10, " MY MOVIE ", genres = listOf("Драма"), ratings = listOf(7, 8, 7))
+            service.getVideos(OffsetPagination.build(10, 0), " MY MOVIE ", genres = listOf("Драма"), ratings = listOf(7, 8, 7))
         )
     }
 
     @Test
     fun `get videos applies minimum rating and release year range`() {
         val expected = listOf(uploadingVideo())
-        whenever(repository.findPageByRanges(0, 10, "movie", listOf("драма"), emptyList(), 7, 1990, 2020)).thenReturn(expected)
+        whenever(repository.findPageByRanges(OffsetPagination.build(10, 0), "movie", listOf("драма"), emptyList(), 7, 1990, 2020)).thenReturn(expected)
 
         assertEquals(
             expected,
-            service.getVideos(0, 10, " MOVIE ", genres = listOf("Драма"), minRating = 7, yearFrom = 1990, yearTo = 2020)
+            service.getVideos(OffsetPagination.build(10, 0), " MOVIE ", genres = listOf("Драма"), minRating = 7, yearFrom = 1990, yearTo = 2020)
         )
-    }
-
-    @Test
-    fun `get videos rejects size above maximum`() {
-        val exception = assertThrows<VideoValidationException> {
-            service.getVideos(page = 0, size = 101)
-        }
-
-        assertEquals(VideoErrorCode.INVALID_REQUEST, exception.errorCode)
-        verify(repository, never()).findPage(any(), any(), anyOrNull(), anyOrNull())
     }
 
     @Test
     fun `get newest videos returns requested ready page`() {
         val expected = listOf(uploadingVideo().copy(status = VideoStatus.READY))
-        whenever(repository.findNewestReady(0, 12)).thenReturn(expected)
+        whenever(repository.findNewestReady(OffsetPagination.build(12, 0))).thenReturn(expected)
 
-        assertEquals(expected, service.getNewestVideos(0, 12))
-        verify(repository).findNewestReady(0, 12)
-    }
-
-    @Test
-    fun `negative pagination returns an empty page`() {
-        assertEquals(emptyList(), service.getNewestVideos(page = -1, size = 20))
-        assertEquals(emptyList(), service.getVideos(page = 2, size = -1))
-        assertEquals(emptyList(), service.getRecentTeasers(0))
-        verify(repository, never()).findNewestReady(any(), any())
+        assertEquals(expected, service.getNewestVideos(OffsetPagination.build(12, 0)))
+        verify(repository).findNewestReady(OffsetPagination.build(12, 0))
     }
 
     @Test
@@ -344,7 +326,7 @@ class VideoServiceTest {
         val video = uploadingVideo().copy(status = VideoStatus.READY)
         whenever(repository.findById(VIDEO_ID)).thenReturn(video)
         whenever(repository.save(any())).thenAnswer { invocation -> invocation.getArgument(0) }
-        whenever(repository.findRecentTeaserFilms(10)).thenReturn(
+        whenever(repository.findRecentTeaserFilms(OffsetPagination.build(10, 0))).thenReturn(
             listOf(video.copy(teaserYoutubeUrl = "https://www.youtube.com/watch?v=M7lc1UVf-VE"))
         )
 
@@ -354,7 +336,7 @@ class VideoServiceTest {
         )
 
         assertEquals("https://www.youtube.com/watch?v=M7lc1UVf-VE", updated.teaserYoutubeUrl)
-        assertEquals("M7lc1UVf-VE", service.getRecentTeasers(10).single().youtubeVideoId)
+        assertEquals("M7lc1UVf-VE", service.getRecentTeasers(OffsetPagination.build(10, 0)).single().youtubeVideoId)
     }
 
     @Test

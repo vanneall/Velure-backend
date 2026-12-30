@@ -1,14 +1,13 @@
 package com.points.velurebackend.video.internal.data.repositories
 
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.video.internal.data.entities.VideoEntity
 import com.points.velurebackend.video.internal.domain.models.Video
-import com.points.velurebackend.video.internal.domain.models.VideoPurpose
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import com.points.velurebackend.video.internal.errors.VideoErrorCode
 import com.points.velurebackend.video.internal.errors.VideoValidationException
 import java.util.UUID
-import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
@@ -32,37 +31,44 @@ internal class VideoRepositoryAdapter(
     override fun findExistingIds(ids: Collection<UUID>): Set<UUID> =
         if (ids.isEmpty()) emptySet() else repository.findExistingIds(ids)
 
-    override fun findPage(page: Int, size: Int, query: String?, genre: String?): List<Video> {
-        val pageable = PageRequest.of(page, size)
+    override fun findPage(pagination: OffsetPagination, query: String?, genre: String?): List<Video> {
+        val (limit, offset) = pagination
         val result = when {
-            query != null && genre != null -> repository.searchByOriginalNameAndGenre(query, genre, pageable)
-            query != null -> repository.searchByOriginalName(query, pageable)
-            genre != null -> repository.findByGenre(genre, pageable)
-            else -> repository.findAllByPurposeOrderByCreatedAtDesc(VideoPurpose.FILM, pageable)
+            query != null && genre != null -> repository.searchByOriginalNameAndGenre(query, genre, limit, offset)
+            query != null -> repository.searchByOriginalName(query, limit, offset)
+            genre != null -> repository.findByGenre(genre, limit, offset)
+            else -> repository.findFilms(limit, offset)
         }
 
-        return result
-        .content
-        .map { it.toDomain() }
+        return result.map { it.toDomain() }
     }
 
-    override fun findPageByGenres(page: Int, size: Int, query: String?, genres: List<String>): List<Video> {
-        val pageable = PageRequest.of(page, size)
-        val result = if (query == null) repository.findByGenres(genres, pageable)
-            else repository.searchByNameAndGenres(query, genres, pageable)
-        return result.content.map { it.toDomain() }
+    override fun findPageByGenres(pagination: OffsetPagination, query: String?, genres: List<String>): List<Video> {
+        val (limit, offset) = pagination
+        val result = if (query == null) repository.findByGenres(genres, limit, offset)
+            else repository.searchByNameAndGenres(query, genres, limit, offset)
+        return result.map { it.toDomain() }
     }
 
-    override fun findPageByRatings(page: Int, size: Int, query: String?, genres: List<String>, ratings: List<Int>): List<Video> =
+    override fun findPageByRatings(pagination: OffsetPagination, query: String?, genres: List<String>, ratings: List<Int>): List<Video> =
         repository.findByRatings(
             query.orEmpty(),
             genres.ifEmpty { listOf("__no_genre_filter__") },
             genres.isNotEmpty(),
             ratings,
-            PageRequest.of(page, size)
-        ).content.map { it.toDomain() }
+            pagination.limit,
+            pagination.offset,
+        ).map { it.toDomain() }
 
-    override fun findPageByRanges(page: Int, size: Int, query: String?, genres: List<String>, ratings: List<Int>, minRating: Int?, yearFrom: Int?, yearTo: Int?): List<Video> =
+    override fun findPageByRanges(
+        pagination: OffsetPagination,
+        query: String?,
+        genres: List<String>,
+        ratings: List<Int>,
+        minRating: Int?,
+        yearFrom: Int?,
+        yearTo: Int?,
+    ): List<Video> =
         repository.findByRanges(
             query.orEmpty(),
             genres.ifEmpty { listOf("__no_genre_filter__") },
@@ -72,18 +78,15 @@ internal class VideoRepositoryAdapter(
             minRating ?: 0,
             yearFrom ?: 1888,
             yearTo ?: 2100,
-            PageRequest.of(page, size)
-        ).content.map { it.toDomain() }
+            pagination.limit,
+            pagination.offset,
+        ).map { it.toDomain() }
 
-    override fun findNewestReady(page: Int, size: Int): List<Video> =
-        repository.findAllByPurposeAndStatusOrderByCreatedAtDesc(
-            VideoPurpose.FILM,
-            VideoStatus.READY,
-            PageRequest.of(page, size)
-        ).content.map { it.toDomain() }
+    override fun findNewestReady(pagination: OffsetPagination): List<Video> =
+        repository.findNewestReady(pagination.limit, pagination.offset).map { it.toDomain() }
 
-    override fun findRecentTeaserFilms(limit: Int): List<Video> =
-        repository.findRecentTeaserFilms(PageRequest.of(0, limit)).map { it.toDomain() }
+    override fun findRecentTeaserFilms(pagination: OffsetPagination): List<Video> =
+        repository.findRecentTeaserFilms(pagination.limit, pagination.offset).map { it.toDomain() }
 
     override fun findByStatus(status: VideoStatus): List<Video> =
         repository.findAllByStatus(status).map { it.toDomain() }

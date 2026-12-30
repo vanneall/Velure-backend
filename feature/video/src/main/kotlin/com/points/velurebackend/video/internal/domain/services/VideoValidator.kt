@@ -69,7 +69,6 @@ internal class VideoValidator {
     }
 
     fun validateFilters(
-        size: Int,
         query: String? = null,
         genre: String? = null,
         genres: List<String> = emptyList(),
@@ -79,7 +78,6 @@ internal class VideoValidator {
         yearTo: Int? = null,
     ) {
         val errors = buildList {
-            if (size > MAX_PAGE_SIZE) add(VideoFieldError("size", VideoErrorCode.INVALID_SIZE))
             if (query != null && query.length > MAX_NAME_LENGTH) add(VideoFieldError("query", VideoErrorCode.QUERY_TOO_LONG))
             if (genre != null && genre.length > MAX_GENRE_LENGTH) add(VideoFieldError("genre", VideoErrorCode.GENRE_TOO_LONG))
             if (genres.any { it.length > MAX_GENRE_LENGTH }) add(VideoFieldError("genres", VideoErrorCode.GENRE_TOO_LONG))
@@ -95,10 +93,6 @@ internal class VideoValidator {
             }
         }
         if (errors.isNotEmpty()) throw VideoValidationException(errors)
-    }
-
-    fun validateLimit(limit: Int) {
-        if (limit > MAX_PAGE_SIZE) throw VideoValidationException("limit", VideoErrorCode.INVALID_LIMIT)
     }
 
     fun normalizeGenreName(name: String): String {
@@ -158,7 +152,6 @@ internal class VideoValidator {
     private companion object {
         const val MAX_NAME_LENGTH = 255
         const val MAX_GENRE_LENGTH = 100
-        const val MAX_PAGE_SIZE = 100
         const val MAX_OBJECT_SIZE_BYTES = 5L * 1024 * 1024 * 1024 * 1024
         val RELEASE_YEARS = 1888..2100
         val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")

@@ -57,7 +57,7 @@ export function ActorEditorModal({ actor, onClose, onSave }: ActorEditorModalPro
   useEffect(() => {
     let active = true;
     setLoadingVideos(true);
-    void getVideos(0, MOVIE_RESULT_LIMIT, debouncedQuery)
+    void getVideos(MOVIE_RESULT_LIMIT, 0, debouncedQuery)
       .then((response) => {
         if (!active) return;
         setResults(response.items);

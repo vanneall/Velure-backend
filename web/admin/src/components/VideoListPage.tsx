@@ -86,7 +86,7 @@ export function VideoListPage({
         ? await getWatchLaterVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre)
         : watchHistoryOnly
           ? await getWatchHistoryVideos(pageNumber * PAGE_SIZE, PAGE_SIZE, debouncedQuery, selectedGenre)
-          : await getVideos(pageNumber, PAGE_SIZE, debouncedQuery, selectedGenre);
+          : await getVideos(PAGE_SIZE, pageNumber * PAGE_SIZE, debouncedQuery, selectedGenre);
       pageCache.current.set(cacheKey, response.items);
       return response.items;
     }

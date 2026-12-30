@@ -2,9 +2,6 @@ package com.points.velurebackend.video.internal.data.repositories
 
 import com.points.velurebackend.video.internal.data.entities.VideoEntity
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
-import com.points.velurebackend.video.internal.domain.models.VideoPurpose
-import org.springframework.data.domain.Pageable
-import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -20,9 +17,27 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
 
     fun findAllByStatus(status: VideoStatus): List<VideoEntity>
 
-    fun findAllByPurposeOrderByCreatedAtDesc(purpose: VideoPurpose, pageable: Pageable): Slice<VideoEntity>
+    @Query(
+        value = """
+            SELECT * FROM videos
+            WHERE purpose = 'FILM'
+            ORDER BY created_at DESC, id
+            LIMIT :limit OFFSET :offset
+        """,
+        nativeQuery = true
+    )
+    fun findFilms(@Param("limit") limit: Int, @Param("offset") offset: Int): List<VideoEntity>
 
-    fun findAllByPurposeAndStatusOrderByCreatedAtDesc(purpose: VideoPurpose, status: VideoStatus, pageable: Pageable): Slice<VideoEntity>
+    @Query(
+        value = """
+            SELECT * FROM videos
+            WHERE purpose = 'FILM' AND status = 'READY'
+            ORDER BY created_at DESC, id
+            LIMIT :limit OFFSET :offset
+        """,
+        nativeQuery = true
+    )
+    fun findNewestReady(@Param("limit") limit: Int, @Param("offset") offset: Int): List<VideoEntity>
 
     @Query(
         value = """
@@ -33,10 +48,11 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
                   WHERE teaser.id = film.teaser_video_id AND teaser.purpose = 'TEASER' AND teaser.status = 'READY'
               ))
             ORDER BY film.created_at DESC, film.id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
-    fun findRecentTeaserFilms(pageable: Pageable): List<VideoEntity>
+    fun findRecentTeaserFilms(@Param("limit") limit: Int, @Param("offset") offset: Int): List<VideoEntity>
 
     @Query(
         value = """
@@ -49,14 +65,16 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
             ORDER BY
                 CASE WHEN lower(title) LIKE concat('%', :query, '%') THEN 0 ELSE 1 END,
                 word_similarity(:query, lower(title)) DESC,
-                created_at DESC
+                created_at DESC, id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
     fun searchByOriginalName(
         @Param("query") query: String,
-        pageable: Pageable
-    ): Slice<VideoEntity>
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<VideoEntity>
 
     @Query(
         value = """
@@ -66,11 +84,16 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
                 JOIN genres genre ON genre.id = video_genre.genre_id
                 WHERE video_genre.video_id = video.id AND lower(genre.name) = :genre
             )
-            ORDER BY video.created_at DESC
+            ORDER BY video.created_at DESC, video.id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
-    fun findByGenre(@Param("genre") genre: String, pageable: Pageable): Slice<VideoEntity>
+    fun findByGenre(
+        @Param("genre") genre: String,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<VideoEntity>
 
     @Query(
         value = """
@@ -80,11 +103,16 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
                 JOIN genres genre ON genre.id = video_genre.genre_id
                 WHERE video_genre.video_id = video.id AND lower(genre.name) IN (:genres)
             )
-            ORDER BY video.created_at DESC
+            ORDER BY video.created_at DESC, video.id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
-    fun findByGenres(@Param("genres") genres: List<String>, pageable: Pageable): Slice<VideoEntity>
+    fun findByGenres(
+        @Param("genres") genres: List<String>,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<VideoEntity>
 
     @Query(
         value = """
@@ -100,15 +128,17 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
             ORDER BY
                 CASE WHEN lower(video.title) LIKE concat('%', :query, '%') THEN 0 ELSE 1 END,
                 word_similarity(:query, lower(video.title)) DESC,
-                video.created_at DESC
+                video.created_at DESC, video.id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
     fun searchByNameAndGenres(
         @Param("query") query: String,
         @Param("genres") genres: List<String>,
-        pageable: Pageable
-    ): Slice<VideoEntity>
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<VideoEntity>
 
     @Query(
         value = """
@@ -130,7 +160,8 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
             ORDER BY
                 CASE WHEN :query = '' OR lower(video.title) LIKE concat('%', :query, '%') THEN 0 ELSE 1 END,
                 word_similarity(:query, lower(video.title)) DESC,
-                video.created_at DESC
+                video.created_at DESC, video.id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
@@ -139,8 +170,9 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
         @Param("genres") genres: List<String>,
         @Param("filterGenres") filterGenres: Boolean,
         @Param("ratings") ratings: List<Int>,
-        pageable: Pageable
-    ): Slice<VideoEntity>
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<VideoEntity>
 
     @Query(
         value = """
@@ -169,7 +201,8 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
             ORDER BY
                 CASE WHEN :query = '' OR lower(video.title) LIKE concat('%', :query, '%') THEN 0 ELSE 1 END,
                 word_similarity(:query, lower(video.title)) DESC,
-                video.created_at DESC
+                video.created_at DESC, video.id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
@@ -182,8 +215,9 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
         @Param("minRating") minRating: Int,
         @Param("yearFrom") yearFrom: Int,
         @Param("yearTo") yearTo: Int,
-        pageable: Pageable
-    ): Slice<VideoEntity>
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<VideoEntity>
 
     @Query(
         value = """
@@ -200,13 +234,15 @@ internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
             ORDER BY
                 CASE WHEN lower(video.title) LIKE concat('%', :query, '%') THEN 0 ELSE 1 END,
                 word_similarity(:query, lower(video.title)) DESC,
-                video.created_at DESC
+                video.created_at DESC, video.id
+            LIMIT :limit OFFSET :offset
         """,
         nativeQuery = true
     )
     fun searchByOriginalNameAndGenre(
         @Param("query") query: String,
         @Param("genre") genre: String,
-        pageable: Pageable
-    ): Slice<VideoEntity>
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<VideoEntity>
 }

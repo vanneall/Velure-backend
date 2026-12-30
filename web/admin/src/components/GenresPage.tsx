@@ -38,7 +38,7 @@ export function GenresPage({ onWatchVideo, onOpenCatalog, managementMode = false
       setGenres(sortedGenres);
 
       const shelves = await Promise.all(sortedGenres.map(async (genre) => {
-        const videos = await getVideos(0, GENRE_SHELF_SIZE, "", genre.name);
+        const videos = await getVideos(GENRE_SHELF_SIZE, 0, "", genre.name);
         return [genre.id, videos.items] as const;
       }));
       setGenreVideos(Object.fromEntries(shelves));

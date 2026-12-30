@@ -35,7 +35,7 @@ export function SearchPage({ query, initialActorId, onSearch, onWatchVideo, onOp
   const [loading, setLoading] = useState(false);
   const [moreVideosLoading, setMoreVideosLoading] = useState(false);
   const [moreActorsLoading, setMoreActorsLoading] = useState(false);
-  const [videosPage, setVideosPage] = useState(0);
+  const [videosOffset, setVideosOffset] = useState(0);
   const [actorsOffset, setActorsOffset] = useState(0);
   const [hasMoreVideos, setHasMoreVideos] = useState(false);
   const [hasMoreActors, setHasMoreActors] = useState(false);
@@ -149,7 +149,7 @@ export function SearchPage({ query, initialActorId, onSearch, onWatchVideo, onOp
   useEffect(() => {
     const version = ++requestVersion.current;
     const normalizedQuery = query.trim();
-    setVideosPage(0);
+    setVideosOffset(0);
     setActorsOffset(0);
     setHasMoreVideos(false);
     setHasMoreActors(false);
@@ -167,7 +167,7 @@ export function SearchPage({ query, initialActorId, onSearch, onWatchVideo, onOp
 
     setLoading(true);
     void Promise.allSettled([
-      getVideos(0, PAGE_SIZE, normalizedQuery, "", selectedGenres, [], selectedMinRating ?? undefined, selectedYears?.[0], selectedYears?.[1]),
+      getVideos(PAGE_SIZE, 0, normalizedQuery, "", selectedGenres, [], selectedMinRating ?? undefined, selectedYears?.[0], selectedYears?.[1]),
       normalizedQuery ? getActors(PAGE_SIZE, 0, normalizedQuery) : Promise.resolve({ items: [] as ActorListItem[] }),
     ]).then(([videoResult, actorResult]) => {
       if (version !== requestVersion.current) return;
@@ -193,14 +193,14 @@ export function SearchPage({ query, initialActorId, onSearch, onWatchVideo, onOp
   async function loadMoreVideos() {
     if (loading || moreVideosLoading || !hasMoreVideos) return;
     const version = requestVersion.current;
-    const nextPage = videosPage + 1;
+    const nextOffset = videosOffset + PAGE_SIZE;
     setMoreVideosLoading(true);
     setVideoError("");
     try {
-      const response = await getVideos(nextPage, PAGE_SIZE, query.trim(), "", selectedGenres, [], selectedMinRating ?? undefined, selectedYears?.[0], selectedYears?.[1]);
+      const response = await getVideos(PAGE_SIZE, nextOffset, query.trim(), "", selectedGenres, [], selectedMinRating ?? undefined, selectedYears?.[0], selectedYears?.[1]);
       if (version !== requestVersion.current) return;
       setVideos((current) => [...current, ...response.items.filter((item) => !current.some((existing) => existing.id === item.id))]);
-      setVideosPage(nextPage);
+      setVideosOffset(nextOffset);
       setHasMoreVideos(response.items.length === PAGE_SIZE);
     } catch (error) {
       if (version === requestVersion.current) setVideoError(errorMessage(error, "Не удалось загрузить ещё фильмы"));

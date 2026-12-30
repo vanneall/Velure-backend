@@ -18,21 +18,14 @@ paths:
       description: Возвращает публичный список фильмов (без загруженных отдельно тизеров), отсортированный от новых к старым.
       tags: [Video]
       parameters:
-        - name: page
+        - name: limit
           in: query
-          required: false
-          description: Номер страницы, начиная с нуля. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. Отрицательное значение даёт пустой список.
-          schema:
-            type: integer
-            default: 0
-        - name: size
+          description: Максимальное количество записей в ответе. Сервер ограничивает выборку 100 записями.
+          schema: { type: integer, minimum: 1, default: 20 }
+        - name: offset
           in: query
-          required: false
-          description: Количество видео на странице. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. При значении 0 или меньше список пуст. `VIDEO.INVALID_SIZE` — размер страницы больше 100.
-          schema:
-            type: integer
-            maximum: 100
-            default: 20
+          description: Количество записей, которые нужно пропустить.
+          schema: { type: integer, minimum: 0, default: 0 }
         - name: query
           in: query
           required: false
@@ -110,28 +103,21 @@ paths:
       description: Возвращает готовые фильмы (без загруженных отдельно тизеров), отсортированные по дате добавления от новых к старым.
       tags: [Video]
       parameters:
-        - name: page
+        - name: limit
           in: query
-          required: false
-          description: Номер страницы, начиная с нуля. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. Отрицательное значение даёт пустой список.
-          schema:
-            type: integer
-            default: 0
-        - name: size
+          description: Максимальное количество записей в ответе. Сервер ограничивает выборку 100 записями.
+          schema: { type: integer, minimum: 1, default: 20 }
+        - name: offset
           in: query
-          required: false
-          description: Количество видео на странице. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. При значении 0 или меньше список пуст. `VIDEO.INVALID_SIZE` — размер страницы больше 100.
-          schema:
-            type: integer
-            maximum: 100
-            default: 20
+          description: Количество записей, которые нужно пропустить.
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         '200':
           description: Страница новых видео.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VideoListResponse' }
-        '400': { $ref: '#/components/responses/NewestQuery' }
+        '400': { $ref: '#/components/responses/PaginationQuery' }
         '500': { $ref: '#/components/responses/InternalError' }
         '502': { $ref: '#/components/responses/StorageUnavailable' }
   /api/v1/videos/teasers:
@@ -144,10 +130,12 @@ paths:
       parameters:
         - name: limit
           in: query
-          required: false
-          description: Максимальное число тизеров. Неверный формат или ограничение Spring — `APPLICATION.VALIDATION_FAILED`. При значении 0 или меньше список пуст. `VIDEO.INVALID_LIMIT` — лимит больше 100.
-          schema: { type: integer, maximum: 100, default: 10 }
-          example: 10
+          description: Максимальное количество записей в ответе. Сервер ограничивает выборку 100 записями.
+          schema: { type: integer, minimum: 1, default: 10 }
+        - name: offset
+          in: query
+          description: Количество записей, которые нужно пропустить.
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         '200':
           description: Последние тизеры.
@@ -168,7 +156,7 @@ paths:
                         title: Город огней
                 empty:
                   value: { items: [] }
-        '400': { $ref: '#/components/responses/TeaserQuery' }
+        '400': { $ref: '#/components/responses/PaginationQuery' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/videos/uploads:
@@ -1063,7 +1051,6 @@ components:
       description: |
         - `APPLICATION.VALIDATION_FAILED` — неверный формат параметров каталога или выход за ограничения Spring. Если поле известно, код в details — `VALIDATION.FAILED`.
         - `VIDEO.INVALID_REQUEST` — нарушения доменных правил перечислены в details.
-        - size — `VIDEO.INVALID_SIZE` — размер страницы больше 100.
         - query — `VIDEO.QUERY_TOO_LONG` — длина больше 255 символов.
         - genre — `VIDEO.GENRE_TOO_LONG` — название длиннее 100 символов.
         - genres — `VIDEO.GENRE_TOO_LONG` — название жанра длиннее 100 символов.
@@ -1075,10 +1062,9 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
           examples:
-            InvalidPage: { $ref: '#/components/examples/InvalidPage' }
-            InvalidSize: { $ref: '#/components/examples/InvalidSize' }
+            InvalidOffset: { $ref: '#/components/examples/InvalidOffset' }
+            InvalidLimit: { $ref: '#/components/examples/InvalidLimit' }
             ReversedYears: { $ref: '#/components/examples/ReversedYears' }
-            RuleInvalidSize: { $ref: '#/components/examples/RuleInvalidSize' }
             RuleQueryTooLong: { $ref: '#/components/examples/RuleQueryTooLong' }
             RuleGenreTooLong: { $ref: '#/components/examples/RuleGenreTooLong' }
             RuleGenreTooLongList: { $ref: '#/components/examples/RuleGenreTooLongList' }
@@ -1086,28 +1072,15 @@ components:
             RuleInvalidMinRating: { $ref: '#/components/examples/RuleInvalidMinRating' }
             RuleInvalidYearRange: { $ref: '#/components/examples/RuleInvalidYearRange' }
             RuleInvalidYearRangeEnd: { $ref: '#/components/examples/RuleInvalidYearRangeEnd' }
-    NewestQuery:
+    PaginationQuery:
       description: |
-        - `APPLICATION.VALIDATION_FAILED` — неверный page, size или размер больше 100. Если поле известно, код в details — `VALIDATION.FAILED`.
-        - `VIDEO.INVALID_REQUEST` — нарушения доменных правил перечислены в details.
-        - size — `VIDEO.INVALID_SIZE` — размер страницы больше 100.
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
-          examples:
-            InvalidSize: { $ref: '#/components/examples/InvalidSize' }
-            RuleInvalidSize: { $ref: '#/components/examples/RuleInvalidSize' }
-    TeaserQuery:
-      description: |
-        - `APPLICATION.VALIDATION_FAILED` — неверный limit или значение больше 100. Если поле известно, код в details — `VALIDATION.FAILED`.
-        - `VIDEO.INVALID_REQUEST` — нарушения доменных правил перечислены в details.
-        - limit — `VIDEO.INVALID_LIMIT` — лимит больше 100.
+        - `APPLICATION.VALIDATION_FAILED` — неверный формат параметров, `limit` меньше 1 или `offset` меньше 0. Код поля — `VALIDATION.FAILED`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
           examples:
             InvalidLimit: { $ref: '#/components/examples/InvalidLimit' }
-            RuleInvalidLimit: { $ref: '#/components/examples/RuleInvalidLimit' }
+            InvalidOffset: { $ref: '#/components/examples/InvalidOffset' }
     UploadRequest:
       description: |
         - `APPLICATION.VALIDATION_FAILED` — нечитаемый JSON, неверный формат или ограничение полей загрузки. Если поле известно, код в details — `VALIDATION.FAILED`.
@@ -1357,23 +1330,14 @@ components:
             description: Field file is invalid
             field_name: file
         timestamp: '2026-09-20T14:25:31Z'
-    InvalidPage:
+    InvalidOffset:
       value:
         code: APPLICATION.VALIDATION_FAILED
         description: Request validation failed
         details:
           - code: VALIDATION.FAILED
-            description: Field page is invalid
-            field_name: page
-        timestamp: '2026-09-20T14:25:31Z'
-    InvalidSize:
-      value:
-        code: APPLICATION.VALIDATION_FAILED
-        description: Request validation failed
-        details:
-          - code: VALIDATION.FAILED
-            description: Field size is invalid
-            field_name: size
+            description: Field offset is invalid
+            field_name: offset
         timestamp: '2026-09-20T14:25:31Z'
     ReversedYears:
       value:
@@ -1386,15 +1350,6 @@ components:
           - code: VIDEO.INVALID_YEAR_RANGE
             description: Invalid release year range
             field_name: year_to
-        timestamp: '2026-09-20T14:25:31Z'
-    RuleInvalidSize:
-      value:
-        code: VIDEO.INVALID_REQUEST
-        description: Size must not exceed 100
-        details:
-          - code: VIDEO.INVALID_SIZE
-            description: Size must not exceed 100
-            field_name: size
         timestamp: '2026-09-20T14:25:31Z'
     RuleQueryTooLong:
       value:
@@ -1466,15 +1421,6 @@ components:
         details:
           - code: VALIDATION.FAILED
             description: Field limit is invalid
-            field_name: limit
-        timestamp: '2026-09-20T14:25:31Z'
-    RuleInvalidLimit:
-      value:
-        code: VIDEO.INVALID_REQUEST
-        description: Limit must not exceed 100
-        details:
-          - code: VIDEO.INVALID_LIMIT
-            description: Limit must not exceed 100
             field_name: limit
         timestamp: '2026-09-20T14:25:31Z'
     MultipleFields:

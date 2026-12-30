@@ -1,5 +1,6 @@
 package com.points.velurebackend.video.internal.api.controllers
 
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.auth.CurrentUserProvider
 import com.points.velurebackend.core.api.actor.ActorRegistry
 import com.points.velurebackend.core.api.actor.ActorSummary
@@ -46,8 +47,8 @@ internal class VideoController(
 ) : VideoApi {
 
     override fun getApiV1Videos(
-        page: Int,
-        size: Int,
+        limit: Int,
+        offset: Int,
         query: String?,
         genre: String?,
         genres: List<String>?,
@@ -56,7 +57,16 @@ internal class VideoController(
         yearFrom: Int?,
         yearTo: Int?
     ): ResponseEntity<VideoListResponse> {
-        val videos = videoService.getVideos(page, size, query, genre, genres.orEmpty(), ratings.orEmpty(), minRating, yearFrom, yearTo)
+        val videos = videoService.getVideos(
+            pagination = OffsetPagination.build(limit, offset),
+            query = query,
+            genre = genre,
+            genres = genres.orEmpty(),
+            ratings = ratings.orEmpty(),
+            minRating = minRating,
+            yearFrom = yearFrom,
+            yearTo = yearTo,
+        )
         val watchLaterIds = watchLaterVideoIds(videos.map(Video::id))
         val watchProgress = watchProgress(videos.map(Video::id))
         val ratingSummaries = ratingSummaries(videos.map(Video::id))
@@ -77,8 +87,8 @@ internal class VideoController(
         )
     }
 
-    override fun getApiV1VideosNew(page: Int, size: Int): ResponseEntity<VideoListResponse> {
-        val videos = videoService.getNewestVideos(page, size)
+    override fun getApiV1VideosNew(limit: Int, offset: Int): ResponseEntity<VideoListResponse> {
+        val videos = videoService.getNewestVideos(OffsetPagination.build(limit, offset))
         val watchLaterIds = watchLaterVideoIds(videos.map(Video::id))
         val watchProgress = watchProgress(videos.map(Video::id))
         val ratingSummaries = ratingSummaries(videos.map(Video::id))
@@ -99,9 +109,9 @@ internal class VideoController(
         )
     }
 
-    override fun getApiV1VideosTeasers(limit: Int): ResponseEntity<TeaserListResponse> = ResponseEntity.ok(
+    override fun getApiV1VideosTeasers(limit: Int, offset: Int): ResponseEntity<TeaserListResponse> = ResponseEntity.ok(
         TeaserListResponse(
-            items = videoService.getRecentTeasers(limit).map { teaser ->
+            items = videoService.getRecentTeasers(OffsetPagination.build(limit, offset)).map { teaser ->
                 TeaserListItemResponse(
                     filmId = teaser.filmId,
                     sourceType = if (teaser.teaserVideoId != null) TeaserListItemResponse.SourceType.S3 else TeaserListItemResponse.SourceType.YOUTUBE,

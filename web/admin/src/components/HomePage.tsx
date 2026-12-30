@@ -33,7 +33,7 @@ export function HomePage({ isActive = true, query = "", selectedGenre = "", onWa
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement>(null);
-  const nextPageRef = useRef(1);
+  const nextOffsetRef = useRef(HOME_PAGE_SIZE);
   const requestKeyRef = useRef(0);
   const loadingMoreRef = useRef(false);
 
@@ -42,7 +42,7 @@ export function HomePage({ isActive = true, query = "", selectedGenre = "", onWa
     if (!isActive) return;
     let active = true;
     requestKeyRef.current += 1;
-    nextPageRef.current = 1;
+    nextOffsetRef.current = HOME_PAGE_SIZE;
     loadingMoreRef.current = false;
     setLoadingMore(false);
     setHasMore(false);
@@ -51,8 +51,8 @@ export function HomePage({ isActive = true, query = "", selectedGenre = "", onWa
 
     Promise.all([
       query || selectedGenre ? Promise.resolve({ items: [] }) : getContinueWatchingVideos(0, 20),
-      query || selectedGenre ? Promise.resolve({ items: [] }) : getNewestVideos(0, 10),
-      getVideos(0, query || selectedGenre ? 100 : HOME_PAGE_SIZE, query, selectedGenre),
+      query || selectedGenre ? Promise.resolve({ items: [] }) : getNewestVideos(10, 0),
+      getVideos(query || selectedGenre ? 100 : HOME_PAGE_SIZE, 0, query, selectedGenre),
       query || selectedGenre ? Promise.resolve({ items: [] as TeaserListItem[] }) : getRecentTeasers(100).catch(() => ({ items: [] as TeaserListItem[] })),
     ]).then(([continueResponse, newestResponse, catalogResponse, teaserResponse]) => {
       if (!active) return;
@@ -89,10 +89,10 @@ export function HomePage({ isActive = true, query = "", selectedGenre = "", onWa
       observer.disconnect();
       setLoadingMore(true);
       const requestKey = requestKeyRef.current;
-      getVideos(nextPageRef.current, HOME_PAGE_SIZE)
+      getVideos(HOME_PAGE_SIZE, nextOffsetRef.current)
         .then((response) => {
           if (requestKey !== requestKeyRef.current) return;
-          nextPageRef.current += 1;
+          nextOffsetRef.current += HOME_PAGE_SIZE;
           setCatalog((current) => {
             const existingIds = new Set(current.map((video) => video.id));
             return [...current, ...response.items.filter((video) => !existingIds.has(video.id))];

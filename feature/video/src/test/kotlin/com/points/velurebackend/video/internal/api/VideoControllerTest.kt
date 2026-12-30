@@ -1,5 +1,6 @@
 package com.points.velurebackend.video.internal.api
 
+import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.core.api.errors.ApplicationControllerAdvice
 import com.points.velurebackend.video.internal.api.controllers.GenreController
 import com.points.velurebackend.video.internal.api.controllers.VideoController
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.springframework.dao.DataIntegrityViolationException
@@ -95,11 +97,20 @@ class VideoControllerTest {
     }
 
     @Test
-    fun `negative pagination yields empty lists`() {
-        for (request in listOf(get("$path?page=-1"), get("$path/new?size=-1"), get("$path/teasers?limit=-1"))) {
-            mvc.perform(request).andExpect(status().isOk).andExpect(jsonPath("$.items").isEmpty)
+    fun `video lists preserve default limits and accept arbitrary offsets`() {
+        for (url in listOf(path, "$path/new", "$path/teasers")) {
+            mvc.perform(get(url)).andExpect(status().isOk)
+            mvc.perform(get(url).param("limit", "500").param("offset", "35"))
+                .andExpect(status().isOk)
         }
-        verifyNoInteractions(repository)
+
+        verify(repository).findPage(OffsetPagination.build(20, 0), null, null)
+        verify(repository).findNewestReady(OffsetPagination.build(20, 0))
+        verify(repository).findRecentTeaserFilms(OffsetPagination.build(10, 0))
+        val clamped = OffsetPagination.build(100, 35)
+        verify(repository).findPage(clamped, null, null)
+        verify(repository).findNewestReady(clamped)
+        verify(repository).findRecentTeaserFilms(clamped)
     }
 
     @Test
