@@ -25,6 +25,7 @@ paths:
               schema: { $ref: '#/components/schemas/UserProfileResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/UserNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
     put:
       operationId: putApiV1Profile
       summary: Обновить профиль текущего пользователя
@@ -41,10 +42,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserProfileResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/InvalidProfile' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/UserNotFound' }
         '409': { $ref: '#/components/responses/EmailConflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/profile/avatar:
     put:
       operationId: putApiV1ProfileAvatarUpload
@@ -59,17 +61,27 @@ paths:
               type: object
               required: [file]
               properties:
-                file: { type: string, format: binary }
+                file:
+                  type: string
+                  format: binary
+                  description: |
+                    `APPLICATION.VALIDATION_FAILED` — отсутствует часть file.
+                    `USER.INVALID_PROFILE` содержит коды нарушений в details.
+                    - `USER.UNSUPPORTED_IMAGE_TYPE` — допустимы только JPEG, PNG и WebP.
+                    - `USER.EMPTY_IMAGE` — пустой файл.
+                    - `USER.IMAGE_TYPE_MISMATCH` — содержимое не соответствует MIME-типу.
+                    - `USER.IMAGE_TOO_LARGE` — файл больше 10 МБ (413).
       responses:
         '200':
           description: Аватар загружен, возвращена свежая ссылка на изображение.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserProfileResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/InvalidFile' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/UserNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
     delete:
       operationId: deleteApiV1ProfileAvatar
       summary: Удалить аватар текущего пользователя
@@ -83,6 +95,7 @@ paths:
               schema: { $ref: '#/components/schemas/UserProfileResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/UserNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/profile/avatar/url:
     put:
       operationId: putApiV1ProfileAvatarUrl
@@ -100,9 +113,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserProfileResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/InvalidUrl' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/UserNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/profile/wallpaper:
     put:
       operationId: putApiV1ProfileWallpaperUpload
@@ -117,17 +131,27 @@ paths:
               type: object
               required: [file]
               properties:
-                file: { type: string, format: binary }
+                file:
+                  type: string
+                  format: binary
+                  description: |
+                    `APPLICATION.VALIDATION_FAILED` — отсутствует часть file.
+                    `USER.INVALID_PROFILE` содержит коды нарушений в details.
+                    - `USER.UNSUPPORTED_IMAGE_TYPE` — допустимы только JPEG, PNG и WebP.
+                    - `USER.EMPTY_IMAGE` — пустой файл.
+                    - `USER.IMAGE_TYPE_MISMATCH` — содержимое не соответствует MIME-типу.
+                    - `USER.IMAGE_TOO_LARGE` — файл больше 10 МБ (413).
       responses:
         '200':
           description: Обои загружены, возвращена свежая ссылка на изображение.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserProfileResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/InvalidFile' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/UserNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
     delete:
       operationId: deleteApiV1ProfileWallpaper
       summary: Удалить обои профиля
@@ -141,6 +165,7 @@ paths:
               schema: { $ref: '#/components/schemas/UserProfileResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/UserNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/profile/wallpaper/url:
     put:
       operationId: putApiV1ProfileWallpaperUrl
@@ -158,9 +183,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserProfileResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/InvalidUrl' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/UserNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/profile/reviews:
     get:
       operationId: getApiV1ProfileReviews
@@ -180,8 +206,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserProfileReviewsResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/InvalidPagination' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/profile/rating-statistics:
     get:
       operationId: getApiV1ProfileRatingStatistics
@@ -194,8 +221,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserRatingSummaryResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/profile/ratings:
     get:
       operationId: getApiV1ProfileRatings
@@ -215,8 +242,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserRatingsResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/InvalidPagination' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     bearerAuth:
@@ -229,24 +257,34 @@ components:
       type: object
       required: [page, size]
       properties:
-        page: { type: integer, minimum: 0, default: 0 }
-        size: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        page:
+          type: integer
+          default: 0
+          description: 'При отрицательном номере страницы список пуст. Неверный формат — `APPLICATION.VALIDATION_FAILED`.'
+        size:
+          type: integer
+          maximum: 100
+          default: 20
+          description: 'При размере 0 или меньше список пуст. Неверный формат или значение больше 100 — `APPLICATION.VALIDATION_FAILED`.'
     UpdateUserProfileRequest:
       type: object
       required: [first_name, last_name, email]
       properties:
         first_name:
           type: string
+          description: 'Имя, нужно от 1 до 255 символов, одни пробелы недопустимы. Ошибка Spring — `APPLICATION.VALIDATION_FAILED`, после нормализации — `USER.INVALID_PROFILE` с `USER.INVALID_FIRST_NAME`.'
           minLength: 1
           maxLength: 255
           pattern: '.*\S.*'
         last_name:
           type: string
+          description: 'Фамилия, нужно от 1 до 255 символов, одни пробелы недопустимы. Ошибка Spring — `APPLICATION.VALIDATION_FAILED`, после нормализации — `USER.INVALID_PROFILE` с `USER.INVALID_LAST_NAME`.'
           minLength: 1
           maxLength: 255
           pattern: '.*\S.*'
         email:
           type: string
+          description: 'Адрес электронной почты, нужен корректный адрес до 320 символов с точкой в домене. Ошибка Spring — `APPLICATION.VALIDATION_FAILED`, после нормализации — `USER.INVALID_PROFILE` с `USER.INVALID_EMAIL`.'
           format: email
           maxLength: 320
     UpdateProfileImageUrlRequest:
@@ -256,7 +294,12 @@ components:
         url:
           type: string
           format: uri
-          description: HTTP(S) URL изображения.
+          description: |
+            `APPLICATION.VALIDATION_FAILED` — обязательный URL отсутствует или не читается как URI.
+            `USER.INVALID_PROFILE` содержит код нарушения в details.
+            - `USER.IMAGE_URL_TOO_LONG` — больше 2048 символов до или после кодирования.
+            - `USER.INVALID_IMAGE_URL` — синтаксическая ошибка URI.
+            - `USER.INVALID_IMAGE_HOST_OR_SCHEME` — нет хоста или схема отличается от http и https.
     UserProfileResponse:
       type: object
       required: [id, first_name, last_name, email, created_at, updated_at]
@@ -372,28 +415,293 @@ components:
         field_name: { type: string }
         description: { type: string }
   responses:
-    BadRequest:
-      description: Некорректные данные профиля.
+    InvalidProfile:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — нечитаемый JSON или неверные поля first_name, last_name, email. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `USER.INVALID_PROFILE` — все обнаруженные нарушения перечислены в details.
+        - `USER.INVALID_FIRST_NAME` — first_name, некорректное имя.
+        - `USER.INVALID_LAST_NAME` — last_name, некорректная фамилия.
+        - `USER.INVALID_EMAIL` — email, некорректная почта.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidBody: { $ref: '#/components/examples/InvalidBody' }
+            ProfileFields: { $ref: '#/components/examples/ProfileFields' }
+            InvalidFirstName: { $ref: '#/components/examples/InvalidFirstName' }
+            InvalidLastName: { $ref: '#/components/examples/InvalidLastName' }
+            InvalidEmail: { $ref: '#/components/examples/InvalidEmail' }
+            MultipleInvalidProfile: { $ref: '#/components/examples/MultipleInvalidProfile' }
+    InvalidUrl:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — нечитаемый JSON или URI в url. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `USER.INVALID_PROFILE` — все обнаруженные нарушения перечислены в details.
+        - `USER.IMAGE_URL_TOO_LONG` — url, длина превышает 2048 символов.
+        - `USER.INVALID_IMAGE_URL` — url, неверный URI.
+        - `USER.INVALID_IMAGE_HOST_OR_SCHEME` — url, нет хоста или схема не HTTP(S).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidBody: { $ref: '#/components/examples/InvalidBody' }
+            ImageUrlTooLong: { $ref: '#/components/examples/ImageUrlTooLong' }
+            InvalidImageUrl: { $ref: '#/components/examples/InvalidImageUrl' }
+            InvalidImageHostOrScheme: { $ref: '#/components/examples/InvalidImageHostOrScheme' }
+    InvalidFile:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — отсутствует часть file. Если поле известно, код в details — `VALIDATION.FAILED`.
+        - `USER.INVALID_PROFILE` — все обнаруженные нарушения перечислены в details.
+        - `USER.UNSUPPORTED_IMAGE_TYPE` — file, тип отличается от JPEG, PNG и WebP.
+        - `USER.EMPTY_IMAGE` — file, пустой файл.
+        - `USER.IMAGE_TYPE_MISMATCH` — file, содержимое не соответствует типу.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            MissingFile: { $ref: '#/components/examples/MissingFile' }
+            UnsupportedImageType: { $ref: '#/components/examples/UnsupportedImageType' }
+            EmptyImage: { $ref: '#/components/examples/EmptyImage' }
+            ImageTypeMismatch: { $ref: '#/components/examples/ImageTypeMismatch' }
+            MultipleInvalidFile: { $ref: '#/components/examples/MultipleInvalidFile' }
+    InvalidPagination:
+      description: |
+        - `APPLICATION.VALIDATION_FAILED` — неверный формат page или size либо size больше 100. Код поля — `VALIDATION.FAILED`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InvalidSize: { $ref: '#/components/examples/InvalidSize' }
+            InvalidPage: { $ref: '#/components/examples/InvalidPage' }
     PayloadTooLarge:
-      description: Изображение превышает 10 МБ.
+      description: |
+        - `USER.INVALID_PROFILE` — файл превышает 10 МБ. Код для file — `USER.IMAGE_TOO_LARGE`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            PayloadTooLarge: { $ref: '#/components/examples/PayloadTooLarge' }
     Unauthorized:
-      description: Требуется действительный access token.
+      description: |
+        - `AUTH.UNAUTHORIZED` — нет действительного токена доступа.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Bearer }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            Unauthorized: { $ref: '#/components/examples/Unauthorized' }
     UserNotFound:
-      description: Пользователь не найден.
+      description: |
+        - `USER.USER_NOT_FOUND` — пользователь не найден.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            UserNotFound: { $ref: '#/components/examples/UserNotFound' }
     EmailConflict:
-      description: Email уже используется другим пользователем.
+      description: |
+        - `USER.EMAIL_ALREADY_EXISTS` — email занят другим пользователем.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            EmailConflict: { $ref: '#/components/examples/EmailConflict' }
+    InternalError:
+      description: |
+        - `APPLICATION.INTERNAL_ERROR` — внутренняя ошибка при обработке запроса.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            InternalError: { $ref: '#/components/examples/InternalError' }
+  examples:
+    InvalidBody:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request body is invalid
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    ProfileFields:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field first_name is invalid
+            field_name: first_name
+          - code: VALIDATION.FAILED
+            description: Field last_name is invalid
+            field_name: last_name
+          - code: VALIDATION.FAILED
+            description: Field email is invalid
+            field_name: email
+        timestamp: '2026-09-20T14:25:31Z'
+    MissingFile:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field file is invalid
+            field_name: file
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidSize:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field size is invalid
+            field_name: size
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidPage:
+      value:
+        code: APPLICATION.VALIDATION_FAILED
+        description: Request validation failed
+        details:
+          - code: VALIDATION.FAILED
+            description: Field page is invalid
+            field_name: page
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidFirstName:
+      value:
+        code: USER.INVALID_PROFILE
+        description: First name is invalid
+        details:
+          - code: USER.INVALID_FIRST_NAME
+            description: First name is invalid
+            field_name: first_name
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidLastName:
+      value:
+        code: USER.INVALID_PROFILE
+        description: Last name is invalid
+        details:
+          - code: USER.INVALID_LAST_NAME
+            description: Last name is invalid
+            field_name: last_name
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidEmail:
+      value:
+        code: USER.INVALID_PROFILE
+        description: Email is invalid
+        details:
+          - code: USER.INVALID_EMAIL
+            description: Email is invalid
+            field_name: email
+        timestamp: '2026-09-20T14:25:31Z'
+    MultipleInvalidProfile:
+      value:
+        code: USER.INVALID_PROFILE
+        description: Profile validation failed
+        details:
+          - code: USER.INVALID_FIRST_NAME
+            description: First name is invalid
+            field_name: first_name
+          - code: USER.INVALID_LAST_NAME
+            description: Last name is invalid
+            field_name: last_name
+          - code: USER.INVALID_EMAIL
+            description: Email is invalid
+            field_name: email
+        timestamp: '2026-09-20T14:25:31Z'
+    ImageUrlTooLong:
+      value:
+        code: USER.INVALID_PROFILE
+        description: Image URL is too long
+        details:
+          - code: USER.IMAGE_URL_TOO_LONG
+            description: Image URL is too long
+            field_name: url
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidImageUrl:
+      value:
+        code: USER.INVALID_PROFILE
+        description: Image URL is invalid
+        details:
+          - code: USER.INVALID_IMAGE_URL
+            description: Image URL is invalid
+            field_name: url
+        timestamp: '2026-09-20T14:25:31Z'
+    InvalidImageHostOrScheme:
+      value:
+        code: USER.INVALID_PROFILE
+        description: Image URL must use HTTP or HTTPS
+        details:
+          - code: USER.INVALID_IMAGE_HOST_OR_SCHEME
+            description: Image URL must use HTTP or HTTPS
+            field_name: url
+        timestamp: '2026-09-20T14:25:31Z'
+    UnsupportedImageType:
+      value:
+        code: USER.INVALID_PROFILE
+        description: Image must be a JPEG, PNG, or WebP file
+        details:
+          - code: USER.UNSUPPORTED_IMAGE_TYPE
+            description: Image must be a JPEG, PNG, or WebP file
+            field_name: file
+        timestamp: '2026-09-20T14:25:31Z'
+    EmptyImage:
+      value:
+        code: USER.INVALID_PROFILE
+        description: Image must be non-empty
+        details:
+          - code: USER.EMPTY_IMAGE
+            description: Image must be non-empty
+            field_name: file
+        timestamp: '2026-09-20T14:25:31Z'
+    ImageTypeMismatch:
+      value:
+        code: USER.INVALID_PROFILE
+        description: Image content does not match its file type
+        details:
+          - code: USER.IMAGE_TYPE_MISMATCH
+            description: Image content does not match its file type
+            field_name: file
+        timestamp: '2026-09-20T14:25:31Z'
+    MultipleInvalidFile:
+      value:
+        code: USER.INVALID_PROFILE
+        description: Profile validation failed
+        details:
+          - code: USER.UNSUPPORTED_IMAGE_TYPE
+            description: Image must be a JPEG, PNG, or WebP file
+            field_name: file
+          - code: USER.EMPTY_IMAGE
+            description: Image must be non-empty
+            field_name: file
+        timestamp: '2026-09-20T14:25:31Z'
+    PayloadTooLarge:
+      value:
+        code: USER.INVALID_PROFILE
+        description: Image must be no larger than 10 MB
+        details:
+          - code: USER.IMAGE_TOO_LARGE
+            description: Image must be no larger than 10 MB
+            field_name: file
+        timestamp: '2026-09-20T14:25:31Z'
+    Unauthorized:
+      value:
+        code: AUTH.UNAUTHORIZED
+        description: Authentication required
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    UserNotFound:
+      value:
+        code: USER.USER_NOT_FOUND
+        description: User was not found
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    EmailConflict:
+      value:
+        code: USER.EMAIL_ALREADY_EXISTS
+        description: Email is already used by another account
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'
+    InternalError:
+      value:
+        code: APPLICATION.INTERNAL_ERROR
+        description: Unexpected internal error
+        details: []
+        timestamp: '2026-09-20T14:25:31Z'

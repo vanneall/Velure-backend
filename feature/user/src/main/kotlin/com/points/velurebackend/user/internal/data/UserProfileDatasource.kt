@@ -19,13 +19,17 @@ internal class UserProfileDatasource(
     fun getProfile(userId: UUID): UserProfileRecord? =
         users.findById(userId).orElse(null)?.toProfileRecord()
 
+    fun isEmailTakenByAnotherUser(input: UpdateUserProfileInput): Boolean {
+        val ownerId = users.findIdByEmail(input.email)
+        return ownerId != null && ownerId != input.userId
+    }
+
     @Transactional
     fun updateProfile(input: UpdateUserProfileInput): UserProfileUpdateResult {
         val user = users.findById(input.userId).orElse(null)
             ?: return UserProfileUpdateResult.UserNotFound
 
-        val emailOwnerId = users.findIdByEmail(input.email)
-        if (emailOwnerId != null && emailOwnerId != input.userId) {
+        if (isEmailTakenByAnotherUser(input)) {
             return UserProfileUpdateResult.EmailAlreadyExists
         }
 

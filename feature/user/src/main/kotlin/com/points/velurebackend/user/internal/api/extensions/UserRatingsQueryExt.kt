@@ -7,5 +7,5 @@ import java.util.UUID
 internal fun UserProfileReviewsQuery.toUserRatingsInput(userId: UUID) = UserRatingsInput(
     userId = userId,
     page = page,
-    size = propertySize,
+    size = size,
 )

@@ -8,5 +8,5 @@ internal fun UserProfileReviewsQuery.toInput(userId: UUID): UserProfileReviewsIn
     UserProfileReviewsInput(
         userId = userId,
         page = page,
-        size = propertySize,
+        size = size,
     )

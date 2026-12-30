@@ -1,58 +1,57 @@
 package com.points.velurebackend.user.internal.api.handlers
 
-import com.points.velurebackend.user.internal.api.generated.model.ErrorResponse
-import com.points.velurebackend.user.internal.domain.errors.UserErrorCode
-import com.points.velurebackend.user.internal.domain.errors.UserException
+import com.points.velurebackend.core.api.errors.ErrorCodeFactory
+import com.points.velurebackend.core.api.errors.ErrorDetail
+import com.points.velurebackend.core.api.errors.ErrorResponse
+import com.points.velurebackend.core.api.errors.ErrorResponseFactory
+import com.points.velurebackend.user.internal.errors.UserEmailAlreadyExistsException
+import com.points.velurebackend.user.internal.errors.UserErrorCode
+import com.points.velurebackend.user.internal.errors.UserImageTooLargeException
+import com.points.velurebackend.user.internal.errors.UserNotFoundException
+import com.points.velurebackend.user.internal.errors.UserValidationException
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.multipart.MaxUploadSizeExceededException
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
 
 @RestControllerAdvice(basePackages = ["com.points.velurebackend.user"])
 @Order(0)
 internal class UserControllerAdvice {
 
-    @ExceptionHandler(UserException::class)
-    fun handle(exception: UserException): ResponseEntity<ErrorResponse> =
-        ResponseEntity.status(exception.errorCode.httpStatus()).body(
-            ErrorResponse(
-                code = "USER.${exception.errorCode.name}",
-                description = exception.message,
-                details = emptyList(),
-                timestamp = OffsetDateTime.now(ZoneOffset.UTC)
-            )
-        )
+    @ExceptionHandler(UserNotFoundException::class)
+    fun handleNotFound(exception: UserNotFoundException) =
+        ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponseFactory.create(exception))
 
-    @ExceptionHandler(DataIntegrityViolationException::class)
-    fun handleConstraintViolation(exception: DataIntegrityViolationException): ResponseEntity<ErrorResponse> =
-        ResponseEntity.status(HttpStatus.CONFLICT).body(
-            ErrorResponse(
-                code = "USER.EMAIL_ALREADY_EXISTS",
-                description = "Email is already used by another account",
-                details = emptyList(),
-                timestamp = OffsetDateTime.now(ZoneOffset.UTC)
+    @ExceptionHandler(UserEmailAlreadyExistsException::class)
+    fun handleEmailConflict(exception: UserEmailAlreadyExistsException) =
+        ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorResponseFactory.create(exception))
+
+    @ExceptionHandler(UserValidationException::class)
+    fun handleValidation(exception: UserValidationException): ResponseEntity<ErrorResponse> {
+        val details = exception.fieldErrors.map { error ->
+            ErrorDetail(
+                code = ErrorCodeFactory.create(exception.errorHost, error.errorCode),
+                description = error.errorCode.description,
+                fieldName = error.fieldName,
             )
-        )
+        }
+        return ResponseEntity.badRequest().body(ErrorResponseFactory.create(exception, details))
+    }
 
     @ExceptionHandler(MaxUploadSizeExceededException::class)
-    fun handleUploadTooLarge(exception: MaxUploadSizeExceededException): ResponseEntity<ErrorResponse> =
-        ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(
-            ErrorResponse(
-                code = "USER.INVALID_PROFILE",
-                description = "Image must be no larger than 10 MB",
-                details = emptyList(),
-                timestamp = OffsetDateTime.now(ZoneOffset.UTC)
-            )
-        )
+    fun handleUploadLimit(exception: MaxUploadSizeExceededException) =
+        handleImageTooLarge(UserImageTooLargeException(exception))
 
-    private fun UserErrorCode.httpStatus(): HttpStatus = when (this) {
-        UserErrorCode.EMAIL_ALREADY_EXISTS -> HttpStatus.CONFLICT
-        UserErrorCode.USER_NOT_FOUND -> HttpStatus.NOT_FOUND
-        UserErrorCode.INVALID_PROFILE -> HttpStatus.BAD_REQUEST
+    @ExceptionHandler(UserImageTooLargeException::class)
+    fun handleImageTooLarge(exception: UserImageTooLargeException): ResponseEntity<ErrorResponse> {
+        val detail = ErrorDetail(
+            code = ErrorCodeFactory.create(exception.errorHost, UserErrorCode.IMAGE_TOO_LARGE),
+            description = exception.message,
+            fieldName = "file",
+        )
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+            .body(ErrorResponseFactory.create(exception, listOf(detail)))
     }
 }

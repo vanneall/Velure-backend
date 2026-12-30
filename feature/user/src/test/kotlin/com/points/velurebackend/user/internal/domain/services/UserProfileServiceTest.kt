@@ -1,33 +1,39 @@
 package com.points.velurebackend.user.internal.domain.services
 
-import com.points.velurebackend.user.internal.data.UserProfileDatasource
-import com.points.velurebackend.user.internal.data.ProfileImageStorage
-import com.points.velurebackend.user.internal.data.UserProfileUpdateResult
 import com.points.velurebackend.core.api.review.ReviewRegistry
-import com.points.velurebackend.user.internal.domain.errors.UserErrorCode
-import com.points.velurebackend.user.internal.domain.errors.UserException
-import com.points.velurebackend.user.internal.domain.models.UpdateUserProfileInput
+import com.points.velurebackend.user.internal.data.ProfileImageStorage
+import com.points.velurebackend.user.internal.data.UserProfileDatasource
+import com.points.velurebackend.user.internal.data.UserProfileUpdateResult
 import com.points.velurebackend.user.internal.domain.models.ProfileImageKind
 import com.points.velurebackend.user.internal.domain.models.UpdateProfileImageUrlInput
+import com.points.velurebackend.user.internal.domain.models.UpdateUserProfileInput
+import com.points.velurebackend.user.internal.domain.models.UploadProfileImageInput
 import com.points.velurebackend.user.internal.domain.models.UserProfileRecord
+import com.points.velurebackend.user.internal.errors.UserEmailAlreadyExistsException
+import com.points.velurebackend.user.internal.errors.UserErrorCode
+import com.points.velurebackend.user.internal.errors.UserNotFoundException
+import com.points.velurebackend.user.internal.errors.UserValidationException
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import java.time.Instant
-import java.util.UUID
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import org.springframework.dao.DataIntegrityViolationException
 
 class UserProfileServiceTest {
 
     private val datasource: UserProfileDatasource = mock()
     private val imageStorage: ProfileImageStorage = mock()
     private val reviews: ReviewRegistry = mock()
-    private val service = UserProfileService(datasource, imageStorage, reviews)
+    private val service = UserProfileService(datasource, imageStorage, reviews, UserValidator())
 
     @Test
     fun `returns current user profile`() {
@@ -77,7 +83,7 @@ class UserProfileServiceTest {
     fun `rejects email owned by another user`() {
         whenever(datasource.updateProfile(any())).thenReturn(UserProfileUpdateResult.EmailAlreadyExists)
 
-        val exception = assertThrows<UserException> {
+        val exception = assertThrows<UserEmailAlreadyExistsException> {
             service.update(updateInput(email = "taken@example.com"))
         }
 
@@ -86,7 +92,7 @@ class UserProfileServiceTest {
 
     @Test
     fun `rejects non-http avatar URL`() {
-        val exception = assertThrows<UserException> {
+        val exception = assertThrows<UserValidationException> {
             service.updateImageUrl(
                 UpdateProfileImageUrlInput(
                     userId = USER_ID,
@@ -97,6 +103,73 @@ class UserProfileServiceTest {
         }
 
         assertEquals(UserErrorCode.INVALID_PROFILE, exception.errorCode)
+    }
+
+    @Test
+    fun `missing user on profile and image operations`() {
+        whenever(datasource.updateProfile(any())).thenReturn(UserProfileUpdateResult.UserNotFound)
+        assertThrows<UserNotFoundException> { service.get(USER_ID) }
+        assertThrows<UserNotFoundException> { service.update(updateInput()) }
+        assertThrows<UserNotFoundException> {
+            service.updateImageUrl(UpdateProfileImageUrlInput(USER_ID, ProfileImageKind.AVATAR, "https://example.com"))
+        }
+        assertThrows<UserNotFoundException> { service.removeImage(USER_ID, ProfileImageKind.WALLPAPER) }
+        verifyNoInteractions(imageStorage)
+    }
+
+    @Test
+    fun `invalid profile and image do not reach storage`() {
+        val error = assertThrows<UserValidationException> {
+            service.update(updateInput("bad").copy(firstName = "", lastName = " "))
+        }
+        assertEquals(listOf("first_name", "last_name", "email"), error.fieldErrors.map { it.fieldName })
+        assertThrows<UserValidationException> { service.uploadImage(upload.copy(bytes = byteArrayOf())) }
+        verifyNoInteractions(datasource, imageStorage)
+    }
+
+    @Test
+    fun `concurrent email conflict is confirmed after rollback`() {
+        val failure = DataIntegrityViolationException("database details")
+        whenever(datasource.updateProfile(any())).thenThrow(failure)
+        whenever(datasource.isEmailTakenByAnotherUser(updateInput())).thenReturn(true)
+        val error = assertThrows<UserEmailAlreadyExistsException> { service.update(updateInput()) }
+        assertSame(failure, error.cause)
+    }
+
+    @Test
+    fun `unconfirmed integrity failure keeps original cause`() {
+        val failure = DataIntegrityViolationException("database details")
+        whenever(datasource.updateProfile(any())).thenThrow(failure)
+        assertSame(failure, assertThrows<DataIntegrityViolationException> { service.update(updateInput()) })
+    }
+
+    private val upload = UploadProfileImageInput(
+        USER_ID, ProfileImageKind.AVATAR, "image/jpeg", byteArrayOf(-1, -40, -1)
+    )
+
+    @Test
+    fun `uploaded object is removed when user disappeared`() {
+        whenever(imageStorage.upload(USER_ID, upload.imageKind, "image/jpeg", upload.bytes)).thenReturn("key")
+        assertThrows<UserNotFoundException> { service.uploadImage(upload) }
+        verify(imageStorage).delete("key")
+    }
+
+    @Test
+    fun `cleanup failure does not mask failed image update`() {
+        val failure = IllegalStateException("write failed")
+        whenever(imageStorage.upload(USER_ID, upload.imageKind, "image/jpeg", upload.bytes)).thenReturn("key")
+        whenever(datasource.updateImageObjectKey(USER_ID, upload.imageKind, "key")).thenThrow(failure)
+        whenever(imageStorage.delete("key")).thenThrow(IllegalStateException("delete failed"))
+        assertSame(failure, assertThrows<IllegalStateException> { service.uploadImage(upload) })
+        verify(imageStorage).delete("key")
+    }
+
+    @Test
+    fun `upload failure prevents database update`() {
+        val failure = IllegalStateException("upload failed")
+        whenever(imageStorage.upload(USER_ID, upload.imageKind, "image/jpeg", upload.bytes)).thenThrow(failure)
+        assertSame(failure, assertThrows<IllegalStateException> { service.uploadImage(upload) })
+        verifyNoInteractions(datasource)
     }
 
     private fun profile(
