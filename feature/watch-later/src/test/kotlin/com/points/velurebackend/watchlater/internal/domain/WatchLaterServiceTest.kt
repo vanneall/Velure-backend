@@ -3,6 +3,12 @@ package com.points.velurebackend.watchlater.internal.domain
 import com.points.velurebackend.video.VideoCatalog
 import com.points.velurebackend.video.VideoCatalogItem
 import com.points.velurebackend.watchlater.internal.data.WatchLaterRepository
+import com.points.velurebackend.watchlater.internal.errors.WatchLaterErrorCode
+import com.points.velurebackend.watchlater.internal.errors.WatchLaterValidationException
+import com.points.velurebackend.watchlater.internal.errors.WatchLaterVideoNotFoundException
+import kotlin.test.assertEquals
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
@@ -10,15 +16,17 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.data.domain.PageRequest
 import java.util.UUID
-import kotlin.test.assertEquals
 
 class WatchLaterServiceTest {
 
     private val repository: WatchLaterRepository = mock()
     private val videos: VideoCatalog = mock()
-    private val service = WatchLaterService(repository, videos)
+    private val service = WatchLaterService(repository, videos, WatchLaterValidator())
 
     @Test
     fun `add validates video and inserts membership`() {
@@ -33,7 +41,7 @@ class WatchLaterServiceTest {
     fun `add rejects unknown video`() {
         whenever(videos.exists(VIDEO_ID)).thenReturn(false)
 
-        val exception = assertThrows<WatchLaterException> { service.add(USER_ID, VIDEO_ID) }
+        val exception = assertThrows<WatchLaterVideoNotFoundException> { service.add(USER_ID, VIDEO_ID) }
 
         assertEquals(WatchLaterErrorCode.VIDEO_NOT_FOUND, exception.errorCode)
         verify(repository, never()).add(any(), any())
@@ -55,6 +63,40 @@ class WatchLaterServiceTest {
     fun `contained video lookup avoids repository call for empty input`() {
         assertEquals(emptySet(), service.findContainedVideoIds(USER_ID, emptyList()))
         verify(repository, never()).findContainedVideoIds(any(), any())
+    }
+
+    @Test
+    fun `invalid filters fail together before database access`() {
+        val error = assertThrows<WatchLaterValidationException> {
+            service.getVideos(USER_ID, 0, 101, "q".repeat(256), "g".repeat(101))
+        }
+        assertEquals(listOf("size", "query", "genre"), error.fieldErrors.map { it.fieldName })
+        verifyNoInteractions(repository, videos)
+    }
+
+    @Test
+    fun `nonpositive size and negative page skip all lookups`() {
+        for ((page, size) in listOf(-1 to 20, 1 to 0, 1 to -1, -1 to -1)) {
+            assertTrue(service.getVideos(USER_ID, page, size, null, null).isEmpty())
+        }
+        verifyNoInteractions(repository, videos)
+    }
+
+    @Test
+    fun `valid pagination preserves page and size and empty results skip the catalog`() {
+        val pageable = PageRequest.of(2, 100)
+        whenever(repository.findVideoIds(USER_ID, pageable)).thenReturn(emptyList())
+        assertTrue(service.getVideos(USER_ID, 2, 100, null, null).isEmpty())
+        verify(repository).findVideoIds(USER_ID, pageable)
+        verifyNoInteractions(videos)
+    }
+
+    @Test
+    fun `write failure propagates without misclassifying it as a missing video`() {
+        whenever(videos.exists(VIDEO_ID)).thenReturn(true)
+        val failure = DataIntegrityViolationException("database details")
+        whenever(repository.add(USER_ID, VIDEO_ID)).thenThrow(failure)
+        assertSame(failure, assertThrows<DataIntegrityViolationException> { service.add(USER_ID, VIDEO_ID) })
     }
 
     private fun video(id: UUID) = VideoCatalogItem(
