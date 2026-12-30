@@ -1,15 +1,28 @@
 package com.points.velurebackend.video.internal.domain.services
 
+import com.points.velurebackend.video.FilmMatch
 import com.points.velurebackend.video.VideoCatalog
 import com.points.velurebackend.video.VideoCatalogItem
+import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 @Service
 internal class VideoCatalogAdapter(
-    private val videos: VideoService
+    private val videos: VideoService,
+    private val repository: VideoRepository,
 ) : VideoCatalog {
+
+    override fun findFilms(query: String, limit: Int): List<FilmMatch> =
+        repository.findReadyFilmsByTitle(query, limit).map { film ->
+            FilmMatch(
+                id = film.id,
+                title = film.title,
+                filmCoverUrl = film.filmCoverUrl,
+                previewUrl = film.previewKey?.let(::createPreviewUrl),
+            )
+        }
 
     @Transactional(readOnly = true)
     override fun exists(videoId: UUID): Boolean = videos.exists(videoId)

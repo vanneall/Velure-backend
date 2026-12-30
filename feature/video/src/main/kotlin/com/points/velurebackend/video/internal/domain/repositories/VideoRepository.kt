@@ -1,6 +1,7 @@
 package com.points.velurebackend.video.internal.domain.repositories
 
 import com.points.velurebackend.core.pagination.OffsetPagination
+import com.points.velurebackend.video.internal.domain.models.FilmSearchResult
 import com.points.velurebackend.video.internal.domain.models.Video
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import java.util.UUID
@@ -16,6 +17,8 @@ internal interface VideoRepository {
     fun findAllByIds(ids: Collection<UUID>): List<Video>
 
     fun findExistingIds(ids: Collection<UUID>): Set<UUID>
+
+    fun findReadyFilmsByTitle(query: String, limit: Int): List<FilmSearchResult>
 
     fun findPage(pagination: OffsetPagination, query: String?, genre: String?): List<Video>
 

@@ -11,7 +11,7 @@ Backend — одно Spring Boot приложение с модулями `featu
 | `review` | Оценки и отзывы к видео, распределение оценок | `/api/v1/videos/{videoId}/reviews*` |
 | `watch-later` | Персональный список «Смотреть позже» | `/api/v1/watch-later/*` |
 | `watch-history` | История просмотров, прогресс и список «Продолжить просмотр» | `/api/v1/watch-history/*` |
-| Корневой `src` | Поиск фильмов и актёров по строке запроса | `GET /api/v1/search?query=...` |
+| `search` | Поиск фильмов и актёров по строке запроса | `GET /api/v1/search?query=...` |
 
 `core:*` содержит общие контракты и инфраструктурные утилиты (`api`, `db`, `coroutines`, `logging`, `uuid`); самостоятельных HTTP API у этих модулей нет. PostgreSQL хранит данные приложения, MinIO — объекты видео и изображений. `web/admin` — отдельный React-клиент для работы с backend.
 
@@ -26,5 +26,6 @@ Backend — одно Spring Boot приложение с модулями `featu
 - [Отзывы](feature/review/src/main/resources/openapi.yaml)
 - [Смотреть позже](feature/watch-later/src/main/resources/openapi.yaml)
 - [История просмотра](feature/watch-history/src/main/resources/openapi.yaml)
+- [Поиск](feature/search/src/main/resources/openapi.yaml)
 
-Для поиска отдельного OpenAPI-файла нет: маршрут и формат ответа определены в [SearchController.kt](src/main/kotlin/com/points/velurebackend/api/search/SearchController.kt). Контракты модулей используются для генерации кода при сборке. В проекте не настроен общий Swagger UI; читайте YAML-файлы напрямую. Для локального вызова используйте базовый адрес `http://localhost:8080` и учитывайте требования авторизации, описанные в соответствующем контракте.
+Контракты модулей используются для генерации кода при сборке. В проекте не настроен общий Swagger UI; читайте YAML-файлы напрямую. Для локального вызова используйте базовый адрес `http://localhost:8080` и учитывайте требования авторизации, описанные в соответствующем контракте.

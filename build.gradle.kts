@@ -28,6 +28,7 @@ dependencies {
     implementation(project(":feature:watch-history"))
     implementation(project(":feature:review"))
     implementation(project(":feature:actor"))
+    implementation(project(":feature:search"))
     implementation(project(":core:api"))
     implementation(project(":core:logging"))
     implementation(libs.spring.boot.starter.data.jpa)

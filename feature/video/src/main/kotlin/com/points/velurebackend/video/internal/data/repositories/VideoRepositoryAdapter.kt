@@ -2,6 +2,7 @@ package com.points.velurebackend.video.internal.data.repositories
 
 import com.points.velurebackend.core.pagination.OffsetPagination
 import com.points.velurebackend.video.internal.data.entities.VideoEntity
+import com.points.velurebackend.video.internal.domain.models.FilmSearchResult
 import com.points.velurebackend.video.internal.domain.models.Video
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import com.points.velurebackend.video.internal.domain.repositories.VideoRepository
@@ -30,6 +31,9 @@ internal class VideoRepositoryAdapter(
 
     override fun findExistingIds(ids: Collection<UUID>): Set<UUID> =
         if (ids.isEmpty()) emptySet() else repository.findExistingIds(ids)
+
+    override fun findReadyFilmsByTitle(query: String, limit: Int): List<FilmSearchResult> =
+        repository.findReadyFilmsByTitle(query, limit)
 
     override fun findPage(pagination: OffsetPagination, query: String?, genre: String?): List<Video> {
         val (limit, offset) = pagination

@@ -98,6 +98,10 @@ internal class ActorService(
     }
 
     @Transactional(readOnly = true)
+    override fun findActors(query: String, limit: Int): List<ActorSummary> =
+        actors.findActors(query, limit)
+
+    @Transactional(readOnly = true)
     override fun findByVideoIds(videoIds: Collection<UUID>): Map<UUID, List<ActorSummary>> {
         if (videoIds.isEmpty()) {
             return emptyMap()

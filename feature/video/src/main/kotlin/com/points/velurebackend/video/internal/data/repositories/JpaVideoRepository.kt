@@ -1,6 +1,7 @@
 package com.points.velurebackend.video.internal.data.repositories
 
 import com.points.velurebackend.video.internal.data.entities.VideoEntity
+import com.points.velurebackend.video.internal.domain.models.FilmSearchResult
 import com.points.velurebackend.video.internal.domain.models.VideoStatus
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
@@ -8,6 +9,25 @@ import org.springframework.data.repository.query.Param
 import java.util.UUID
 
 internal interface JpaVideoRepository : JpaRepository<VideoEntity, UUID> {
+
+    @Query(
+        value = """
+            SELECT id, title, film_cover_url,
+                   CASE WHEN preview_status = 'READY' THEN preview_object_key END AS preview_key
+            FROM videos
+            WHERE status = 'READY' AND purpose = 'FILM' AND (
+                lower(title) LIKE '%' || :query || '%'
+                OR word_similarity(:query, lower(title)) >= 0.3
+            )
+            ORDER BY word_similarity(:query, lower(title)) DESC, lower(title), id
+            LIMIT :limit
+        """,
+        nativeQuery = true,
+    )
+    fun findReadyFilmsByTitle(
+        @Param("query") query: String,
+        @Param("limit") limit: Int,
+    ): List<FilmSearchResult>
 
     @Query("SELECT video.id FROM VideoEntity video WHERE video.id IN :ids")
     fun findExistingIds(@Param("ids") ids: Collection<UUID>): Set<UUID>

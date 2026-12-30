@@ -1,0 +1,37 @@
+openapi: 3.1.2
+info: { title: Velure Search API, version: 0.1.0 }
+tags: [{ name: Search }]
+paths:
+  /api/v1/search:
+    get:
+      operationId: getApiV1Search
+      summary: Найти фильмы и актёров
+      tags: [Search]
+      parameters:
+        - name: query
+          in: query
+          required: true
+          description: До 255 символов после удаления крайних пробелов. Пустая строка даёт пустой список.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Сначала до шести фильмов, затем до шести актёров. Если один запрос завершился с ошибкой, возвращаются результаты второго. При ошибке обоих запросов возвращается пустой список.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SearchItemResponse' }
+        '400':
+          description: Параметр query отсутствует или слишком длинный.
+components:
+  schemas:
+    SearchItemResponse:
+      type: object
+      required: [id, type, text]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [film, actor] }
+        text: { type: string }
+        preview_url: { type: string, nullable: true }
+        film_cover_url: { type: string, nullable: true }
+        avatar_url: { type: string, nullable: true }

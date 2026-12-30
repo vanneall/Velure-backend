@@ -1,8 +1,7 @@
 package com.points.velurebackend.actor.internal.data.repositories
 
 import com.points.velurebackend.actor.internal.data.entities.ActorEntity
-import jakarta.persistence.Column
-import jakarta.persistence.Id
+import com.points.velurebackend.core.api.actor.ActorSummary
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -11,6 +10,22 @@ import java.time.LocalDate
 import java.util.UUID
 
 internal interface ActorRepository : JpaRepository<ActorEntity, UUID> {
+
+    @Query(
+        value = """
+            SELECT id, full_name, avatar_url
+            FROM actors
+            WHERE lower(full_name) LIKE '%' || :query || '%'
+               OR word_similarity(:query, lower(full_name)) >= 0.3
+            ORDER BY word_similarity(:query, lower(full_name)) DESC, lower(full_name), id
+            LIMIT :limit
+        """,
+        nativeQuery = true,
+    )
+    fun findActors(
+        @Param("query") query: String,
+        @Param("limit") limit: Int,
+    ): List<ActorSummary>
 
     @Query(
         value = """

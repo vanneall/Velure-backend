@@ -5,6 +5,8 @@ import java.util.UUID
 
 interface VideoCatalog {
 
+    fun findFilms(query: String, limit: Int): List<FilmMatch>
+
     fun exists(videoId: UUID): Boolean
 
     fun findExistingIds(videoIds: Collection<UUID>): Set<UUID>
@@ -26,4 +28,11 @@ data class VideoCatalogItem(
     val previewUrl: URI?,
     val sizeBytes: Long,
     val filmCoverUrl: URI? = null
+)
+
+data class FilmMatch(
+    val id: UUID,
+    val title: String,
+    val filmCoverUrl: String?,
+    val previewUrl: URI?,
 )
